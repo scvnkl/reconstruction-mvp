@@ -1,0 +1,244 @@
+{
+  "baseCase": "photo-studio",
+  "packsFile": "studio-reveals.json",
+  "instructions": "Каждый пример начинается с новой копии studio.json. Наборы packs добавляются в порядке перечисления с дедупликацией по ID. Затем применяются disableAssumptions и reviseSourceTimes. В S11 отдельно сохраните результат до правки. relations относятся к первому предмету относительно второго. Массивы relations и sources сравниваются как множества, intervals обозначают (начало, конец]. Проверяйте только указанные ожидаемые поля.",
+  "tests": [
+    {
+      "id": "S01",
+      "label": "Два кадра, вопрос о стуле",
+      "packs": [],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "undetermined",
+        "relations": [
+          "before",
+          "simultaneous",
+          "after"
+        ]
+      }
+    },
+    {
+      "id": "S02",
+      "label": "Полный средний кадр",
+      "packs": [
+        "full"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "entailed",
+        "relations": [
+          "before"
+        ],
+        "sources": [
+          "first",
+          "middle",
+          "last"
+        ],
+        "intervals": {
+          "chair": [
+            "20:19:00",
+            "20:23:00"
+          ],
+          "clock": [
+            "20:23:00",
+            "20:27:00"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S03",
+      "label": "Обратная формулировка",
+      "packs": [
+        "full"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "clock",
+        "second": "chair"
+      },
+      "expected": {
+        "status": "contradicted",
+        "relations": [
+          "after"
+        ],
+        "sources": [
+          "first",
+          "middle",
+          "last"
+        ]
+      }
+    },
+    {
+      "id": "S04",
+      "label": "Часы закрыты на новом кадре",
+      "packs": [
+        "occluded"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "undetermined",
+        "relations": [
+          "before",
+          "simultaneous",
+          "after"
+        ]
+      }
+    },
+    {
+      "id": "S05",
+      "label": "Модель выдала черновик",
+      "packs": [
+        "unreviewed"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "clock",
+        "second": "chair"
+      },
+      "expected": {
+        "status": "undetermined",
+        "relations": [
+          "before",
+          "simultaneous",
+          "after"
+        ],
+        "excludedSources": [
+          "candidate"
+        ]
+      }
+    },
+    {
+      "id": "S06",
+      "label": "Снято условие однократного изменения",
+      "packs": [
+        "full"
+      ],
+      "disableAssumptions": [
+        "one_transition"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "undetermined",
+        "reason": "transition_count_unknown"
+      }
+    },
+    {
+      "id": "S07",
+      "label": "Время камеры Б нельзя сопоставить с камерой А",
+      "packs": [
+        "full"
+      ],
+      "disableAssumptions": [
+        "aligned_clocks"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "undetermined",
+        "reason": "clocks_unaligned"
+      }
+    },
+    {
+      "id": "S08",
+      "label": "Показание циферблата выдано за время падения",
+      "packs": [],
+      "claim": {
+        "kind": "changed_at",
+        "objectId": "clock",
+        "timeLocal": "20:14:00"
+      },
+      "disableAssumptions": [
+        "one_transition"
+      ],
+      "expected": {
+        "status": "undetermined",
+        "reason": "display_is_not_event_time"
+      }
+    },
+    {
+      "id": "S09",
+      "label": "Два подтверждённых источника расходятся",
+      "packs": [
+        "full",
+        "clash"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "source_conflict",
+        "mustIncludeSources": [
+          "middle",
+          "disputed"
+        ]
+      }
+    },
+    {
+      "id": "S10",
+      "label": "Повторный импорт полного кадра",
+      "packs": [
+        "full",
+        "full"
+      ],
+      "claim": {
+        "kind": "before",
+        "first": "chair",
+        "second": "clock"
+      },
+      "expected": {
+        "status": "entailed",
+        "relations": [
+          "before"
+        ],
+        "sourceCount": 3,
+        "observationCount": 6
+      }
+    },
+    {
+      "id": "S11",
+      "label": "Исправление времени изменило результат",
+      "packs": [
+        "full"
+      ],
+      "reviseSourceTimes": {
+        "middle": null
+      },
+      "claim": {
+        "kind": "before",
+        "first": "clock",
+        "second": "chair"
+      },
+      "expected": {
+        "status": "undetermined",
+        "relations": [
+          "before",
+          "simultaneous",
+          "after"
+        ],
+        "previousStatus": "contradicted"
+      }
+    }
+  ]
+}

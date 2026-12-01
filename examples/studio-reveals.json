@@ -1,0 +1,113 @@
+{
+  "baseCase": "photo-studio",
+  "packs": {
+    "full": {
+      "sources": [
+        {
+          "id": "middle",
+          "label": "Промежуточный кадр целиком",
+          "kind": "photo",
+          "capturedLocal": "20:23:00",
+          "clockId": "camera_b",
+          "timeBasis": "постановочный журнал съёмки",
+          "asset": null
+        }
+      ],
+      "observations": [
+        {
+          "id": "chair_mid",
+          "sourceId": "middle",
+          "objectId": "chair",
+          "stateId": "down",
+          "review": "confirmed",
+          "region": null
+        },
+        {
+          "id": "clock_mid",
+          "sourceId": "middle",
+          "objectId": "clock",
+          "stateId": "hanging",
+          "review": "confirmed",
+          "region": null
+        }
+      ]
+    },
+    "occluded": {
+      "sources": [
+        {
+          "id": "partial",
+          "label": "Часть стены закрыта, виден стул",
+          "kind": "photo",
+          "capturedLocal": "20:23:00",
+          "clockId": "camera_b",
+          "timeBasis": "постановочный журнал съёмки",
+          "asset": null
+        }
+      ],
+      "observations": [
+        {
+          "id": "chair_partial",
+          "sourceId": "partial",
+          "objectId": "chair",
+          "stateId": "down",
+          "review": "confirmed",
+          "region": null
+        }
+      ]
+    },
+    "unreviewed": {
+      "sources": [
+        {
+          "id": "candidate",
+          "label": "Фото в очереди на проверку",
+          "kind": "photo",
+          "capturedLocal": "20:23:00",
+          "clockId": "camera_b",
+          "timeBasis": "постановочный журнал съёмки",
+          "asset": null
+        }
+      ],
+      "observations": [
+        {
+          "id": "chair_draft",
+          "sourceId": "candidate",
+          "objectId": "chair",
+          "stateId": "down",
+          "review": "draft",
+          "region": null
+        },
+        {
+          "id": "clock_draft",
+          "sourceId": "candidate",
+          "objectId": "clock",
+          "stateId": "hanging",
+          "review": "draft",
+          "region": null
+        }
+      ]
+    },
+    "clash": {
+      "sources": [
+        {
+          "id": "disputed",
+          "label": "Независимый кадр с расходящимся наблюдением",
+          "kind": "photo",
+          "capturedLocal": "20:23:00",
+          "clockId": "camera_a",
+          "timeBasis": "постановочный журнал съёмки",
+          "asset": null
+        }
+      ],
+      "observations": [
+        {
+          "id": "clock_disputed",
+          "sourceId": "disputed",
+          "objectId": "clock",
+          "stateId": "fallen",
+          "review": "confirmed",
+          "region": null
+        }
+      ]
+    }
+  }
+}

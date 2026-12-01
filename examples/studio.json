@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 2,
+  "id": "photo-studio",
+  "title": "Фотостудия",
+  "sceneDate": "2026-12-01",
+  "timeZone": "Europe/Moscow",
+  "roomMm": {
+    "width": 5100,
+    "depth": 3800,
+    "height": 2750
+  },
+  "places": [
+    {
+      "id": "wall",
+      "label": "у стены",
+      "pointMm": [
+        700,
+        0,
+        850
+      ]
+    },
+    {
+      "id": "door",
+      "label": "у двери",
+      "pointMm": [
+        4100,
+        0,
+        2900
+      ]
+    },
+    {
+      "id": "clock_wall",
+      "label": "на стене",
+      "pointMm": [
+        1900,
+        1850,
+        0
+      ]
+    },
+    {
+      "id": "floor",
+      "label": "на полу",
+      "pointMm": [
+        1950,
+        0,
+        500
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "chair",
+      "label": "стул с жёлтой наклейкой",
+      "states": [
+        {
+          "id": "upright",
+          "placeId": "wall",
+          "label": "стоит у стены"
+        },
+        {
+          "id": "down",
+          "placeId": "door",
+          "label": "лежит у двери"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "label": "настенные часы",
+      "states": [
+        {
+          "id": "hanging",
+          "placeId": "clock_wall",
+          "label": "висят на стене"
+        },
+        {
+          "id": "fallen",
+          "placeId": "floor",
+          "label": "лежат на полу"
+        }
+      ]
+    }
+  ],
+  "clocks": [
+    {
+      "id": "camera_a",
+      "label": "камера первого осмотра"
+    },
+    {
+      "id": "camera_b",
+      "label": "камера студии"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "one_transition",
+      "label": "Каждый предмет сменил состояние ровно один раз между крайними кадрами",
+      "accepted": true
+    },
+    {
+      "id": "aligned_clocks",
+      "label": "Время источников приведено к единой шкале постановки",
+      "accepted": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "first",
+      "label": "Общий вид комнаты в начале осмотра",
+      "kind": "photo",
+      "capturedLocal": "20:19:00",
+      "clockId": "camera_a",
+      "timeBasis": "постановочный журнал съёмки",
+      "asset": null
+    },
+    {
+      "id": "last",
+      "label": "Общий вид комнаты при повторном осмотре",
+      "kind": "photo",
+      "capturedLocal": "20:27:00",
+      "clockId": "camera_a",
+      "timeBasis": "постановочный журнал съёмки",
+      "asset": null
+    }
+  ],
+  "observations": [
+    {
+      "id": "chair_first",
+      "sourceId": "first",
+      "objectId": "chair",
+      "stateId": "upright",
+      "review": "confirmed",
+      "region": null
+    },
+    {
+      "id": "clock_first",
+      "sourceId": "first",
+      "objectId": "clock",
+      "stateId": "hanging",
+      "review": "confirmed",
+      "region": null
+    },
+    {
+      "id": "chair_last",
+      "sourceId": "last",
+      "objectId": "chair",
+      "stateId": "down",
+      "review": "confirmed",
+      "region": null
+    },
+    {
+      "id": "clock_last",
+      "sourceId": "last",
+      "objectId": "clock",
+      "stateId": "fallen",
+      "review": "confirmed",
+      "region": null
+    }
+  ],
+  "readings": [
+    {
+      "id": "dial_last",
+      "objectId": "clock",
+      "sourceId": "last",
+      "attribute": "displayed_time",
+      "value": "20:14",
+      "review": "confirmed"
+    }
+  ]
+}
