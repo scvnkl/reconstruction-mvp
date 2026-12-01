@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "workshop",
+  "title": "Ящик №4 в мастерской",
+  "startClock": "17:00:00",
+  "roomMm": {
+    "width": 6000,
+    "height": 2800,
+    "depth": 4000
+  },
+  "objects": [
+    {
+      "id": "box04",
+      "label": "ящик №4"
+    },
+    {
+      "id": "box07",
+      "label": "ящик №7"
+    }
+  ],
+  "places": [
+    {
+      "id": "shelf",
+      "label": "у стеллажа",
+      "pointMm": [
+        900,
+        0,
+        2900
+      ]
+    },
+    {
+      "id": "exit",
+      "label": "у выхода",
+      "pointMm": [
+        5300,
+        0,
+        3500
+      ]
+    }
+  ],
+  "configs": [
+    {
+      "id": "upright_cart04",
+      "objectId": "box04",
+      "label": "ящик №4 закреплён вертикально на исходной тележке"
+    }
+  ],
+  "openings": [
+    {
+      "id": "gate_a",
+      "label": "проём А",
+      "anchorMm": [
+        3000,
+        0,
+        1000
+      ],
+      "widthMm": 1200
+    },
+    {
+      "id": "gate_b",
+      "label": "проём Б",
+      "anchorMm": [
+        3000,
+        0,
+        2900
+      ],
+      "widthMm": 1200
+    }
+  ],
+  "sources": [
+    {
+      "id": "frame08",
+      "label": "Учебный кадр в 17:08:00",
+      "asset": null,
+      "capturedAt": null
+    },
+    {
+      "id": "frame15",
+      "label": "Учебный кадр в 17:15:00",
+      "asset": null,
+      "capturedAt": null
+    },
+    {
+      "id": "photo_load",
+      "label": "Замер груза на тележке",
+      "asset": null,
+      "capturedAt": null
+    },
+    {
+      "id": "photo_b",
+      "label": "Замер проёма Б",
+      "asset": null,
+      "capturedAt": null
+    },
+    {
+      "id": "photo_a",
+      "label": "Замер проёма А",
+      "asset": null,
+      "capturedAt": null
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs08",
+      "objectId": "box04",
+      "placeId": "shelf",
+      "t": 480,
+      "sourceId": "frame08",
+      "reviewed": true
+    },
+    {
+      "id": "obs15",
+      "objectId": "box04",
+      "placeId": "exit",
+      "t": 900,
+      "sourceId": "frame15",
+      "reviewed": true
+    }
+  ],
+  "measures": [
+    {
+      "id": "m_load",
+      "targetId": "upright_cart04",
+      "kind": "height",
+      "valueMm": 1940,
+      "errorMm": 10,
+      "sourceId": "photo_load",
+      "reviewed": true
+    },
+    {
+      "id": "m_b",
+      "targetId": "gate_b",
+      "kind": "clear_height",
+      "valueMm": 1880,
+      "errorMm": 10,
+      "sourceId": "photo_b",
+      "reviewed": true
+    },
+    {
+      "id": "m_a",
+      "targetId": "gate_a",
+      "kind": "clear_height",
+      "valueMm": 2100,
+      "errorMm": 10,
+      "sourceId": "photo_a",
+      "reviewed": true
+    }
+  ],
+  "versions": []
+}

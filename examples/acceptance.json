@@ -1,0 +1,293 @@
+{
+  "baseCase": "workshop",
+  "instructions": "Перед каждым тестом делайте новую копию базы. replace задаёт замены по JSON Pointer, append добавляет элемент в указанный массив. Ссылки сравниваются как множества.",
+  "tests": [
+    {
+      "id": "T01",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "t": 480
+      },
+      "expected": {
+        "status": "supported",
+        "sourceIds": [
+          "frame08"
+        ]
+      }
+    },
+    {
+      "id": "T02",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "exit",
+        "t": 480
+      },
+      "expected": {
+        "status": "contradicted",
+        "sourceIds": [
+          "frame08"
+        ]
+      }
+    },
+    {
+      "id": "T03",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "exit",
+        "t": 600
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      }
+    },
+    {
+      "id": "T04",
+      "claim": {
+        "kind": "throughout",
+        "objectId": "box04",
+        "placeId": "exit",
+        "from": 300,
+        "to": 900
+      },
+      "expected": {
+        "status": "contradicted",
+        "sourceIds": [
+          "frame08"
+        ]
+      }
+    },
+    {
+      "id": "T05",
+      "claim": {
+        "kind": "at",
+        "objectId": "box07",
+        "placeId": "shelf",
+        "t": 480
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      }
+    },
+    {
+      "id": "T06",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "t": 480
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      },
+      "replace": {
+        "/observations/0/reviewed": false
+      }
+    },
+    {
+      "id": "T07",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "t": 480
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      },
+      "replace": {
+        "/observations/0/t": null
+      }
+    },
+    {
+      "id": "T08",
+      "claim": {
+        "kind": "at",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "t": 480
+      },
+      "expected": {
+        "status": "source_conflict",
+        "sourceIds": [
+          "frame08",
+          "other08"
+        ]
+      },
+      "append": {
+        "/sources": {
+          "id": "other08",
+          "label": "Независимый кадр на той же отметке 17:08:00",
+          "asset": null,
+          "capturedAt": null
+        },
+        "/observations": {
+          "id": "extra",
+          "objectId": "box04",
+          "placeId": "exit",
+          "t": 480,
+          "sourceId": "other08",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "id": "T09",
+      "claim": {
+        "kind": "throughout",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "from": 480,
+        "to": 900
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": [
+          "frame08",
+          "frame15"
+        ]
+      },
+      "replace": {
+        "/observations/1/placeId": "shelf"
+      }
+    },
+    {
+      "id": "T10",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_b",
+        "conditionsConfirmed": true
+      },
+      "expected": {
+        "status": "contradicted",
+        "sourceIds": [
+          "photo_b",
+          "photo_load"
+        ],
+        "gapMm": [
+          -80,
+          -40
+        ]
+      }
+    },
+    {
+      "id": "T11",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_a",
+        "conditionsConfirmed": true
+      },
+      "expected": {
+        "status": "clearance_available",
+        "sourceIds": [
+          "photo_a",
+          "photo_load"
+        ],
+        "gapMm": [
+          140,
+          180
+        ]
+      }
+    },
+    {
+      "id": "T12",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_b",
+        "conditionsConfirmed": true
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": [
+          "photo_b",
+          "photo_load"
+        ],
+        "gapMm": [
+          -20,
+          20
+        ]
+      },
+      "replace": {
+        "/measures/1/valueMm": 1940
+      }
+    },
+    {
+      "id": "T13",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_b",
+        "conditionsConfirmed": true
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": [
+          "photo_b",
+          "photo_load"
+        ],
+        "gapMm": [
+          0,
+          40
+        ]
+      },
+      "replace": {
+        "/measures/1/valueMm": 1960
+      }
+    },
+    {
+      "id": "T14",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_b",
+        "conditionsConfirmed": false
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      }
+    },
+    {
+      "id": "T15",
+      "claim": {
+        "kind": "clearance",
+        "configId": "upright_cart04",
+        "openingId": "gate_b",
+        "conditionsConfirmed": true
+      },
+      "expected": {
+        "status": "unknown",
+        "sourceIds": []
+      },
+      "replace": {
+        "/measures/1/reviewed": false
+      }
+    },
+    {
+      "id": "T16",
+      "claim": {
+        "kind": "throughout",
+        "objectId": "box04",
+        "placeId": "shelf",
+        "from": 600,
+        "to": 900
+      },
+      "expected": {
+        "status": "contradicted",
+        "sourceIds": [
+          "frame15"
+        ]
+      }
+    }
+  ]
+}

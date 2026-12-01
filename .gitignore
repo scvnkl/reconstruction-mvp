@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Vite и TypeScript
+node_modules/
+/web/dist/
+*.tsbuildinfo
+
+# Локальная конфигурация
+.env
+.env.*
+!.env.example
+
+# Локальная база и служебные файлы SQLite
+*.sqlite
+*.sqlite3
+*.db
+*-journal
+*-wal
+*-shm
