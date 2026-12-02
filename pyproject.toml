@@ -25,3 +25,6 @@ include = ["contracts*", "backend*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.setuptools.package-data]
+"backend.agents" = ["prompts/*.md"]
