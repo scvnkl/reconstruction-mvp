@@ -1,0 +1,952 @@
+/* Сгенерировано: npm run gen:types из contracts/generated/bundle.schema.json. Не править руками. */
+
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Claim".
+ */
+export type Claim =
+  | AtClaim
+  | ThroughoutClaim
+  | SometimeClaim
+  | ClearanceClaim
+  | NoEntryClaim
+  | BloodOriginClaim
+  | DripDirectionClaim
+  | SubstancePresentClaim
+  | PresumptiveTestClaim;
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClaimDraft".
+ */
+export type ClaimDraft =
+  | AtDraft
+  | ThroughoutDraft
+  | SometimeDraft
+  | ClearanceClaim
+  | NoEntryDraft
+  | BloodOriginClaim
+  | DripDirectionClaim
+  | SubstancePresentClaim
+  | PresumptiveTestClaim;
+
+/**
+ * Сгенерировано python -m contracts.export. Не править руками.
+ */
+export interface NitContracts {
+  Case: Case;
+  CaseView: CaseView;
+  CaseState: CaseState;
+  CaseSummary: CaseSummary;
+  Health: Health;
+  Result: Result;
+  Draft: Draft;
+  Hypothesis: Hypothesis;
+  Check: Check;
+  Thread: Thread;
+  ThreadProposal: ThreadProposal;
+  Finding: Finding;
+  ExpertResponse: ExpertResponse;
+  BpaResult: BpaResult;
+  DripResult: DripResult;
+  ChemMatch: ChemMatch;
+  PresumptiveResult: PresumptiveResult;
+  AchMatrix: AchMatrix;
+  RankedCheck: RankedCheck;
+  Clarification: Clarification;
+  Claim: Claim;
+  ClaimDraft: ClaimDraft;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Case".
+ */
+export interface Case {
+  schemaVersion: 1 | 2;
+  id: string;
+  title: string;
+  summary: string;
+  disclaimer: string;
+  /**
+   * ЧЧ:ММ или ЧЧ:ММ:СС
+   */
+  startClock: string;
+  /**
+   * длина сцены в секундах; None — не задана
+   */
+  durationS: number | null;
+  roomMm: RoomSize;
+  scene: Scene;
+  furniture: Furniture[];
+  objects: CaseObject[];
+  places: Place[];
+  checkpoints: Checkpoint[];
+  configs: Config[];
+  openings: Opening[];
+  measures: Measure[];
+  sources: Source[];
+  observations: Observation[];
+  surfaces: Surface[];
+  patterns: Pattern[];
+  stains: Stain[];
+  samples: Sample[];
+  labResults: (GcmsResult | PresumptiveLabResult)[];
+  statements: Statement[];
+  board: Board;
+  /**
+   * устаревшее поле v1, не используется
+   */
+  versions: {
+    [k: string]: unknown;
+  }[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "RoomSize".
+ */
+export interface RoomSize {
+  width: number;
+  height: number;
+  depth: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Scene".
+ */
+export interface Scene {
+  mode: "primitives" | "mesh" | "splat";
+  splatAsset: string | null;
+  meshAsset: string | null;
+  controlPoints: ControlPoint[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ControlPoint".
+ */
+export interface ControlPoint {
+  id: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  roomMm: [number, number, number];
+  /**
+   * та же точка в координатах скана
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  scan: [number, number, number];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Furniture".
+ */
+export interface Furniture {
+  id: string;
+  label: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  minMm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  maxMm: [number, number, number];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "CaseObject".
+ */
+export interface CaseObject {
+  id: string;
+  label: string;
+  kind: "person" | "item";
+  pointMm: [number, number, number] | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Place".
+ */
+export interface Place {
+  id: string;
+  label: string;
+  parentId: string | null;
+  rectMm: [number, number, number, number] | null;
+  pointMm: [number, number, number] | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Checkpoint".
+ */
+export interface Checkpoint {
+  id: string;
+  label: string;
+  placeId: string;
+}
+/**
+ * Конфигурация предмета, у которой меряют габарит (height, min_size).
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Config".
+ */
+export interface Config {
+  id: string;
+  label: string;
+  objectId: string | null;
+}
+/**
+ * Проём, у которого меряют зазор (clear_height, clear_size).
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Opening".
+ */
+export interface Opening {
+  id: string;
+  label: string;
+  anchorMm: [number, number, number] | null;
+  widthMm: number | null;
+  /**
+   * условия, при которых сделан замер
+   */
+  conditions: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Measure".
+ */
+export interface Measure {
+  id: string;
+  targetId: string;
+  kind: "height" | "min_size" | "clear_height" | "clear_size";
+  valueMm: number;
+  errorMm: number;
+  sourceId: string;
+  reviewed: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Source".
+ */
+export interface Source {
+  id: string;
+  label: string;
+  type: "photo" | "video" | "log" | "document" | "measurement" | "reference" | "lab" | "statement" | "scan" | "other";
+  /**
+   * путь к оригиналу относительно папки дела
+   */
+  asset: string | null;
+  capturedAt: string | null;
+  reliabilityWeight: number;
+  caveat: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Observation".
+ */
+export interface Observation {
+  id: string;
+  objectId: string;
+  placeId: string;
+  t: number | null;
+  sourceId: string;
+  reviewed: boolean;
+  checkpointId: string | null;
+  direction: ("in" | "out") | null;
+  note: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Surface".
+ */
+export interface Surface {
+  id: string;
+  label: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  originMm: [number, number, number];
+  /**
+   * единичная нормаль, смотрит в комнату
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  normal: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  up: [number, number, number];
+  /**
+   * right = up × normal
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  right: [number, number, number];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Pattern".
+ */
+export interface Pattern {
+  id: string;
+  label: string;
+  kind: "impact" | "drip_trail";
+  surfaceId: string;
+  sourceId: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Stain".
+ */
+export interface Stain {
+  id: string;
+  patternId: string;
+  surfaceId: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  positionMm: [number, number, number];
+  widthMm: number;
+  /**
+   * длина эллипса без хвоста
+   */
+  lengthMm: number;
+  /**
+   * от up к right, в сторону хвоста
+   */
+  directionDeg: number;
+  measureErrorMm: number;
+  directionErrorDeg: number;
+  sourceId: string;
+  reviewed: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Sample".
+ */
+export interface Sample {
+  id: string;
+  label: string;
+  objectId: string | null;
+  placeId: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "GcmsResult".
+ */
+export interface GcmsResult {
+  id: string;
+  sampleId: string;
+  method: "gcms";
+  spectrumAsset: string;
+  sourceId: string;
+  reviewed: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PresumptiveLabResult".
+ */
+export interface PresumptiveLabResult {
+  id: string;
+  sampleId: string;
+  method: "presumptive";
+  test: "kastle_meyer" | "luminol" | "leucomalachite_green" | "tetramethylbenzidine";
+  result: "positive" | "negative" | "inconclusive";
+  sourceId: string;
+  reviewed: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Statement".
+ */
+export interface Statement {
+  id: string;
+  speakerId: string;
+  sourceId: string;
+  text: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Board".
+ */
+export interface Board {
+  threads: Thread[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Thread".
+ */
+export interface Thread {
+  id: string;
+  from: string;
+  to: string;
+  kind: "relates" | "same_entity" | "same_place" | "time_link" | "derived_from" | "supports" | "contradicts";
+  origin: "human" | "algorithm" | "ai";
+  status: "proposed" | "confirmed" | "rejected";
+  note: string | null;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "CaseView".
+ */
+export interface CaseView {
+  case: Case;
+  state: CaseState;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "CaseState".
+ */
+export interface CaseState {
+  /**
+   * нити пользователя и ИИ поверх board.threads
+   */
+  threads: Thread[];
+  /**
+   * версии, принятые экспертом
+   */
+  hypotheses: Hypothesis[];
+  checks: Check[];
+  clarifications: Clarification[];
+  cardPositions: {
+    [k: string]: CardPosition;
+  };
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Hypothesis".
+ */
+export interface Hypothesis {
+  id: string;
+  title: string;
+  category: ("accident" | "crime" | "other") | null;
+  origin: "human" | "ai";
+  predictions: Prediction[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Prediction".
+ */
+export interface Prediction {
+  id: string;
+  claim:
+    | AtClaim
+    | ThroughoutClaim
+    | SometimeClaim
+    | ClearanceClaim
+    | NoEntryClaim
+    | BloodOriginClaim
+    | DripDirectionClaim
+    | SubstancePresentClaim
+    | PresumptiveTestClaim;
+  /**
+   * true — версия предсказывает, что утверждение верно
+   */
+  expect: boolean;
+  rationale: string | null;
+  citations: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AtClaim".
+ */
+export interface AtClaim {
+  kind: "at";
+  objectId: string;
+  placeId: string;
+  /**
+   * секунды от startClock
+   */
+  t: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ThroughoutClaim".
+ */
+export interface ThroughoutClaim {
+  kind: "throughout";
+  objectId: string;
+  placeId: string;
+  /**
+   * секунды от startClock
+   */
+  from: number;
+  /**
+   * секунды от startClock
+   */
+  to: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SometimeClaim".
+ */
+export interface SometimeClaim {
+  kind: "sometime";
+  objectId: string;
+  placeId: string;
+  /**
+   * секунды от startClock
+   */
+  from: number;
+  /**
+   * секунды от startClock
+   */
+  to: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClearanceClaim".
+ */
+export interface ClearanceClaim {
+  kind: "clearance";
+  configId: string;
+  openingId: string;
+  conditionsConfirmed: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "NoEntryClaim".
+ */
+export interface NoEntryClaim {
+  kind: "no_entry";
+  checkpointId: string;
+  /**
+   * секунды от startClock
+   */
+  from: number;
+  /**
+   * секунды от startClock
+   */
+  to: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "BloodOriginClaim".
+ */
+export interface BloodOriginClaim {
+  kind: "blood_origin";
+  patternId: string;
+  placeId: string | null;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  heightMm: [number, number];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "DripDirectionClaim".
+ */
+export interface DripDirectionClaim {
+  kind: "drip_direction";
+  patternId: string;
+  fromPlaceId: string;
+  toPlaceId: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SubstancePresentClaim".
+ */
+export interface SubstancePresentClaim {
+  kind: "substance_present";
+  sampleId: string;
+  /**
+   * ID вещества из библиотеки спектров, не из дела
+   */
+  substanceId: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PresumptiveTestClaim".
+ */
+export interface PresumptiveTestClaim {
+  kind: "presumptive_test";
+  sampleId: string;
+  test: "kastle_meyer" | "luminol" | "leucomalachite_green" | "tetramethylbenzidine";
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Check".
+ */
+export interface Check {
+  id: string;
+  label: string;
+  /**
+   * @minItems 2
+   */
+  options: [string, string, ...string[]];
+  /**
+   * версия → индекс ожидаемого исхода, None — версия не предсказывает
+   */
+  outcomes: {
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^[A-Za-z0-9_\-]+$".
+     */
+    [k: string]: number | null;
+  };
+}
+/**
+ * Уточнение пользователя к черновику разбора: какое утверждение он принял.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Clarification".
+ */
+export interface Clarification {
+  id: string;
+  statementId: string | null;
+  quote: string;
+  claim:
+    | AtClaim
+    | ThroughoutClaim
+    | SometimeClaim
+    | ClearanceClaim
+    | NoEntryClaim
+    | BloodOriginClaim
+    | DripDirectionClaim
+    | SubstancePresentClaim
+    | PresumptiveTestClaim;
+  note: string | null;
+}
+/**
+ * This interface was referenced by `undefined`'s JSON-Schema definition
+ * via the `patternProperty` "^[A-Za-z0-9_\-]+$".
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "CardPosition".
+ */
+export interface CardPosition {
+  x: number;
+  y: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "CaseSummary".
+ */
+export interface CaseSummary {
+  id: string;
+  title: string;
+  schemaVersion: 1 | 2;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Health".
+ */
+export interface Health {
+  status: "ok";
+  llm: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Result".
+ */
+export interface Result {
+  status: "supported" | "contradicted" | "unknown" | "source_conflict" | "clearance_available";
+  reason: string;
+  sourceIds: string[];
+  details: {
+    [k: string]: unknown;
+  };
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Draft".
+ */
+export interface Draft {
+  statementId: string | null;
+  claims: DraftClaim[];
+  unresolved: Unresolved[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "DraftClaim".
+ */
+export interface DraftClaim {
+  claim:
+    | AtDraft
+    | ThroughoutDraft
+    | SometimeDraft
+    | ClearanceClaim
+    | NoEntryDraft
+    | BloodOriginClaim
+    | DripDirectionClaim
+    | SubstancePresentClaim
+    | PresumptiveTestClaim;
+  /**
+   * дословная подстрока показания
+   */
+  quote: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AtDraft".
+ */
+export interface AtDraft {
+  kind: "at";
+  objectId: string;
+  placeId: string;
+  t: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ThroughoutDraft".
+ */
+export interface ThroughoutDraft {
+  kind: "throughout";
+  objectId: string;
+  placeId: string;
+  from: string | null;
+  to: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SometimeDraft".
+ */
+export interface SometimeDraft {
+  kind: "sometime";
+  objectId: string;
+  placeId: string;
+  from: string | null;
+  to: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "NoEntryDraft".
+ */
+export interface NoEntryDraft {
+  kind: "no_entry";
+  checkpointId: string;
+  from: string | null;
+  to: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Unresolved".
+ */
+export interface Unresolved {
+  quote: string;
+  reason: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ThreadProposal".
+ */
+export interface ThreadProposal {
+  from: string;
+  to: string;
+  kind: "relates" | "same_entity" | "same_place" | "time_link" | "derived_from" | "supports" | "contradicts";
+  note: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Finding".
+ */
+export interface Finding {
+  text: string;
+  status: "fact" | "computed" | "hypothesis" | "unknown";
+  citations: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ExpertResponse".
+ */
+export interface ExpertResponse {
+  expert: "bpa" | "chem" | "detective" | "parser";
+  /**
+   * результат алгоритма как есть
+   */
+  computed: {
+    [k: string]: unknown;
+  };
+  findings: Finding[];
+  limitations: string[];
+  proposedThreads: ThreadProposal[];
+  /**
+   * off — ручной режим; unavailable — модель не ответила; fallback — страж отклонил, показаны только числа
+   */
+  llmStatus: "ok" | "off" | "unavailable" | "fallback";
+  llm: LlmInfo | null;
+  guard: GuardInfo | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "LlmInfo".
+ */
+export interface LlmInfo {
+  model: string;
+  promptVersion: string;
+  cached: boolean;
+  durationMs: number | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "GuardInfo".
+ */
+export interface GuardInfo {
+  passed: boolean;
+  errors: string[];
+  retried: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "BpaResult".
+ */
+export interface BpaResult {
+  patternId: string;
+  method: string;
+  samples: number;
+  seed: number;
+  stainIds: string[];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  bestMm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  medianMm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  p5Mm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  p95Mm: [number, number, number];
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  heightRangeMm: [number, number];
+  conditionNumber: number;
+  rmsLineDistanceMm: number;
+  angles: StainAngle[];
+  warnings: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "StainAngle".
+ */
+export interface StainAngle {
+  stainId: string;
+  alphaDeg: number;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  alphaRangeDeg: [number, number];
+  lineDistanceMm: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "DripResult".
+ */
+export interface DripResult {
+  patternId: string;
+  stainIds: string[];
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  directionXZ: [number, number];
+  angleDegFromX: number;
+  resultantLength: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ChemMatch".
+ */
+export interface ChemMatch {
+  sampleId: string;
+  labResultId: string | null;
+  /**
+   * топ-3 по убыванию сходства
+   */
+  hits: SpectrumHit[];
+  libraryNote: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SpectrumHit".
+ */
+export interface SpectrumHit {
+  substanceId: string;
+  name: string;
+  score: number;
+  verdict: "match" | "possible" | "not_detected";
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PresumptiveResult".
+ */
+export interface PresumptiveResult {
+  sampleId: string;
+  test: "kastle_meyer" | "luminol" | "leucomalachite_green" | "tetramethylbenzidine";
+  result: "positive" | "negative" | "inconclusive" | "conflict" | "none";
+  labResultIds: string[];
+  meaning: string;
+  falsePositives: string[];
+  confirmWith: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AchMatrix".
+ */
+export interface AchMatrix {
+  rows: AchRow[];
+  /**
+   * по возрастанию счёта; первая — «наименее опровергнутая»
+   */
+  ranking: string[];
+  /**
+   * у первых двух одинаковый счёт: «улики не различают версии»
+   */
+  tie: boolean;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AchRow".
+ */
+export interface AchRow {
+  hypothesisId: string;
+  inconsistent: number;
+  score: number;
+  cells: AchCell[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AchCell".
+ */
+export interface AchCell {
+  predictionId: string;
+  mark: "C" | "I" | "?";
+  /**
+   * вес для I: минимальный reliabilityWeight материалов
+   */
+  weight: number;
+  result: Result;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "RankedCheck".
+ */
+export interface RankedCheck {
+  checkId: string;
+  label: string;
+  diagnosticity: number;
+  pairs: [string, string][];
+}
