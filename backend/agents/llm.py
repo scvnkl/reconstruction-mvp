@@ -141,8 +141,12 @@ class LlmClient:
         if not s.llm_enabled:
             return False
         try:
-            path = "/api/tags" if s.llm_provider == "ollama" else "/v1/models"
-            return httpx.get(s.llm_base_url.rstrip("/") + path, timeout=timeout_s).is_success
+            base = s.llm_base_url.rstrip("/")
+            if s.llm_provider == "ollama":
+                url = f"{base}/api/tags"
+            else:
+                url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
+            return httpx.get(url, timeout=timeout_s).is_success
         except httpx.HTTPError:
             return False
 

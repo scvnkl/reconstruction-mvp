@@ -16,7 +16,7 @@ from backend.agents.parser_agent import parse_statement, parse_text
 from backend.agents.prompts import load_prompt
 from backend.agents.schemas import ExpertModelOutput, ParserModelOutput, model_schema
 from contracts import CaseState, Thread
-from tests.conftest import ScriptedTransport, make_runtime, make_settings
+from llm_fakes import ScriptedTransport, make_runtime, make_settings
 
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}}
 
@@ -462,3 +462,31 @@ def test_detective_system_prompt_carries_schema_and_input_has_ids(lab, tmp_path)
     payload = json.loads(t.requests[0].user)
     assert {"objects", "places", "patterns", "samples"} <= set(payload["ids"])
     assert "truth" not in t.requests[0].user and "trueOrigin" not in t.requests[0].user
+
+
+@pytest.mark.parametrize("base,expected", [
+    ("http://localhost:1234", "http://localhost:1234/v1/models"),
+    ("http://localhost:1234/v1", "http://localhost:1234/v1/models"),
+])
+def test_available_url_for_openai_compat(tmp_path, monkeypatch, base, expected):
+    import httpx
+    from dataclasses import replace
+
+    seen = []
+
+    def fake_get(url, timeout):
+        seen.append(url)
+        return httpx.Response(200, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    settings = replace(make_settings(tmp_path, provider="openai_compat"), llm_base_url=base)
+    assert LlmClient(settings, ScriptedTransport()).available() and seen == [expected]
+
+
+def test_parse_somova_with_trimmed_hedge_is_not_accepted(lab, tmp_path):
+    trimmed = {"claims": [{"claim": {"kind": "at", "objectId": "somova", "placeId": "lab", "t": "21:10"},
+                           "quote": "21:10 я зашла в лабораторию убираться"}], "unresolved": []}
+    rt, t = make_runtime(tmp_path, trimmed)
+    d = parse_statement(lab, "stmt_somova", rt)
+    assert d.claims == [] and len(t.requests) == 1          # без повтора: это не выдумка, а оговорка
+    assert any("около" in u.reason for u in d.unresolved)
