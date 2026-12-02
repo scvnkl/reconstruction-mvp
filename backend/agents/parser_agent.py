@@ -11,6 +11,14 @@ from contracts import Case, Draft
 from contracts.models import Unresolved
 
 
+FALLBACK_REASON = "модель не дала проверенного разбора: разберите вручную"
+
+
+def is_fallback(draft: Draft) -> bool:
+    """Черновик-заглушка: страж дважды отклонил разбор, весь текст ушёл в unresolved."""
+    return not draft.claims and bool(draft.unresolved) and all(u.reason == FALLBACK_REASON for u in draft.unresolved)
+
+
 def id_directory(case: Case) -> dict[str, list[dict[str, Any]]]:
     """Справочник ID, которыми модель может пользоваться."""
     return {
@@ -47,7 +55,7 @@ def parse_text(case: Case, speaker_id: str, text: str, statement_id: str | None 
     outcome = run_guarded(rt, case.id, "parser", load_prompt("parse"), model_schema(ParserModelOutput), payload, validate)
     if outcome.value is not None:
         return outcome.value
-    unresolved = [Unresolved(quote=s, reason="модель не дала проверенного разбора: разберите вручную")
+    unresolved = [Unresolved(quote=s, reason=FALLBACK_REASON)
                   for s in uncovered_sentences(text, [])]
     return Draft(statementId=statement_id, claims=[], unresolved=unresolved)
 

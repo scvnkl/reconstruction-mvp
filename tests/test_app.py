@@ -1,11 +1,15 @@
 """Каркас API (задание 01): дело отдаётся, truth/ и чужие пути — нет."""
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from backend.app import app
+from backend.app import create_app
+from llm_fakes import make_settings
 
-client = TestClient(app)
+client = TestClient(create_app(make_settings(Path(tempfile.mkdtemp()), mode="off")))
 
 
 def test_health() -> None:
@@ -25,7 +29,8 @@ def test_case_view_without_truth() -> None:
     body = r.json()
     assert body["case"]["title"] == "Лаборатория 305"
     assert body["case"]["board"]["threads"][0]["from"]
-    assert body["state"]["threads"] == []
+    # в чистом состоянии нитей пользователя нет, только автонити алгоритма
+    assert {t["origin"] for t in body["state"]["threads"]} == {"algorithm"}
     text = r.text
     assert "trueOriginMm" not in text and "noiseSeed" not in text and "_truth" not in text
 
