@@ -1,0 +1,921 @@
+{
+  "schemaVersion": 2,
+  "id": "lab-305",
+  "title": "Лаборатория 305",
+  "summary": "Вечером в лаборатории НИИ без сознания найден заведующий лабораторией. Пострадавший жив, но событий вечера не помнит. Нужно проверить версии и показания по материалам дела.",
+  "disclaimer": "Учебное дело. Все лица, организации и события вымышлены. Не является экспертным заключением.",
+  "startClock": "18:00:00",
+  "durationS": 18000,
+  "roomMm": {
+    "width": 6000,
+    "height": 2800,
+    "depth": 4000
+  },
+  "scene": {
+    "mode": "primitives",
+    "splatAsset": null,
+    "meshAsset": null,
+    "controlPoints": [],
+    "_comment": "После сканирования: mode = splat | mesh, пути к файлам и не меньше трёх контрольных точек {id, roomMm, scan}. См. docs/scene-and-visual.md"
+  },
+  "furniture": [
+    {
+      "id": "desk",
+      "label": "рабочий стол",
+      "minMm": [
+        0,
+        0,
+        1000
+      ],
+      "maxMm": [
+        700,
+        750,
+        2300
+      ]
+    },
+    {
+      "id": "chair",
+      "label": "стул",
+      "minMm": [
+        800,
+        0,
+        1450
+      ],
+      "maxMm": [
+        1250,
+        950,
+        1850
+      ]
+    },
+    {
+      "id": "shelf",
+      "label": "стеллаж",
+      "minMm": [
+        3400,
+        0,
+        0
+      ],
+      "maxMm": [
+        5000,
+        2400,
+        450
+      ]
+    },
+    {
+      "id": "ladder_lying",
+      "label": "опрокинутая стремянка",
+      "minMm": [
+        3800,
+        0,
+        700
+      ],
+      "maxMm": [
+        4600,
+        300,
+        1150
+      ]
+    },
+    {
+      "id": "sink",
+      "label": "мойка и сушилка",
+      "minMm": [
+        5400,
+        0,
+        800
+      ],
+      "maxMm": [
+        6000,
+        900,
+        1600
+      ]
+    },
+    {
+      "id": "window_frame",
+      "label": "окно",
+      "minMm": [
+        2000,
+        900,
+        0
+      ],
+      "maxMm": [
+        3200,
+        2300,
+        80
+      ]
+    },
+    {
+      "id": "door_frame",
+      "label": "дверь",
+      "minMm": [
+        4800,
+        0,
+        3950
+      ],
+      "maxMm": [
+        5700,
+        2100,
+        4000
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "lebedev",
+      "label": "Лебедев И. С., заведующий лабораторией (пострадавший)",
+      "kind": "person"
+    },
+    {
+      "id": "belov",
+      "label": "Белов А. Д., младший научный сотрудник",
+      "kind": "person"
+    },
+    {
+      "id": "osipov",
+      "label": "Осипов В. П., охранник",
+      "kind": "person"
+    },
+    {
+      "id": "somova",
+      "label": "Сомова Н. Г., уборщица",
+      "kind": "person"
+    },
+    {
+      "id": "unknown1",
+      "label": "неизвестный в тёмной куртке (кадр 20:07)",
+      "kind": "person"
+    },
+    {
+      "id": "mug",
+      "label": "кружка пострадавшего",
+      "kind": "item",
+      "pointMm": [
+        5700,
+        900,
+        1200
+      ]
+    },
+    {
+      "id": "stand",
+      "label": "металлический штатив",
+      "kind": "item",
+      "pointMm": [
+        400,
+        750,
+        1500
+      ]
+    },
+    {
+      "id": "ladder",
+      "label": "стремянка",
+      "kind": "item",
+      "pointMm": [
+        4200,
+        150,
+        920
+      ]
+    },
+    {
+      "id": "box",
+      "label": "коробка с верхней полки",
+      "kind": "item",
+      "pointMm": [
+        3600,
+        0,
+        1300
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "outside",
+      "label": "вне здания"
+    },
+    {
+      "id": "building",
+      "label": "здание НИИ"
+    },
+    {
+      "id": "lobby",
+      "label": "проходная",
+      "parentId": "building"
+    },
+    {
+      "id": "corridor3",
+      "label": "коридор 3 этажа",
+      "parentId": "building"
+    },
+    {
+      "id": "lab",
+      "label": "лаборатория 305",
+      "parentId": "building",
+      "rectMm": [
+        0,
+        0,
+        6000,
+        4000
+      ]
+    },
+    {
+      "id": "lab_desk",
+      "label": "у рабочего стола",
+      "parentId": "lab",
+      "rectMm": [
+        0,
+        1000,
+        1400,
+        2400
+      ],
+      "pointMm": [
+        700,
+        0,
+        1700
+      ]
+    },
+    {
+      "id": "lab_ladder",
+      "label": "у стеллажа и стремянки",
+      "parentId": "lab",
+      "rectMm": [
+        3300,
+        300,
+        5100,
+        1600
+      ],
+      "pointMm": [
+        4200,
+        0,
+        950
+      ]
+    },
+    {
+      "id": "lab_window",
+      "label": "у окна",
+      "parentId": "lab",
+      "rectMm": [
+        1800,
+        0,
+        3200,
+        600
+      ],
+      "pointMm": [
+        2600,
+        0,
+        300
+      ]
+    },
+    {
+      "id": "lab_sink",
+      "label": "у мойки",
+      "parentId": "lab",
+      "rectMm": [
+        5200,
+        600,
+        6000,
+        1800
+      ],
+      "pointMm": [
+        5600,
+        0,
+        1200
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "turnstile",
+      "label": "турникет проходной",
+      "placeId": "lobby"
+    }
+  ],
+  "configs": [
+    {
+      "id": "person_min",
+      "objectId": null,
+      "label": "взрослый человек: минимальный поперечный габарит (справочно)"
+    }
+  ],
+  "openings": [
+    {
+      "id": "window_tilt",
+      "label": "окно лаборатории в режиме проветривания",
+      "anchorMm": [
+        2600,
+        2300,
+        0
+      ],
+      "widthMm": 1200,
+      "conditions": "Окно стоит на штатном фиксаторе проветривания; щель измерена в самом широком месте"
+    }
+  ],
+  "measures": [
+    {
+      "id": "m_window_gap",
+      "targetId": "window_tilt",
+      "kind": "clear_size",
+      "valueMm": 120,
+      "errorMm": 5,
+      "sourceId": "src_window_measure",
+      "reviewed": true
+    },
+    {
+      "id": "m_person_min",
+      "targetId": "person_min",
+      "kind": "min_size",
+      "valueMm": 230,
+      "errorMm": 20,
+      "sourceId": "src_ref_anthro",
+      "reviewed": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "src_access_log",
+      "type": "log",
+      "label": "Журнал СКУД проходной за вечер",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0,
+      "caveat": "Фиксирует карту, а не человека"
+    },
+    {
+      "id": "src_cam_corr_2007",
+      "type": "photo",
+      "label": "Кадр камеры коридора 3 этажа, 20:07",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0,
+      "caveat": "Лицо не видно"
+    },
+    {
+      "id": "src_mail_log",
+      "type": "log",
+      "label": "Лог почтового сервера: письмо с компьютера Лебедева в 20:12",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0,
+      "caveat": "Фиксирует компьютер, а не человека"
+    },
+    {
+      "id": "src_ambulance",
+      "type": "document",
+      "label": "Карта вызова скорой помощи: пострадавший обнаружен у стремянки в 21:20",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_scene_photos",
+      "type": "photo",
+      "label": "Обзорные фото места происшествия, 22:00",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_photo_wall",
+      "type": "photo",
+      "label": "Фото брызг на западной стене с масштабной линейкой",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_photo_drops",
+      "type": "photo",
+      "label": "Фото капель на полу между столом и стремянкой",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_window_measure",
+      "type": "measurement",
+      "label": "Замер щели окна в режиме проветривания",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_ref_anthro",
+      "type": "reference",
+      "label": "Справочное значение минимального поперечного габарита взрослого человека",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.5,
+      "caveat": "Справочник, а не замер по делу"
+    },
+    {
+      "id": "src_lab_gcms",
+      "type": "lab",
+      "label": "ГХ-МС смыва с кружки (учебный спектр)",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_lab_km",
+      "type": "lab",
+      "label": "Проба Кастле-Майера, смыв с основания штатива",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.5,
+      "caveat": "Предварительная проба, нужна подтверждающая"
+    },
+    {
+      "id": "src_stmt_belov",
+      "type": "statement",
+      "label": "Объяснение Белова А. Д.",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.3
+    },
+    {
+      "id": "src_stmt_osipov",
+      "type": "statement",
+      "label": "Объяснение Осипова В. П.",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.3
+    },
+    {
+      "id": "src_stmt_somova",
+      "type": "statement",
+      "label": "Объяснение Сомовой Н. Г.",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.3
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs_belov_out_1940",
+      "objectId": "belov",
+      "placeId": "outside",
+      "t": 6000,
+      "sourceId": "src_access_log",
+      "reviewed": true,
+      "checkpointId": "turnstile",
+      "direction": "out"
+    },
+    {
+      "id": "obs_belov_in_2005",
+      "objectId": "belov",
+      "placeId": "lobby",
+      "t": 7500,
+      "sourceId": "src_access_log",
+      "reviewed": true,
+      "checkpointId": "turnstile",
+      "direction": "in"
+    },
+    {
+      "id": "obs_unknown_2007",
+      "objectId": "unknown1",
+      "placeId": "corridor3",
+      "t": 7620,
+      "sourceId": "src_cam_corr_2007",
+      "reviewed": true
+    },
+    {
+      "id": "obs_lebedev_2012",
+      "objectId": "lebedev",
+      "placeId": "lab_desk",
+      "t": 7920,
+      "sourceId": "src_mail_log",
+      "reviewed": true,
+      "note": "Письмо отправлено с компьютера на рабочем столе"
+    },
+    {
+      "id": "obs_belov_out_2031",
+      "objectId": "belov",
+      "placeId": "outside",
+      "t": 9060,
+      "sourceId": "src_access_log",
+      "reviewed": true,
+      "checkpointId": "turnstile",
+      "direction": "out"
+    },
+    {
+      "id": "obs_lebedev_2120",
+      "objectId": "lebedev",
+      "placeId": "lab_ladder",
+      "t": 12000,
+      "sourceId": "src_ambulance",
+      "reviewed": true
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "wall_west",
+      "label": "западная стена у стола",
+      "originMm": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "right": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "floor",
+      "label": "пол",
+      "originMm": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        -1
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "pat_wall_impact",
+      "label": "брызги на западной стене",
+      "kind": "impact",
+      "surfaceId": "wall_west",
+      "sourceId": "src_photo_wall"
+    },
+    {
+      "id": "pat_floor_drips",
+      "label": "капли на полу между столом и стремянкой",
+      "kind": "drip_trail",
+      "surfaceId": "floor",
+      "sourceId": "src_photo_drops"
+    }
+  ],
+  "stains": [
+    {
+      "id": "st01",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1550.0,
+        1700.0
+      ],
+      "widthMm": 4.0,
+      "lengthMm": 4.6,
+      "directionDeg": 353.7,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st02",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1700.0,
+        1300.0
+      ],
+      "widthMm": 3.4,
+      "lengthMm": 4.6,
+      "directionDeg": 33.6,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st03",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1900.0,
+        2000.0
+      ],
+      "widthMm": 2.9,
+      "lengthMm": 4.5,
+      "directionDeg": 335.9,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st04",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1450.0,
+        2300.0
+      ],
+      "widthMm": 4.5,
+      "lengthMm": 6.2,
+      "directionDeg": 294.1,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st05",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        2050.0,
+        1550.0
+      ],
+      "widthMm": 3.0,
+      "lengthMm": 4.7,
+      "directionDeg": 6.4,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st06",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1250.0,
+        2550.0
+      ],
+      "widthMm": 3.5,
+      "lengthMm": 5.6,
+      "directionDeg": 277.2,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st07",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        900.0,
+        950.0
+      ],
+      "widthMm": 4.0,
+      "lengthMm": 5.7,
+      "directionDeg": 108.8,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st08",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        2300.0,
+        2150.0
+      ],
+      "widthMm": 2.4,
+      "lengthMm": 4.9,
+      "directionDeg": 335.1,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st09",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1000.0,
+        1100.0
+      ],
+      "widthMm": 4.9,
+      "lengthMm": 6.3,
+      "directionDeg": 105.2,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st10",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1350.0,
+        2900.0
+      ],
+      "widthMm": 3.1,
+      "lengthMm": 5.9,
+      "directionDeg": 279.1,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st11",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        1800.0,
+        850.0
+      ],
+      "widthMm": 3.5,
+      "lengthMm": 5.9,
+      "directionDeg": 49.4,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "st12",
+      "surfaceId": "wall_west",
+      "positionMm": [
+        0.0,
+        850.0,
+        2100.0
+      ],
+      "widthMm": 4.4,
+      "lengthMm": 5.6,
+      "directionDeg": 235.4,
+      "patternId": "pat_wall_impact",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_wall",
+      "reviewed": true
+    },
+    {
+      "id": "dr01",
+      "surfaceId": "floor",
+      "positionMm": [
+        1600.0,
+        0.0,
+        1500.0
+      ],
+      "widthMm": 6.0,
+      "lengthMm": 6.3,
+      "directionDeg": 78.8,
+      "patternId": "pat_floor_drips",
+      "measureErrorMm": 0.3,
+      "directionErrorDeg": 5.0,
+      "sourceId": "src_photo_drops",
+      "reviewed": true
+    },
+    {
+      "id": "dr02",
+      "surfaceId": "floor",
+      "positionMm": [
+        2300.0,
+        0.0,
+        1350.0
+      ],
+      "widthMm": 5.4,
+      "lengthMm": 5.7,
+      "directionDeg": 79.1,
+      "patternId": "pat_floor_drips",
+      "measureErrorMm": 0.3,
+      "directionErrorDeg": 5.0,
+      "sourceId": "src_photo_drops",
+      "reviewed": true
+    },
+    {
+      "id": "dr03",
+      "surfaceId": "floor",
+      "positionMm": [
+        3000.0,
+        0.0,
+        1200.0
+      ],
+      "widthMm": 6.5,
+      "lengthMm": 7.3,
+      "directionDeg": 77.9,
+      "patternId": "pat_floor_drips",
+      "measureErrorMm": 0.3,
+      "directionErrorDeg": 5.0,
+      "sourceId": "src_photo_drops",
+      "reviewed": true
+    },
+    {
+      "id": "dr04",
+      "surfaceId": "floor",
+      "positionMm": [
+        3500.0,
+        0.0,
+        1100.0
+      ],
+      "widthMm": 5.1,
+      "lengthMm": 5.2,
+      "directionDeg": 77.4,
+      "patternId": "pat_floor_drips",
+      "measureErrorMm": 0.3,
+      "directionErrorDeg": 5.0,
+      "sourceId": "src_photo_drops",
+      "reviewed": true
+    }
+  ],
+  "samples": [
+    {
+      "id": "smp_mug",
+      "label": "смыв с внутренней поверхности кружки",
+      "objectId": "mug",
+      "placeId": "lab_sink"
+    },
+    {
+      "id": "smp_stand",
+      "label": "смыв с основания штатива",
+      "objectId": "stand",
+      "placeId": "lab_desk"
+    }
+  ],
+  "labResults": [
+    {
+      "id": "lr_mug_gcms",
+      "sampleId": "smp_mug",
+      "method": "gcms",
+      "spectrumAsset": "spectra/smp_mug.json",
+      "sourceId": "src_lab_gcms",
+      "reviewed": true
+    },
+    {
+      "id": "lr_stand_km",
+      "sampleId": "smp_stand",
+      "method": "presumptive",
+      "test": "kastle_meyer",
+      "result": "positive",
+      "sourceId": "src_lab_km",
+      "reviewed": true
+    }
+  ],
+  "statements": [
+    {
+      "id": "stmt_belov",
+      "speakerId": "belov",
+      "sourceId": "src_stmt_belov",
+      "text": "В 18:30 я занёс Игорю Сергеевичу чай и ушёл к себе в кабинет. В 19:40 я ушёл из института и больше в тот вечер не возвращался. Он ещё днём говорил, что хочет достать коробку с верхней полки, а стремянка у нас давно шатается."
+    },
+    {
+      "id": "stmt_osipov",
+      "speakerId": "osipov",
+      "sourceId": "src_stmt_osipov",
+      "text": "С 19:00 до 21:10 я был на посту на проходной и никуда не отходил. За это время в здание никто не заходил."
+    },
+    {
+      "id": "stmt_somova",
+      "speakerId": "somova",
+      "sourceId": "src_stmt_somova",
+      "text": "Около 21:10 я зашла в лабораторию убираться. Игорь Сергеевич лежал на полу возле стремянки, стремянка была опрокинута. Я сразу побежала за охранником."
+    }
+  ],
+  "board": {
+    "threads": [
+      {
+        "id": "th_mug_belov",
+        "from": "stmt_belov",
+        "to": "mug",
+        "kind": "relates",
+        "origin": "human",
+        "status": "confirmed",
+        "note": "Белов сам говорит, что принёс чай в 18:30"
+      },
+      {
+        "id": "th_stand_wall",
+        "from": "stand",
+        "to": "pat_wall_impact",
+        "kind": "relates",
+        "origin": "human",
+        "status": "confirmed",
+        "note": "Штатив стоял на столе рядом с брызгами"
+      }
+    ]
+  }
+}

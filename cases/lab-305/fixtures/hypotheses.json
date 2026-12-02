@@ -1,0 +1,56 @@
+{
+  "_comment": "Эталонные версии и проверки для ACH (задание 04). В живом режиме их предлагает агент «Детектив», здесь — фиксированный набор для тестов и для показа без модели. expect=true: версия предсказывает, что утверждение верно.",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "Несчастный случай: падение со стремянки",
+      "origin": "human",
+      "predictions": [
+        {"id": "H1p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_ladder", "heightMm": [0, 500]}, "expect": true},
+        {"id": "H1p2", "claim": {"kind": "drip_direction", "patternId": "pat_floor_drips", "fromPlaceId": "lab_desk", "toPlaceId": "lab_ladder"}, "expect": false},
+        {"id": "H1p3", "claim": {"kind": "presumptive_test", "sampleId": "smp_stand", "test": "kastle_meyer"}, "expect": false}
+      ]
+    },
+    {
+      "id": "H2",
+      "title": "Нападение у стола и инсценировка падения",
+      "origin": "human",
+      "predictions": [
+        {"id": "H2p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_desk", "heightMm": [900, 1400]}, "expect": true},
+        {"id": "H2p2", "claim": {"kind": "drip_direction", "patternId": "pat_floor_drips", "fromPlaceId": "lab_desk", "toPlaceId": "lab_ladder"}, "expect": true},
+        {"id": "H2p3", "claim": {"kind": "presumptive_test", "sampleId": "smp_stand", "test": "kastle_meyer"}, "expect": true},
+        {"id": "H2p4", "claim": {"kind": "sometime", "objectId": "belov", "placeId": "building", "from": 7200, "to": 9000}, "expect": true}
+      ]
+    },
+    {
+      "id": "H3",
+      "title": "Нападение постороннего, проникшего через окно",
+      "origin": "human",
+      "predictions": [
+        {"id": "H3p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_desk", "heightMm": [900, 1400]}, "expect": true},
+        {"id": "H3p2", "claim": {"kind": "clearance", "configId": "person_min", "openingId": "window_tilt", "conditionsConfirmed": true}, "expect": true},
+        {"id": "H3p3", "claim": {"kind": "presumptive_test", "sampleId": "smp_stand", "test": "kastle_meyer"}, "expect": true}
+      ]
+    }
+  ],
+  "checks": [
+    {"id": "K1", "label": "ДНК и отпечатки на штативе", "options": ["крови и чужих следов нет", "следы Белова", "следы неизвестного"],
+     "outcomes": {"H1": 0, "H2": 1, "H3": 2}},
+    {"id": "K2", "label": "Осмотр стремянки на неисправность", "options": ["неисправна", "исправна"],
+     "outcomes": {"H1": 0, "H2": 1, "H3": 1}},
+    {"id": "K3", "label": "Наружная камера под окном лаборатории", "options": ["никого", "человек у окна"],
+     "outcomes": {"H1": null, "H2": 0, "H3": 1}},
+    {"id": "K4", "label": "Токсикология крови пострадавшего", "options": ["дифенгидрамин обнаружен", "не обнаружен"],
+     "outcomes": {"H1": null, "H2": 0, "H3": null}}
+  ],
+  "expected": {
+    "ach": {
+      "H1": {"inconsistent": 3, "score": 2.5, "cells": {"H1p1": "I", "H1p2": "I", "H1p3": "I"}},
+      "H2": {"inconsistent": 0, "score": 0.0, "cells": {"H2p1": "C", "H2p2": "C", "H2p3": "C", "H2p4": "C"}},
+      "H3": {"inconsistent": 1, "score": 0.5, "cells": {"H3p1": "C", "H3p2": "I", "H3p3": "C"}}
+    },
+    "ranking": ["H2", "H3", "H1"],
+    "checksOrder": ["K1", "K2", "K3", "K4"],
+    "checksDiagnosticity": {"K1": 3, "K2": 2, "K3": 1, "K4": 0}
+  }
+}

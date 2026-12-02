@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200.0mm" height="150.0mm" viewBox="0 0 200.0 150.0">
+<text x="10.0" y="8.0" font-size="4" font-family="sans-serif">Лаборатория 305 — pat_floor_drips. Масштаб 1:1. Стрелка ↑ — направление up поверхности.</text>
+<rect x="11.0" y="17.0" width="58.0" height="58.0" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1 1"/>
+<line x1="34.0" y1="46.0" x2="46.0" y2="46.0" stroke="#bbb" stroke-width="0.15"/>
+<line x1="40.0" y1="40.0" x2="40.0" y2="52.0" stroke="#bbb" stroke-width="0.15"/>
+<ellipse cx="40.0" cy="46.0" rx="3.15" ry="3.0" fill="#7a0010" transform="rotate(-11.20 40.0 46.0)"/>
+<line x1="43.09" y1="45.39" x2="46.80" y2="44.65" stroke="#7a0010" stroke-width="0.80" stroke-linecap="round"/>
+<text x="13.0" y="22.0" font-size="3.5" font-family="sans-serif">dr01</text>
+<text x="13.0" y="72.0" font-size="2.6" font-family="sans-serif">(1600, 0, 1500) мм</text>
+<text x="62.0" y="23.0" font-size="5" font-family="sans-serif">↑</text>
+<rect x="71.0" y="17.0" width="58.0" height="58.0" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1 1"/>
+<line x1="94.0" y1="46.0" x2="106.0" y2="46.0" stroke="#bbb" stroke-width="0.15"/>
+<line x1="100.0" y1="40.0" x2="100.0" y2="52.0" stroke="#bbb" stroke-width="0.15"/>
+<ellipse cx="100.0" cy="46.0" rx="2.85" ry="2.7" fill="#7a0010" transform="rotate(-10.90 100.0 46.0)"/>
+<line x1="102.80" y1="45.46" x2="106.16" y2="44.81" stroke="#7a0010" stroke-width="0.80" stroke-linecap="round"/>
+<text x="73.0" y="22.0" font-size="3.5" font-family="sans-serif">dr02</text>
+<text x="73.0" y="72.0" font-size="2.6" font-family="sans-serif">(2300, 0, 1350) мм</text>
+<text x="122.0" y="23.0" font-size="5" font-family="sans-serif">↑</text>
+<rect x="131.0" y="17.0" width="58.0" height="58.0" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1 1"/>
+<line x1="154.0" y1="46.0" x2="166.0" y2="46.0" stroke="#bbb" stroke-width="0.15"/>
+<line x1="160.0" y1="40.0" x2="160.0" y2="52.0" stroke="#bbb" stroke-width="0.15"/>
+<ellipse cx="160.0" cy="46.0" rx="3.65" ry="3.25" fill="#7a0010" transform="rotate(-12.10 160.0 46.0)"/>
+<line x1="163.57" y1="45.23" x2="167.85" y2="44.32" stroke="#7a0010" stroke-width="0.80" stroke-linecap="round"/>
+<text x="133.0" y="22.0" font-size="3.5" font-family="sans-serif">dr03</text>
+<text x="133.0" y="72.0" font-size="2.6" font-family="sans-serif">(3000, 0, 1200) мм</text>
+<text x="182.0" y="23.0" font-size="5" font-family="sans-serif">↑</text>
+<rect x="11.0" y="77.0" width="58.0" height="58.0" fill="none" stroke="#999" stroke-width="0.2" stroke-dasharray="1 1"/>
+<line x1="34.0" y1="106.0" x2="46.0" y2="106.0" stroke="#bbb" stroke-width="0.15"/>
+<line x1="40.0" y1="100.0" x2="40.0" y2="112.0" stroke="#bbb" stroke-width="0.15"/>
+<ellipse cx="40.0" cy="106.0" rx="2.6" ry="2.55" fill="#7a0010" transform="rotate(-12.60 40.0 106.0)"/>
+<line x1="42.54" y1="105.43" x2="45.58" y2="104.75" stroke="#7a0010" stroke-width="0.80" stroke-linecap="round"/>
+<text x="13.0" y="82.0" font-size="3.5" font-family="sans-serif">dr04</text>
+<text x="13.0" y="132.0" font-size="2.6" font-family="sans-serif">(3500, 0, 1100) мм</text>
+<text x="62.0" y="83.0" font-size="5" font-family="sans-serif">↑</text>
+</svg>

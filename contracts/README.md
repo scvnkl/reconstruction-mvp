@@ -1,5 +1,7 @@
-# Общий контракт
+# Контракт данных
 
-В [задании 01](../tasks/01-contract.md) команда определяет модели Pydantic и экспортирует JSON Schema и типы для TypeScript. Поля учебного дела приведены в [workshop.json](../examples/workshop.json), формы утверждений и ожидаемые результаты — в [acceptance.json](../examples/acceptance.json).
+Pydantic-модели дела, утверждений, результатов, версий, нитей и ответов экспертов. Экспорт JSON Schema и типов TypeScript — в `generated/`. Создаёт [задание 01](../tasks/01-contract.md).
 
-Смысл статусов, единицы измерения и маршруты API зафиксированы в [PROJECT.md](../PROJECT.md).
+Смысл полей, единицы и правила проверки — в [PROJECT.md](../PROJECT.md). Пример дела — [cases/lab-305/case.json](../cases/lab-305/case.json). Формат v1 ([examples/workshop.json](../examples/workshop.json)) должен читаться без изменений.
+
+Изменения контракта согласуются с интегратором (роль В) до правки потребителей.

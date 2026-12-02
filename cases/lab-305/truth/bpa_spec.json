@@ -1,0 +1,50 @@
+{
+  "_comment": "ИСТИНА ДЛЯ КОМАНДЫ. Приложение и агенты этот файл не читают. По нему сгенерированы пятна в case.json: python tools/bpa_reference.py generate cases/lab-305/truth/bpa_spec.json",
+  "noiseSeed": 7,
+  "surfaces": [
+    {"id": "wall_west", "originMm": [0, 0, 0], "normal": [1, 0, 0], "up": [0, 1, 0], "right": [0, 0, -1]},
+    {"id": "floor", "originMm": [0, 0, 0], "normal": [0, 1, 0], "up": [0, 0, -1], "right": [1, 0, 0]}
+  ],
+  "patterns": [
+    {
+      "id": "pat_wall_impact",
+      "kind": "impact",
+      "surfaceId": "wall_west",
+      "sourceId": "src_photo_wall",
+      "trueOriginMm": [750, 1150, 1650],
+      "_truth": "голова сидящего за столом Лебедева в момент удара",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "stains": [
+        {"id": "st01", "positionMm": [0, 1550, 1700], "widthMm": 4.0},
+        {"id": "st02", "positionMm": [0, 1700, 1300], "widthMm": 3.5},
+        {"id": "st03", "positionMm": [0, 1900, 2000], "widthMm": 3.0},
+        {"id": "st04", "positionMm": [0, 1450, 2300], "widthMm": 4.5},
+        {"id": "st05", "positionMm": [0, 2050, 1550], "widthMm": 3.0},
+        {"id": "st06", "positionMm": [0, 1250, 2550], "widthMm": 3.5},
+        {"id": "st07", "positionMm": [0, 900, 950], "widthMm": 4.0},
+        {"id": "st08", "positionMm": [0, 2300, 2150], "widthMm": 2.5},
+        {"id": "st09", "positionMm": [0, 1000, 1100], "widthMm": 5.0},
+        {"id": "st10", "positionMm": [0, 1350, 2900], "widthMm": 3.0},
+        {"id": "st11", "positionMm": [0, 1800, 850], "widthMm": 3.5},
+        {"id": "st12", "positionMm": [0, 850, 2100], "widthMm": 4.5}
+      ]
+    },
+    {
+      "id": "pat_floor_drips",
+      "kind": "drip_trail",
+      "surfaceId": "floor",
+      "sourceId": "src_photo_drops",
+      "trueMotionXZ": [3300, -750],
+      "_truth": "капли с головы пострадавшего, когда Белов перетаскивал его от стола к стремянке",
+      "measureErrorMm": 0.3,
+      "directionErrorDeg": 5.0,
+      "stains": [
+        {"id": "dr01", "positionMm": [1600, 0, 1500], "widthMm": 6.0, "alphaDeg": 68},
+        {"id": "dr02", "positionMm": [2300, 0, 1350], "widthMm": 5.5, "alphaDeg": 72},
+        {"id": "dr03", "positionMm": [3000, 0, 1200], "widthMm": 6.5, "alphaDeg": 65},
+        {"id": "dr04", "positionMm": [3500, 0, 1100], "widthMm": 5.0, "alphaDeg": 70}
+      ]
+    }
+  ]
+}

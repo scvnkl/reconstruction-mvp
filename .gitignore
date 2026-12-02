@@ -21,3 +21,12 @@ node_modules/
 *-journal
 *-wal
 *-shm
+
+# Состояние приложения, журнал запусков и кэш ответов модели
+var/
+
+# Большие файлы скана: GitHub не принимает файлы > 100 МБ.
+# Решите в команде: Git LFS или ссылка на файл; меш .glb обычно можно хранить в git
+cases/*/media/scene/*.ply
+cases/*/media/scene/*.spz
+cases/*/media/scene/*.splat
