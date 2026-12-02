@@ -418,6 +418,25 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "threads": {
+          "description": "для 3D, по одной на пятно",
+          "items": {
+            "$ref": "#/$defs/StainThread"
+          },
+          "type": "array"
+        },
+        "cloudMm": {
+          "description": "до 200 точек облака Монте-Карло для 3D",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -434,7 +453,9 @@
         "conditionNumber",
         "rmsLineDistanceMm",
         "angles",
-        "warnings"
+        "warnings",
+        "threads",
+        "cloudMm"
       ],
       "title": "BpaResult",
       "type": "object"
@@ -2809,6 +2830,41 @@
         "lineDistanceMm"
       ],
       "title": "StainAngle",
+      "type": "object"
+    },
+    "StainThread": {
+      "additionalProperties": false,
+      "description": "Нить для 3D: от пятна назад по обратной прямой до точки, ближайшей к медиане.",
+      "properties": {
+        "stainId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "startMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "endMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "stainId",
+        "startMm",
+        "endMm"
+      ],
+      "title": "StainThread",
       "type": "object"
     },
     "Statement": {

@@ -762,6 +762,13 @@ class StainAngle(Model):
     lineDistanceMm: float
 
 
+class StainThread(Model):
+    """Нить для 3D: от пятна назад по обратной прямой до точки, ближайшей к медиане."""
+    stainId: Id
+    startMm: Vec3
+    endMm: Vec3
+
+
 class BpaResult(Model):
     patternId: Id
     method: str
@@ -777,6 +784,8 @@ class BpaResult(Model):
     rmsLineDistanceMm: float
     angles: list[StainAngle]
     warnings: list[str] = Field(default_factory=list)
+    threads: list[StainThread] = Field(default_factory=list, description="для 3D, по одной на пятно")
+    cloudMm: list[Vec3] = Field(default_factory=list, description="до 200 точек облака Монте-Карло для 3D")
 
 
 class DripResult(Model):

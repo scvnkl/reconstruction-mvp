@@ -836,6 +836,14 @@ export interface BpaResult {
   rmsLineDistanceMm: number;
   angles: StainAngle[];
   warnings: string[];
+  /**
+   * для 3D, по одной на пятно
+   */
+  threads: StainThread[];
+  /**
+   * до 200 точек облака Монте-Карло для 3D
+   */
+  cloudMm: [number, number, number][];
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -850,6 +858,25 @@ export interface StainAngle {
    */
   alphaRangeDeg: [number, number];
   lineDistanceMm: number;
+}
+/**
+ * Нить для 3D: от пятна назад по обратной прямой до точки, ближайшей к медиане.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "StainThread".
+ */
+export interface StainThread {
+  stainId: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  startMm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  endMm: [number, number, number];
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
