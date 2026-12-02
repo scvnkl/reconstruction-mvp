@@ -1,0 +1,14 @@
+{
+  "kastle_meyer": {
+    "positive": "Проба Кастле–Майера положительна. Это предварительный признак возможного присутствия крови.",
+    "falsePositives": ["Растительные пероксидазы", "Химические окислители"],
+    "confirmWith": ["Лабораторное исследование отдельной части образца, например валидированный тест на человеческий гемоглобин с контролями."],
+    "sources": ["https://pubmed.ncbi.nlm.nih.gov/17209919/", "https://portal.ct.gov/despp/-/media/despp-beta/pdf/scientific-services/sop/dna/fb/fb-08/fb-sop-08-screening-tests-for-blood-2268-9.pdf", "https://pubmed.ncbi.nlm.nih.gov/37169467/"]
+  },
+  "luminol": {
+    "positive": "Реакция с люминолом положительна. Наблюдаемое свечение — предварительный признак возможного присутствия крови.",
+    "falsePositives": ["Неспецифическая реакция с окислителями"],
+    "confirmWith": ["Дополнительное лабораторное исследование образца на маркеры крови с контролями."],
+    "sources": ["https://pubmed.ncbi.nlm.nih.gov/16645959/", "https://pubmed.ncbi.nlm.nih.gov/17209919/", "https://pubmed.ncbi.nlm.nih.gov/37169467/"]
+  }
+}
