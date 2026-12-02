@@ -1,0 +1,153 @@
+"""Адаптер локальной языковой модели: `complete_json(system, user, schema) -> dict`.
+
+Провайдеры: `ollama` (родной /api/chat, `format` = JSON-схема), `openai_compat` (LM Studio, llama.cpp server)
+и `off`. Режимы (LLM_MODE): `live` — вызвать модель и записать ответ в кэш; `cache` — только ответы из кэша;
+`off` — без ИИ. Недоступность и промах кэша — явная `LlmUnavailable`, а не пустой ответ.
+temperature 0 и фиксированный seed: один вход — один ответ.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Literal
+
+import httpx
+
+from backend.agents.cache import LlmCache, cache_key
+from backend.config import Settings
+
+SEED = 0
+NUM_CTX = 8192
+
+
+class LlmUnavailable(RuntimeError):
+    """Модель недоступна. kind: off — ручной режим; cache_miss — в режиме cache нет ответа; unavailable — не ответила."""
+
+    def __init__(self, message: str, kind: Literal["off", "cache_miss", "unavailable"] = "unavailable"):
+        super().__init__(message)
+        self.kind = kind
+
+
+class LlmBadOutput(ValueError):
+    """Модель ответила, но это не JSON."""
+
+
+@dataclass(frozen=True)
+class LlmRequest:
+    provider: str
+    base_url: str
+    model: str
+    system: str
+    user: str
+    schema: dict[str, Any]
+    timeout_s: float
+    seed: int = SEED
+
+
+@dataclass
+class LlmReply:
+    data: dict[str, Any]
+    cached: bool
+    model: str
+    prompt_version: str
+    duration_ms: int
+    raw: str = ""
+
+
+Transport = Callable[[LlmRequest], str]
+
+
+def http_transport(req: LlmRequest) -> str:
+    """Один HTTP-запрос к локальному серверу; возвращает текст ответа модели."""
+    base = req.base_url.rstrip("/")
+    messages = [{"role": "system", "content": req.system}, {"role": "user", "content": req.user}]
+    try:
+        if req.provider == "ollama":
+            body = {
+                "model": req.model, "messages": messages, "stream": False, "format": req.schema,
+                "think": False, "options": {"temperature": 0, "seed": req.seed, "num_ctx": NUM_CTX},
+            }
+            r = httpx.post(f"{base}/api/chat", json=body, timeout=req.timeout_s)
+            r.raise_for_status()
+            return r.json()["message"]["content"]
+        if req.provider == "openai_compat":
+            url = f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+            body = {
+                "model": req.model, "messages": messages, "temperature": 0, "seed": req.seed,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": req.schema, "strict": True}},
+            }
+            r = httpx.post(url, json=body, timeout=req.timeout_s)
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"]
+    except httpx.TimeoutException as e:
+        raise LlmUnavailable(f"модель не ответила за {req.timeout_s:g} с", "unavailable") from e
+    except httpx.HTTPStatusError as e:
+        raise LlmUnavailable(f"сервер модели вернул {e.response.status_code}: {e.response.text[:200]}", "unavailable") from e
+    except httpx.HTTPError as e:
+        raise LlmUnavailable(f"сервер модели недоступен ({req.base_url}): {e}", "unavailable") from e
+    except (KeyError, IndexError, ValueError) as e:
+        raise LlmUnavailable(f"неожиданный ответ сервера модели: {e}", "unavailable") from e
+    raise LlmUnavailable(f"неизвестный провайдер {req.provider!r}", "off")
+
+
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def parse_json_reply(raw: str) -> dict[str, Any]:
+    """JSON-объект из текста ответа. Убирает <think>…</think> и обёртку ```json."""
+    text = _THINK.sub("", raw).strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    for candidate in (text, text[text.find("{"): text.rfind("}") + 1] if "{" in text else ""):
+        try:
+            data = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            return data
+    raise LlmBadOutput("ответ модели не является JSON-объектом")
+
+
+class LlmClient:
+    def __init__(self, settings: Settings | None = None, transport: Transport | None = None):
+        self.settings = settings or Settings.from_env()
+        self.transport = transport or http_transport
+        self.cache = LlmCache(self.settings.var_dir / "cache" / "llm")
+
+    @property
+    def model(self) -> str:
+        return self.settings.llm_model
+
+    def complete(self, system: str, user: str, schema: dict[str, Any], prompt_version: str = "adhoc") -> LlmReply:
+        s = self.settings
+        if not s.llm_enabled:
+            raise LlmUnavailable("ИИ выключен: ручной режим", "off")
+        key = cache_key(s.llm_model, prompt_version, system, user, schema)
+        started = time.perf_counter()
+        if s.llm_mode == "cache":
+            record = self.cache.get(key)
+            if record is None:
+                raise LlmUnavailable("ответа нет в кэше, а режим LLM_MODE=cache не вызывает модель", "cache_miss")
+            return LlmReply(record["response"], True, s.llm_model, prompt_version, 0, record.get("raw", ""))
+        raw = self.transport(LlmRequest(s.llm_provider, s.llm_base_url, s.llm_model, system, user, schema, s.llm_timeout_s))
+        data = parse_json_reply(raw)
+        self.cache.put(key, {"model": s.llm_model, "promptVersion": prompt_version, "response": data, "raw": raw})
+        return LlmReply(data, False, s.llm_model, prompt_version, int((time.perf_counter() - started) * 1000), raw)
+
+    def available(self, timeout_s: float = 2.0) -> bool:
+        """Отвечает ли сервер модели (для /api/health). Модель не вызывается."""
+        s = self.settings
+        if not s.llm_enabled:
+            return False
+        try:
+            path = "/api/tags" if s.llm_provider == "ollama" else "/v1/models"
+            return httpx.get(s.llm_base_url.rstrip("/") + path, timeout=timeout_s).is_success
+        except httpx.HTTPError:
+            return False
+
+
+def complete_json(system: str, user: str, schema: dict[str, Any], prompt_version: str = "adhoc",
+                  client: LlmClient | None = None) -> dict[str, Any]:
+    """Короткая форма: только JSON ответа."""
+    return (client or LlmClient()).complete(system, user, schema, prompt_version).data
