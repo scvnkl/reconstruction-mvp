@@ -25,20 +25,34 @@
 | Эталонные утверждения и версии | [cases/lab-305/fixtures/](cases/lab-305/fixtures) | Используются в заданиях 04 и 05 |
 | Истина дела (только для команды) | [cases/lab-305/truth/](cases/lab-305/truth) | Приложение её не читает |
 | Эталонный расчёт брызг крови | [tools/bpa_reference.py](tools/bpa_reference.py) | `python -m pytest -q tests/test_bpa_reference.py` |
+| Контракт данных и схемы | [contracts/](contracts) | `python -m pytest -q tests/test_contract.py` |
+| Каркас сервера и интерфейса | [backend/app.py](backend/app.py), [web/](web) | `uvicorn backend.app:app`, `cd web && npm run build` |
 | Карточки пятен для печати 1:1 | [cases/lab-305/print/](cases/lab-305/print) | Для постановки сцены |
 | Тесты моделей на отказы | [eval/refusal_prompts.md](eval/refusal_prompts.md) | Выбор локальной модели в первый день |
 | Старые приёмочные примеры правил | [examples/](examples) | Обратная совместимость правил `at`, `throughout`, `clearance` |
 
-Проверка того, что уже работает (нужны Python 3.11+ и numpy):
+## Команды
+
+Нужны Python 3.11+ и Node 20+. Все команды — из корня репозитория.
 
 ```sh
-python -m pip install numpy pytest
-python tools/check_case.py cases/lab-305/case.json
-python -m pytest -q tests/test_bpa_reference.py
-python tools/bpa_reference.py solve cases/lab-305/case.json --pattern pat_wall_impact
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"                     # сервер и тесты
+(cd web && npm install)                               # интерфейс
+cp .env.example .env                                  # настройки модели; LLM_MODE=off — без ИИ
 ```
 
-Команды запуска сервера и интерфейса появятся после [задания 01](tasks/01-contract.md).
+| Что | Команда |
+|---|---|
+| Все тесты Python | `python -m pytest -q` |
+| Проверка файла дела | `python tools/check_case.py cases/lab-305/case.json` |
+| Сервер API (порт 8000) | `uvicorn backend.app:app --reload` |
+| Интерфейс в разработке (порт 5173, `/api` → 8000) | `cd web && npm run dev` |
+| Сборка интерфейса и проверка типов | `cd web && npm run build` |
+| После правки `contracts/models.py` | `python -m contracts.export && (cd web && npm run gen:types)` |
+| Эталонный расчёт брызг | `python tools/bpa_reference.py solve cases/lab-305/case.json --pattern pat_wall_impact` |
+
+Тест `tests/test_contract.py::test_exported_schema_is_fresh` падает, если схемы в `contracts/generated/` устарели.
 
 ## Структура
 

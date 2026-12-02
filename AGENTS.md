@@ -22,13 +22,18 @@
 
 ## Команды
 
-Заполняет задание 01. До этого работают только эти:
-
 ```sh
+python -m pip install -e ".[dev]"                       # один раз, в .venv
+python -m pytest -q                                     # все тесты Python — гонять перед сдачей задания
 python tools/check_case.py cases/lab-305/case.json      # после любой правки данных дела
-python -m pytest -q                                     # все тесты Python
+uvicorn backend.app:app --reload                        # сервер API на :8000
+cd web && npm install && npm run dev                    # интерфейс на :5173, /api проксируется на :8000
+cd web && npm run build                                 # проверка типов и сборка
+python -m contracts.export && (cd web && npm run gen:types)   # только интегратор, после правки контракта
 python tools/bpa_reference.py solve cases/lab-305/case.json --pattern pat_wall_impact
 ```
+
+Модели данных — `from contracts import Case, Claim, Result, ...`; дело загружается `contracts.load_case(path)`. Время «ЧЧ:ММ» ↔ секунды — `contracts.clock_to_t` / `t_to_clock`. Типы TypeScript — только из `web/src/types/generated.ts`, руками их не писать. Запросы интерфейса — только через `web/src/api/client.ts`.
 
 ## Где что лежит
 
