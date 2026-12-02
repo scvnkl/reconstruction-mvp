@@ -1,0 +1,99 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "from": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "to": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "kind": {
+      "default": "relates",
+      "enum": [
+        "relates",
+        "same_entity",
+        "same_place",
+        "time_link",
+        "derived_from",
+        "supports",
+        "contradicts"
+      ],
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "human",
+        "algorithm",
+        "ai"
+      ],
+      "type": "string"
+    },
+    "status": {
+      "default": "proposed",
+      "enum": [
+        "proposed",
+        "confirmed",
+        "rejected"
+      ],
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confirmedBy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "confirmedAt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "id",
+    "from",
+    "to",
+    "kind",
+    "origin",
+    "status",
+    "note",
+    "confirmedBy",
+    "confirmedAt"
+  ],
+  "title": "Thread",
+  "type": "object"
+}

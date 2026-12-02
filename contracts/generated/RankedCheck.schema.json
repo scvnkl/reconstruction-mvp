@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "checkId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "diagnosticity": {
+      "type": "integer"
+    },
+    "pairs": {
+      "items": {
+        "items": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "checkId",
+    "label",
+    "diagnosticity",
+    "pairs"
+  ],
+  "title": "RankedCheck",
+  "type": "object"
+}

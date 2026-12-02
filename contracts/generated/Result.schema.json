@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "supported",
+        "contradicted",
+        "unknown",
+        "source_conflict",
+        "clearance_available"
+      ],
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "sourceIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "details": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  "required": [
+    "status",
+    "reason",
+    "sourceIds",
+    "details"
+  ],
+  "title": "Result",
+  "type": "object"
+}

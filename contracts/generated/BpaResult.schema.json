@@ -1,0 +1,140 @@
+{
+  "$defs": {
+    "StainAngle": {
+      "additionalProperties": false,
+      "properties": {
+        "stainId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "alphaDeg": {
+          "type": "number"
+        },
+        "alphaRangeDeg": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "lineDistanceMm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "stainId",
+        "alphaDeg",
+        "alphaRangeDeg",
+        "lineDistanceMm"
+      ],
+      "title": "StainAngle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "patternId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "samples": {
+      "type": "integer"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "stainIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "bestMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "medianMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "p5Mm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "p95Mm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "heightRangeMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "conditionNumber": {
+      "type": "number"
+    },
+    "rmsLineDistanceMm": {
+      "type": "number"
+    },
+    "angles": {
+      "items": {
+        "$ref": "#/$defs/StainAngle"
+      },
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "patternId",
+    "method",
+    "samples",
+    "seed",
+    "stainIds",
+    "bestMm",
+    "medianMm",
+    "p5Mm",
+    "p95Mm",
+    "heightRangeMm",
+    "conditionNumber",
+    "rmsLineDistanceMm",
+    "angles",
+    "warnings"
+  ],
+  "title": "BpaResult",
+  "type": "object"
+}

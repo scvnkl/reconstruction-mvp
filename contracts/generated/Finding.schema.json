@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "fact",
+        "computed",
+        "hypothesis",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "citations": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "text",
+    "status",
+    "citations"
+  ],
+  "title": "Finding",
+  "type": "object"
+}

@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "from": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "to": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "kind": {
+      "default": "relates",
+      "enum": [
+        "relates",
+        "same_entity",
+        "same_place",
+        "time_link",
+        "derived_from",
+        "supports",
+        "contradicts"
+      ],
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "from",
+    "to",
+    "kind",
+    "note"
+  ],
+  "title": "ThreadProposal",
+  "type": "object"
+}

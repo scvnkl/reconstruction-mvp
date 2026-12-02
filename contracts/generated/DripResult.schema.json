@@ -1,0 +1,45 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "patternId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "stainIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "directionXZ": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "angleDegFromX": {
+      "type": "number"
+    },
+    "resultantLength": {
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    }
+  },
+  "required": [
+    "patternId",
+    "stainIds",
+    "directionXZ",
+    "angleDegFromX",
+    "resultantLength"
+  ],
+  "title": "DripResult",
+  "type": "object"
+}

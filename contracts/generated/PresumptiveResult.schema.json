@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "sampleId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "test": {
+      "enum": [
+        "kastle_meyer",
+        "luminol",
+        "leucomalachite_green",
+        "tetramethylbenzidine"
+      ],
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "positive",
+        "negative",
+        "inconclusive",
+        "conflict",
+        "none"
+      ],
+      "type": "string"
+    },
+    "labResultIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "meaning": {
+      "default": "",
+      "type": "string"
+    },
+    "falsePositives": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "confirmWith": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "sampleId",
+    "test",
+    "result",
+    "labResultIds",
+    "meaning",
+    "falsePositives",
+    "confirmWith"
+  ],
+  "title": "PresumptiveResult",
+  "type": "object"
+}

@@ -1,0 +1,2000 @@
+{
+  "$defs": {
+    "AtClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "at",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "t": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "t"
+      ],
+      "title": "AtClaim",
+      "type": "object"
+    },
+    "BloodOriginClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "blood_origin",
+          "type": "string"
+        },
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "heightMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "patternId",
+        "placeId",
+        "heightMm"
+      ],
+      "title": "BloodOriginClaim",
+      "type": "object"
+    },
+    "Board": {
+      "additionalProperties": false,
+      "properties": {
+        "threads": {
+          "items": {
+            "$ref": "#/$defs/Thread"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "threads"
+      ],
+      "title": "Board",
+      "type": "object"
+    },
+    "CardPosition": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "CardPosition",
+      "type": "object"
+    },
+    "Case": {
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "enum": [
+            1,
+            2
+          ],
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "type": "string"
+        },
+        "disclaimer": {
+          "default": "",
+          "type": "string"
+        },
+        "startClock": {
+          "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+          "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+          "type": "string"
+        },
+        "durationS": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "длина сцены в секундах; None — не задана"
+        },
+        "roomMm": {
+          "$ref": "#/$defs/RoomSize"
+        },
+        "scene": {
+          "$ref": "#/$defs/Scene"
+        },
+        "furniture": {
+          "items": {
+            "$ref": "#/$defs/Furniture"
+          },
+          "type": "array"
+        },
+        "objects": {
+          "items": {
+            "$ref": "#/$defs/CaseObject"
+          },
+          "type": "array"
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/Place"
+          },
+          "type": "array"
+        },
+        "checkpoints": {
+          "items": {
+            "$ref": "#/$defs/Checkpoint"
+          },
+          "type": "array"
+        },
+        "configs": {
+          "items": {
+            "$ref": "#/$defs/Config"
+          },
+          "type": "array"
+        },
+        "openings": {
+          "items": {
+            "$ref": "#/$defs/Opening"
+          },
+          "type": "array"
+        },
+        "measures": {
+          "items": {
+            "$ref": "#/$defs/Measure"
+          },
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "type": "array"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/Observation"
+          },
+          "type": "array"
+        },
+        "surfaces": {
+          "items": {
+            "$ref": "#/$defs/Surface"
+          },
+          "type": "array"
+        },
+        "patterns": {
+          "items": {
+            "$ref": "#/$defs/Pattern"
+          },
+          "type": "array"
+        },
+        "stains": {
+          "items": {
+            "$ref": "#/$defs/Stain"
+          },
+          "type": "array"
+        },
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/Sample"
+          },
+          "type": "array"
+        },
+        "labResults": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "gcms": "#/$defs/GcmsResult",
+                "presumptive": "#/$defs/PresumptiveLabResult"
+              },
+              "propertyName": "method"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/GcmsResult"
+              },
+              {
+                "$ref": "#/$defs/PresumptiveLabResult"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/Statement"
+          },
+          "type": "array"
+        },
+        "board": {
+          "$ref": "#/$defs/Board"
+        },
+        "versions": {
+          "description": "устаревшее поле v1, не используется",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "title",
+        "summary",
+        "disclaimer",
+        "startClock",
+        "durationS",
+        "roomMm",
+        "scene",
+        "furniture",
+        "objects",
+        "places",
+        "checkpoints",
+        "configs",
+        "openings",
+        "measures",
+        "sources",
+        "observations",
+        "surfaces",
+        "patterns",
+        "stains",
+        "samples",
+        "labResults",
+        "statements",
+        "board",
+        "versions"
+      ],
+      "title": "Case",
+      "type": "object"
+    },
+    "CaseObject": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "default": "item",
+          "enum": [
+            "person",
+            "item"
+          ],
+          "type": "string"
+        },
+        "pointMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "pointMm"
+      ],
+      "title": "CaseObject",
+      "type": "object"
+    },
+    "CaseState": {
+      "additionalProperties": false,
+      "properties": {
+        "threads": {
+          "description": "нити пользователя и ИИ поверх board.threads",
+          "items": {
+            "$ref": "#/$defs/Thread"
+          },
+          "type": "array"
+        },
+        "hypotheses": {
+          "description": "версии, принятые экспертом",
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "type": "array"
+        },
+        "clarifications": {
+          "items": {
+            "$ref": "#/$defs/Clarification"
+          },
+          "type": "array"
+        },
+        "cardPositions": {
+          "patternProperties": {
+            "^[A-Za-z0-9_\\-]+$": {
+              "$ref": "#/$defs/CardPosition"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "threads",
+        "hypotheses",
+        "checks",
+        "clarifications",
+        "cardPositions"
+      ],
+      "title": "CaseState",
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "outcomes": {
+          "description": "версия → индекс ожидаемого исхода, None — версия не предсказывает",
+          "patternProperties": {
+            "^[A-Za-z0-9_\\-]+$": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "options",
+        "outcomes"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
+    "Checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "placeId"
+      ],
+      "title": "Checkpoint",
+      "type": "object"
+    },
+    "Clarification": {
+      "additionalProperties": false,
+      "description": "Уточнение пользователя к черновику разбора: какое утверждение он принял.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "statementId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote": {
+          "type": "string"
+        },
+        "claim": {
+          "discriminator": {
+            "mapping": {
+              "at": "#/$defs/AtClaim",
+              "blood_origin": "#/$defs/BloodOriginClaim",
+              "clearance": "#/$defs/ClearanceClaim",
+              "drip_direction": "#/$defs/DripDirectionClaim",
+              "no_entry": "#/$defs/NoEntryClaim",
+              "presumptive_test": "#/$defs/PresumptiveTestClaim",
+              "sometime": "#/$defs/SometimeClaim",
+              "substance_present": "#/$defs/SubstancePresentClaim",
+              "throughout": "#/$defs/ThroughoutClaim"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AtClaim"
+            },
+            {
+              "$ref": "#/$defs/ThroughoutClaim"
+            },
+            {
+              "$ref": "#/$defs/SometimeClaim"
+            },
+            {
+              "$ref": "#/$defs/ClearanceClaim"
+            },
+            {
+              "$ref": "#/$defs/NoEntryClaim"
+            },
+            {
+              "$ref": "#/$defs/BloodOriginClaim"
+            },
+            {
+              "$ref": "#/$defs/DripDirectionClaim"
+            },
+            {
+              "$ref": "#/$defs/SubstancePresentClaim"
+            },
+            {
+              "$ref": "#/$defs/PresumptiveTestClaim"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "statementId",
+        "quote",
+        "claim",
+        "note"
+      ],
+      "title": "Clarification",
+      "type": "object"
+    },
+    "ClearanceClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "clearance",
+          "type": "string"
+        },
+        "configId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "openingId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "conditionsConfirmed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "configId",
+        "openingId",
+        "conditionsConfirmed"
+      ],
+      "title": "ClearanceClaim",
+      "type": "object"
+    },
+    "Config": {
+      "additionalProperties": false,
+      "description": "Конфигурация предмета, у которой меряют габарит (height, min_size).",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "objectId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "objectId"
+      ],
+      "title": "Config",
+      "type": "object"
+    },
+    "ControlPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "roomMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scan": {
+          "description": "та же точка в координатах скана",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "roomMm",
+        "scan"
+      ],
+      "title": "ControlPoint",
+      "type": "object"
+    },
+    "DripDirectionClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "drip_direction",
+          "type": "string"
+        },
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "fromPlaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "toPlaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "patternId",
+        "fromPlaceId",
+        "toPlaceId"
+      ],
+      "title": "DripDirectionClaim",
+      "type": "object"
+    },
+    "Furniture": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "minMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "maxMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "minMm",
+        "maxMm"
+      ],
+      "title": "Furniture",
+      "type": "object"
+    },
+    "GcmsResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "method": {
+          "const": "gcms",
+          "type": "string"
+        },
+        "spectrumAsset": {
+          "type": "string"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "sampleId",
+        "method",
+        "spectrumAsset",
+        "sourceId",
+        "reviewed"
+      ],
+      "title": "GcmsResult",
+      "type": "object"
+    },
+    "Hypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "accident",
+                "crime",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "origin": {
+          "default": "human",
+          "enum": [
+            "human",
+            "ai"
+          ],
+          "type": "string"
+        },
+        "predictions": {
+          "items": {
+            "$ref": "#/$defs/Prediction"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "origin",
+        "predictions"
+      ],
+      "title": "Hypothesis",
+      "type": "object"
+    },
+    "Measure": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "targetId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "height",
+            "min_size",
+            "clear_height",
+            "clear_size"
+          ],
+          "type": "string"
+        },
+        "valueMm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "errorMm": {
+          "default": 0,
+          "minimum": 0,
+          "type": "number"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "targetId",
+        "kind",
+        "valueMm",
+        "errorMm",
+        "sourceId",
+        "reviewed"
+      ],
+      "title": "Measure",
+      "type": "object"
+    },
+    "NoEntryClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "no_entry",
+          "type": "string"
+        },
+        "checkpointId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "checkpointId",
+        "from",
+        "to"
+      ],
+      "title": "NoEntryClaim",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "t": {
+          "anyOf": [
+            {
+              "description": "секунды от startClock",
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "checkpointId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "in",
+                "out"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "objectId",
+        "placeId",
+        "t",
+        "sourceId",
+        "reviewed",
+        "checkpointId",
+        "direction",
+        "note"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "Opening": {
+      "additionalProperties": false,
+      "description": "Проём, у которого меряют зазор (clear_height, clear_size).",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "anchorMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "widthMm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "условия, при которых сделан замер"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "anchorMm",
+        "widthMm",
+        "conditions"
+      ],
+      "title": "Opening",
+      "type": "object"
+    },
+    "Pattern": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "impact",
+            "drip_trail"
+          ],
+          "type": "string"
+        },
+        "surfaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "surfaceId",
+        "sourceId"
+      ],
+      "title": "Pattern",
+      "type": "object"
+    },
+    "Place": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rectMm": {
+          "anyOf": [
+            {
+              "description": "[x0, z0, x1, z1], мм",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pointMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "parentId",
+        "rectMm",
+        "pointMm"
+      ],
+      "title": "Place",
+      "type": "object"
+    },
+    "Prediction": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "claim": {
+          "discriminator": {
+            "mapping": {
+              "at": "#/$defs/AtClaim",
+              "blood_origin": "#/$defs/BloodOriginClaim",
+              "clearance": "#/$defs/ClearanceClaim",
+              "drip_direction": "#/$defs/DripDirectionClaim",
+              "no_entry": "#/$defs/NoEntryClaim",
+              "presumptive_test": "#/$defs/PresumptiveTestClaim",
+              "sometime": "#/$defs/SometimeClaim",
+              "substance_present": "#/$defs/SubstancePresentClaim",
+              "throughout": "#/$defs/ThroughoutClaim"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AtClaim"
+            },
+            {
+              "$ref": "#/$defs/ThroughoutClaim"
+            },
+            {
+              "$ref": "#/$defs/SometimeClaim"
+            },
+            {
+              "$ref": "#/$defs/ClearanceClaim"
+            },
+            {
+              "$ref": "#/$defs/NoEntryClaim"
+            },
+            {
+              "$ref": "#/$defs/BloodOriginClaim"
+            },
+            {
+              "$ref": "#/$defs/DripDirectionClaim"
+            },
+            {
+              "$ref": "#/$defs/SubstancePresentClaim"
+            },
+            {
+              "$ref": "#/$defs/PresumptiveTestClaim"
+            }
+          ]
+        },
+        "expect": {
+          "description": "true — версия предсказывает, что утверждение верно",
+          "type": "boolean"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "citations": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "claim",
+        "expect",
+        "rationale",
+        "citations"
+      ],
+      "title": "Prediction",
+      "type": "object"
+    },
+    "PresumptiveLabResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "method": {
+          "const": "presumptive",
+          "type": "string"
+        },
+        "test": {
+          "enum": [
+            "kastle_meyer",
+            "luminol",
+            "leucomalachite_green",
+            "tetramethylbenzidine"
+          ],
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "positive",
+            "negative",
+            "inconclusive"
+          ],
+          "type": "string"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "sampleId",
+        "method",
+        "test",
+        "result",
+        "sourceId",
+        "reviewed"
+      ],
+      "title": "PresumptiveLabResult",
+      "type": "object"
+    },
+    "PresumptiveTestClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "presumptive_test",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "test": {
+          "enum": [
+            "kastle_meyer",
+            "luminol",
+            "leucomalachite_green",
+            "tetramethylbenzidine"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "sampleId",
+        "test"
+      ],
+      "title": "PresumptiveTestClaim",
+      "type": "object"
+    },
+    "RoomSize": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "depth": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "depth"
+      ],
+      "title": "RoomSize",
+      "type": "object"
+    },
+    "Sample": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "objectId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "placeId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "objectId",
+        "placeId"
+      ],
+      "title": "Sample",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "primitives",
+          "enum": [
+            "primitives",
+            "mesh",
+            "splat"
+          ],
+          "type": "string"
+        },
+        "splatAsset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "meshAsset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "controlPoints": {
+          "items": {
+            "$ref": "#/$defs/ControlPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "splatAsset",
+        "meshAsset",
+        "controlPoints"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "SometimeClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sometime",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "from",
+        "to"
+      ],
+      "title": "SometimeClaim",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "default": "other",
+          "enum": [
+            "photo",
+            "video",
+            "log",
+            "document",
+            "measurement",
+            "reference",
+            "lab",
+            "statement",
+            "scan",
+            "other"
+          ],
+          "type": "string"
+        },
+        "asset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "путь к оригиналу относительно папки дела"
+        },
+        "capturedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reliabilityWeight": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "caveat": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "type",
+        "asset",
+        "capturedAt",
+        "reliabilityWeight",
+        "caveat"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Stain": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "surfaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "positionMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "widthMm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "lengthMm": {
+          "description": "длина эллипса без хвоста",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "directionDeg": {
+          "description": "от up к right, в сторону хвоста",
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "type": "number"
+        },
+        "measureErrorMm": {
+          "default": 0,
+          "minimum": 0,
+          "type": "number"
+        },
+        "directionErrorDeg": {
+          "default": 0,
+          "minimum": 0,
+          "type": "number"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "reviewed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "patternId",
+        "surfaceId",
+        "positionMm",
+        "widthMm",
+        "lengthMm",
+        "directionDeg",
+        "measureErrorMm",
+        "directionErrorDeg",
+        "sourceId",
+        "reviewed"
+      ],
+      "title": "Stain",
+      "type": "object"
+    },
+    "Statement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "speakerId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "sourceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "speakerId",
+        "sourceId",
+        "text"
+      ],
+      "title": "Statement",
+      "type": "object"
+    },
+    "SubstancePresentClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "substance_present",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "substanceId": {
+          "description": "ID вещества из библиотеки спектров, не из дела",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "sampleId",
+        "substanceId"
+      ],
+      "title": "SubstancePresentClaim",
+      "type": "object"
+    },
+    "Surface": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "originMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "normal": {
+          "description": "единичная нормаль, смотрит в комнату",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "up": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "right": {
+          "description": "right = up × normal",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "originMm",
+        "normal",
+        "up",
+        "right"
+      ],
+      "title": "Surface",
+      "type": "object"
+    },
+    "Thread": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "to": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "default": "relates",
+          "enum": [
+            "relates",
+            "same_entity",
+            "same_place",
+            "time_link",
+            "derived_from",
+            "supports",
+            "contradicts"
+          ],
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "human",
+            "algorithm",
+            "ai"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "default": "proposed",
+          "enum": [
+            "proposed",
+            "confirmed",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "confirmedBy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "confirmedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "kind",
+        "origin",
+        "status",
+        "note",
+        "confirmedBy",
+        "confirmedAt"
+      ],
+      "title": "Thread",
+      "type": "object"
+    },
+    "ThroughoutClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "throughout",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "секунды от startClock",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "from",
+        "to"
+      ],
+      "title": "ThroughoutClaim",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "case": {
+      "$ref": "#/$defs/Case"
+    },
+    "state": {
+      "$ref": "#/$defs/CaseState"
+    }
+  },
+  "required": [
+    "case",
+    "state"
+  ],
+  "title": "CaseView",
+  "type": "object"
+}

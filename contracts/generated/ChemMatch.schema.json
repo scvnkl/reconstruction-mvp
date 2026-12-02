@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "SpectrumHit": {
+      "additionalProperties": false,
+      "properties": {
+        "substanceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "verdict": {
+          "enum": [
+            "match",
+            "possible",
+            "not_detected"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "substanceId",
+        "name",
+        "score",
+        "verdict"
+      ],
+      "title": "SpectrumHit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "sampleId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "labResultId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hits": {
+      "description": "топ-3 по убыванию сходства",
+      "items": {
+        "$ref": "#/$defs/SpectrumHit"
+      },
+      "type": "array"
+    },
+    "libraryNote": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "sampleId",
+    "labResultId",
+    "hits",
+    "libraryNote"
+  ],
+  "title": "ChemMatch",
+  "type": "object"
+}

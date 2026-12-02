@@ -1,0 +1,902 @@
+"""Контракт данных «Нити» (schemaVersion 2, читает и v1).
+
+Единственный источник формы данных для сервера, интерфейса (через JSON Schema →
+TypeScript) и агентов. Менять только через интегратора (роль В), см. AGENTS.md.
+
+Соглашения:
+- координаты в миллиметрах, начало — нижний угол комнаты, Y вверх;
+- время `t` — целые секунды от `startClock`, `None` — «неизвестно»;
+- поля в JSON — camelCase, как в файлах дел; ключи, начинающиеся с «_», — комментарии, игнорируются.
+"""
+from __future__ import annotations
+
+import math
+from typing import Annotated, Any, Literal, Union
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+
+# ---------------------------------------------------------------------------
+# Базовые типы
+# ---------------------------------------------------------------------------
+
+Id = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_\-]+$")]
+Vec3 = Annotated[list[float], Field(min_length=3, max_length=3)]
+Rect = Annotated[list[float], Field(min_length=4, max_length=4, description="[x0, z0, x1, z1], мм")]
+Seconds = Annotated[int, Field(ge=0, description="секунды от startClock")]
+ClockStr = Annotated[str, Field(pattern=r"^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d)?$", description="ЧЧ:ММ или ЧЧ:ММ:СС")]
+
+EPS = 1e-6
+
+
+class Model(BaseModel):
+    """База для всех моделей: строгая к лишним полям, но пропускает комментарии «_…»."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        # В ответах сервера поля со значением по умолчанию всегда присутствуют → в TypeScript они обязательные
+        json_schema_serialization_defaults_required=True,
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_comments(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if not (isinstance(k, str) and k.startswith("_"))}
+        return data
+
+
+# ---------------------------------------------------------------------------
+# Разделы дела
+# ---------------------------------------------------------------------------
+
+
+class RoomSize(Model):
+    width: float = Field(gt=0)
+    height: float = Field(gt=0)
+    depth: float = Field(gt=0)
+
+
+class ControlPoint(Model):
+    id: Id
+    roomMm: Vec3
+    scan: Vec3 = Field(description="та же точка в координатах скана")
+
+
+class Scene(Model):
+    mode: Literal["primitives", "mesh", "splat"] = "primitives"
+    splatAsset: str | None = None
+    meshAsset: str | None = None
+    controlPoints: list[ControlPoint] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _assets(self) -> "Scene":
+        if self.mode == "splat" and not self.splatAsset:
+            raise ValueError("scene: для mode = splat нужен splatAsset")
+        if self.mode == "mesh" and not self.meshAsset:
+            raise ValueError("scene: для mode = mesh нужен meshAsset")
+        if self.mode != "primitives" and len(self.controlPoints) < 3:
+            raise ValueError("scene: для совмещения скана нужно не меньше трёх контрольных точек")
+        return self
+
+
+class Furniture(Model):
+    id: Id
+    label: str
+    minMm: Vec3
+    maxMm: Vec3
+
+    @model_validator(mode="after")
+    def _box(self) -> "Furniture":
+        if any(a >= b for a, b in zip(self.minMm, self.maxMm)):
+            raise ValueError(f"furniture/{self.id}: minMm должен быть меньше maxMm по каждой оси")
+        return self
+
+
+class CaseObject(Model):
+    id: Id
+    label: str
+    kind: Literal["person", "item"] = "item"
+    pointMm: Vec3 | None = None
+
+
+class Place(Model):
+    id: Id
+    label: str
+    parentId: Id | None = None
+    rectMm: Rect | None = None
+    pointMm: Vec3 | None = None
+
+    @field_validator("rectMm")
+    @classmethod
+    def _rect(cls, v: list[float] | None) -> list[float] | None:
+        if v is not None and (v[0] >= v[2] or v[1] >= v[3]):
+            raise ValueError("rectMm: ожидается [x0, z0, x1, z1] с x0 < x1 и z0 < z1")
+        return v
+
+
+class Checkpoint(Model):
+    id: Id
+    label: str
+    placeId: Id
+
+
+class Config(Model):
+    """Конфигурация предмета, у которой меряют габарит (height, min_size)."""
+
+    id: Id
+    label: str
+    objectId: Id | None = None
+
+
+class Opening(Model):
+    """Проём, у которого меряют зазор (clear_height, clear_size)."""
+
+    id: Id
+    label: str
+    anchorMm: Vec3 | None = None
+    widthMm: float | None = Field(default=None, gt=0)
+    conditions: str | None = Field(default=None, description="условия, при которых сделан замер")
+
+
+MeasureKind = Literal["height", "min_size", "clear_height", "clear_size"]
+CONFIG_MEASURES = {"height", "min_size"}
+OPENING_MEASURES = {"clear_height", "clear_size"}
+
+
+class Measure(Model):
+    id: Id
+    targetId: Id
+    kind: MeasureKind
+    valueMm: float = Field(gt=0)
+    errorMm: float = Field(default=0, ge=0)
+    sourceId: Id
+    reviewed: bool = False
+
+
+SourceType = Literal[
+    "photo", "video", "log", "document", "measurement", "reference", "lab", "statement", "scan", "other"
+]
+
+
+class Source(Model):
+    id: Id
+    label: str
+    type: SourceType = "other"
+    asset: str | None = Field(default=None, description="путь к оригиналу относительно папки дела")
+    capturedAt: str | None = None
+    reliabilityWeight: float = Field(default=1.0, gt=0, le=1)
+    caveat: str | None = None
+
+
+class Observation(Model):
+    id: Id
+    objectId: Id
+    placeId: Id
+    t: Seconds | None
+    sourceId: Id
+    reviewed: bool = False
+    checkpointId: Id | None = None
+    direction: Literal["in", "out"] | None = None
+    note: str | None = None
+
+    @model_validator(mode="after")
+    def _checkpoint(self) -> "Observation":
+        if self.checkpointId and self.direction is None:
+            raise ValueError(f"observations/{self.id}: для прохода через checkpoint нужен direction in|out")
+        if self.direction and not self.checkpointId:
+            raise ValueError(f"observations/{self.id}: direction задан без checkpointId")
+        return self
+
+
+class Surface(Model):
+    id: Id
+    label: str
+    originMm: Vec3
+    normal: Vec3 = Field(description="единичная нормаль, смотрит в комнату")
+    up: Vec3
+    right: Vec3 = Field(description="right = up × normal")
+
+    @model_validator(mode="after")
+    def _basis(self) -> "Surface":
+        n, u, r = self.normal, self.up, self.right
+        if any(abs(_norm(v) - 1) > EPS for v in (n, u, r)):
+            raise ValueError(f"surfaces/{self.id}: normal, up, right должны быть единичными")
+        if max(abs(_dot(n, u)), abs(_dot(n, r)), abs(_dot(u, r))) > EPS:
+            raise ValueError(f"surfaces/{self.id}: базис не ортогонален")
+        if any(abs(a - b) > EPS for a, b in zip(_cross(u, n), r)):
+            raise ValueError(f"surfaces/{self.id}: базис левый, должно быть right = up × normal")
+        return self
+
+
+class Pattern(Model):
+    id: Id
+    label: str
+    kind: Literal["impact", "drip_trail"]
+    surfaceId: Id
+    sourceId: Id
+
+
+class Stain(Model):
+    id: Id
+    patternId: Id
+    surfaceId: Id
+    positionMm: Vec3
+    widthMm: float = Field(gt=0)
+    lengthMm: float = Field(gt=0, description="длина эллипса без хвоста")
+    directionDeg: float = Field(ge=0, lt=360, description="от up к right, в сторону хвоста")
+    measureErrorMm: float = Field(default=0, ge=0)
+    directionErrorDeg: float = Field(default=0, ge=0)
+    sourceId: Id
+    reviewed: bool = False
+
+    @model_validator(mode="after")
+    def _axes(self) -> "Stain":
+        if self.widthMm > self.lengthMm:
+            raise ValueError(f"stains/{self.id}: ширина больше длины — перепутаны оси эллипса")
+        return self
+
+
+class Sample(Model):
+    id: Id
+    label: str
+    objectId: Id | None = None
+    placeId: Id | None = None
+
+
+class GcmsResult(Model):
+    id: Id
+    sampleId: Id
+    method: Literal["gcms"]
+    spectrumAsset: str
+    sourceId: Id
+    reviewed: bool = False
+
+
+PresumptiveTest = Literal["kastle_meyer", "luminol", "leucomalachite_green", "tetramethylbenzidine"]
+
+
+class PresumptiveLabResult(Model):
+    id: Id
+    sampleId: Id
+    method: Literal["presumptive"]
+    test: PresumptiveTest
+    result: Literal["positive", "negative", "inconclusive"]
+    sourceId: Id
+    reviewed: bool = False
+
+
+LabResult = Annotated[Union[GcmsResult, PresumptiveLabResult], Field(discriminator="method")]
+
+
+class Statement(Model):
+    id: Id
+    speakerId: Id
+    sourceId: Id
+    text: str = Field(min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("пустой текст показания")
+        return v
+
+
+ThreadKind = Literal["relates", "same_entity", "same_place", "time_link", "derived_from", "supports", "contradicts"]
+
+
+class Thread(Model):
+    id: Id
+    from_: Id = Field(alias="from")
+    to: Id
+    kind: ThreadKind = "relates"
+    origin: Literal["human", "algorithm", "ai"]
+    status: Literal["proposed", "confirmed", "rejected"] = "proposed"
+    note: str | None = None
+    confirmedBy: str | None = None
+    confirmedAt: str | None = None
+
+    @model_validator(mode="after")
+    def _ai_confirm(self) -> "Thread":
+        if self.origin == "ai" and self.status == "confirmed" and not self.confirmedBy:
+            raise ValueError(f"threads/{self.id}: нить от ИИ может стать подтверждённой только с confirmedBy")
+        if self.kind == "same_entity" and self.origin != "human":
+            raise ValueError(f"threads/{self.id}: same_entity устанавливает только человек")
+        return self
+
+
+class Board(Model):
+    threads: list[Thread] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Дело
+# ---------------------------------------------------------------------------
+
+# Разделы с ID, которые участвуют в общем пространстве имён дела
+ID_SECTIONS = (
+    "objects", "places", "checkpoints", "configs", "openings", "measures", "sources", "observations",
+    "surfaces", "patterns", "stains", "samples", "labResults", "statements", "furniture",
+)
+
+
+class Case(Model):
+    schemaVersion: Literal[1, 2]
+    id: Id
+    title: str
+    summary: str = ""
+    disclaimer: str = ""
+    startClock: ClockStr
+    durationS: int | None = Field(default=None, gt=0, description="длина сцены в секундах; None — не задана")
+    roomMm: RoomSize
+    scene: Scene = Field(default_factory=Scene)
+    furniture: list[Furniture] = Field(default_factory=list)
+    objects: list[CaseObject] = Field(default_factory=list)
+    places: list[Place] = Field(default_factory=list)
+    checkpoints: list[Checkpoint] = Field(default_factory=list)
+    configs: list[Config] = Field(default_factory=list)
+    openings: list[Opening] = Field(default_factory=list)
+    measures: list[Measure] = Field(default_factory=list)
+    sources: list[Source] = Field(default_factory=list)
+    observations: list[Observation] = Field(default_factory=list)
+    surfaces: list[Surface] = Field(default_factory=list)
+    patterns: list[Pattern] = Field(default_factory=list)
+    stains: list[Stain] = Field(default_factory=list)
+    samples: list[Sample] = Field(default_factory=list)
+    labResults: list[LabResult] = Field(default_factory=list)
+    statements: list[Statement] = Field(default_factory=list)
+    board: Board = Field(default_factory=Board)
+    versions: list[dict[str, Any]] = Field(default_factory=list, description="устаревшее поле v1, не используется")
+
+    # --- поиск -------------------------------------------------------------
+
+    def index(self) -> dict[str, tuple[str, Any]]:
+        """ID → (раздел, элемент) для всех разделов дела."""
+        out: dict[str, tuple[str, Any]] = {}
+        for section in ID_SECTIONS:
+            for item in getattr(self, section):
+                out.setdefault(item.id, (section, item))
+        return out
+
+    def get(self, section: str, item_id: str | None) -> Any | None:
+        if item_id is None:
+            return None
+        return next((x for x in getattr(self, section) if x.id == item_id), None)
+
+    def place_ancestors(self, place_id: str) -> list[str]:
+        """[place_id, родитель, прародитель, …]."""
+        by_id = {p.id: p for p in self.places}
+        chain, cur = [], by_id.get(place_id)
+        while cur is not None and cur.id not in chain:
+            chain.append(cur.id)
+            cur = by_id.get(cur.parentId) if cur.parentId else None
+        return chain
+
+    # --- валидация ---------------------------------------------------------
+
+    @model_validator(mode="after")
+    def _integrity(self) -> "Case":
+        errors = case_errors(self)
+        if errors:
+            raise ValueError("ошибки в деле:\n- " + "\n- ".join(errors))
+        return self
+
+
+def case_errors(case: Case) -> list[str]:
+    """Перекрёстные проверки дела. Пустой список — всё в порядке."""
+    errors: list[str] = []
+    err = errors.append
+
+    # Уникальность ID во всех разделах, включая нити
+    seen: dict[str, str] = {}
+    for section in ID_SECTIONS:
+        for item in getattr(case, section):
+            if item.id in seen:
+                err(f"id {item.id!r} повторяется ({seen[item.id]} и {section})")
+            else:
+                seen[item.id] = section
+    for th in case.board.threads:
+        if th.id in seen:
+            err(f"id {th.id!r} повторяется ({seen[th.id]} и board.threads)")
+        else:
+            seen[th.id] = "board.threads"
+
+    ids = {s: {x.id for x in getattr(case, s)} for s in ID_SECTIONS}
+
+    def ref(where: str, value: str | None, *sections: str, nullable: bool = False) -> None:
+        if value is None:
+            if not nullable:
+                err(f"{where}: пустая ссылка")
+            return
+        if not any(value in ids[s] for s in sections):
+            err(f"{where}: {value!r} не найден в {', '.join(sections)}")
+
+    def time_ok(where: str, t: int | None) -> None:
+        if t is not None and case.durationS is not None and t > case.durationS:
+            err(f"{where}: время {t} с за пределами сцены ({case.durationS} с)")
+
+    # Места: ссылки, циклы, соседние зоны
+    by_place = {p.id: p for p in case.places}
+    for p in case.places:
+        ref(f"places/{p.id}.parentId", p.parentId, "places", nullable=True)
+        visited, cur = set(), p
+        while cur is not None and cur.parentId:
+            if cur.id in visited:
+                err(f"places/{p.id}: цикл в иерархии мест")
+                break
+            visited.add(cur.id)
+            cur = by_place.get(cur.parentId)
+    groups: dict[str | None, list[Place]] = {}
+    for p in case.places:
+        if p.rectMm:
+            groups.setdefault(p.parentId, []).append(p)
+    for group in groups.values():
+        for i, a in enumerate(group):
+            for b in group[i + 1:]:
+                ra, rb = a.rectMm, b.rectMm
+                if ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]:
+                    err(f"соседние зоны {a.id} и {b.id} пересекаются: зоны одного уровня должны быть взаимоисключающими")
+
+    for c in case.checkpoints:
+        ref(f"checkpoints/{c.id}.placeId", c.placeId, "places")
+    for c in case.configs:
+        ref(f"configs/{c.id}.objectId", c.objectId, "objects", nullable=True)
+    for m in case.measures:
+        target = "configs" if m.kind in CONFIG_MEASURES else "openings"
+        ref(f"measures/{m.id}.targetId ({m.kind})", m.targetId, target)
+        ref(f"measures/{m.id}.sourceId", m.sourceId, "sources")
+    for o in case.observations:
+        ref(f"observations/{o.id}.objectId", o.objectId, "objects")
+        ref(f"observations/{o.id}.placeId", o.placeId, "places")
+        ref(f"observations/{o.id}.sourceId", o.sourceId, "sources")
+        ref(f"observations/{o.id}.checkpointId", o.checkpointId, "checkpoints", nullable=True)
+        time_ok(f"observations/{o.id}.t", o.t)
+
+    # Брызги
+    by_surface = {s.id: s for s in case.surfaces}
+    by_pattern = {p.id: p for p in case.patterns}
+    for p in case.patterns:
+        ref(f"patterns/{p.id}.surfaceId", p.surfaceId, "surfaces")
+        ref(f"patterns/{p.id}.sourceId", p.sourceId, "sources")
+    for s in case.stains:
+        ref(f"stains/{s.id}.patternId", s.patternId, "patterns")
+        ref(f"stains/{s.id}.surfaceId", s.surfaceId, "surfaces")
+        ref(f"stains/{s.id}.sourceId", s.sourceId, "sources")
+        surf = by_surface.get(s.surfaceId)
+        if surf is not None:
+            off = [a - b for a, b in zip(s.positionMm, surf.originMm)]
+            if abs(_dot(off, surf.normal)) > 1e-3:
+                err(f"stains/{s.id}: точка не лежит на поверхности {surf.id}")
+        pat = by_pattern.get(s.patternId)
+        if pat is not None and pat.surfaceId != s.surfaceId:
+            err(f"stains/{s.id}: поверхность пятна не совпадает с поверхностью узора {pat.id}")
+
+    # Химия
+    for s in case.samples:
+        ref(f"samples/{s.id}.objectId", s.objectId, "objects", nullable=True)
+        ref(f"samples/{s.id}.placeId", s.placeId, "places", nullable=True)
+    for r in case.labResults:
+        ref(f"labResults/{r.id}.sampleId", r.sampleId, "samples")
+        ref(f"labResults/{r.id}.sourceId", r.sourceId, "sources")
+
+    # Показания и доска
+    for s in case.statements:
+        ref(f"statements/{s.id}.speakerId", s.speakerId, "objects")
+        ref(f"statements/{s.id}.sourceId", s.sourceId, "sources")
+    for th in case.board.threads:
+        for end, value in (("from", th.from_), ("to", th.to)):
+            if value not in seen or seen[value] == "board.threads":
+                err(f"board/threads/{th.id}.{end}: {value!r} не найден среди ID дела")
+
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Утверждения (9 видов) и черновики
+# ---------------------------------------------------------------------------
+
+
+class _Interval(Model):
+    @model_validator(mode="after")
+    def _order(self) -> Any:
+        a, b = getattr(self, "from_"), getattr(self, "to")
+        if a is not None and b is not None and a > b:
+            raise ValueError("интервал: from должен быть не позже to")
+        return self
+
+
+class AtClaim(Model):
+    kind: Literal["at"]
+    objectId: Id
+    placeId: Id
+    t: Seconds
+
+
+class ThroughoutClaim(_Interval):
+    kind: Literal["throughout"]
+    objectId: Id
+    placeId: Id
+    from_: Seconds = Field(alias="from")
+    to: Seconds
+
+
+class SometimeClaim(_Interval):
+    kind: Literal["sometime"]
+    objectId: Id
+    placeId: Id
+    from_: Seconds = Field(alias="from")
+    to: Seconds
+
+
+class ClearanceClaim(Model):
+    kind: Literal["clearance"]
+    configId: Id
+    openingId: Id
+    conditionsConfirmed: bool = False
+
+
+class NoEntryClaim(_Interval):
+    kind: Literal["no_entry"]
+    checkpointId: Id
+    from_: Seconds = Field(alias="from")
+    to: Seconds
+
+
+class BloodOriginClaim(Model):
+    kind: Literal["blood_origin"]
+    patternId: Id
+    placeId: Id | None = None
+    heightMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+
+    @field_validator("heightMm")
+    @classmethod
+    def _range(cls, v: list[float]) -> list[float]:
+        if v[0] < 0 or v[0] > v[1]:
+            raise ValueError("heightMm: ожидается [a, b] с 0 ≤ a ≤ b")
+        return v
+
+
+class DripDirectionClaim(Model):
+    kind: Literal["drip_direction"]
+    patternId: Id
+    fromPlaceId: Id
+    toPlaceId: Id
+
+
+class SubstancePresentClaim(Model):
+    kind: Literal["substance_present"]
+    sampleId: Id
+    substanceId: Id = Field(description="ID вещества из библиотеки спектров, не из дела")
+
+
+class PresumptiveTestClaim(Model):
+    kind: Literal["presumptive_test"]
+    sampleId: Id
+    test: PresumptiveTest
+
+
+Claim = Annotated[
+    Union[
+        AtClaim, ThroughoutClaim, SometimeClaim, ClearanceClaim, NoEntryClaim,
+        BloodOriginClaim, DripDirectionClaim, SubstancePresentClaim, PresumptiveTestClaim,
+    ],
+    Field(discriminator="kind"),
+]
+CLAIM_KINDS = (
+    "at", "throughout", "sometime", "clearance", "no_entry",
+    "blood_origin", "drip_direction", "substance_present", "presumptive_test",
+)
+
+# Черновики разбора показаний: время — строка как в тексте, None — не названо.
+# Порядок from ≤ to проверяется после перевода в секунды (timeutil.claim_from_draft),
+# потому что интервал может переходить через полночь.
+
+
+class AtDraft(Model):
+    kind: Literal["at"]
+    objectId: Id
+    placeId: Id
+    t: ClockStr | None
+
+
+class ThroughoutDraft(Model):
+    kind: Literal["throughout"]
+    objectId: Id
+    placeId: Id
+    from_: ClockStr | None = Field(alias="from")
+    to: ClockStr | None
+
+
+class SometimeDraft(Model):
+    kind: Literal["sometime"]
+    objectId: Id
+    placeId: Id
+    from_: ClockStr | None = Field(alias="from")
+    to: ClockStr | None
+
+
+class NoEntryDraft(Model):
+    kind: Literal["no_entry"]
+    checkpointId: Id
+    from_: ClockStr | None = Field(alias="from")
+    to: ClockStr | None
+
+
+ClaimDraft = Annotated[
+    Union[
+        AtDraft, ThroughoutDraft, SometimeDraft, ClearanceClaim, NoEntryDraft,
+        BloodOriginClaim, DripDirectionClaim, SubstancePresentClaim, PresumptiveTestClaim,
+    ],
+    Field(discriminator="kind"),
+]
+
+
+def claim_ref_errors(case: Case, claim: BaseModel) -> list[str]:
+    """Ссылки утверждения (или черновика) на ID, которых нет в деле. Используют страж и API."""
+    targets = {
+        "objectId": ("objects",), "placeId": ("places",), "checkpointId": ("checkpoints",),
+        "configId": ("configs",), "openingId": ("openings",), "patternId": ("patterns",),
+        "fromPlaceId": ("places",), "toPlaceId": ("places",), "sampleId": ("samples",),
+    }
+    errors = []
+    for field, sections in targets.items():
+        value = getattr(claim, field, None)
+        if value is not None and case.get(sections[0], value) is None:
+            errors.append(f"{field}: {value!r} не найден в {sections[0]}")
+    return errors
+
+
+# ---------------------------------------------------------------------------
+# Результаты, версии, проверки
+# ---------------------------------------------------------------------------
+
+ResultStatus = Literal["supported", "contradicted", "unknown", "source_conflict", "clearance_available"]
+
+
+class Result(Model):
+    status: ResultStatus
+    reason: str
+    sourceIds: list[Id] = Field(default_factory=list)
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class DraftClaim(Model):
+    claim: ClaimDraft
+    quote: str = Field(min_length=1, description="дословная подстрока показания")
+
+
+class Unresolved(Model):
+    quote: str = Field(min_length=1)
+    reason: str
+
+
+class Draft(Model):
+    statementId: Id | None = None
+    claims: list[DraftClaim] = Field(default_factory=list)
+    unresolved: list[Unresolved] = Field(default_factory=list)
+
+
+class Prediction(Model):
+    id: Id
+    claim: Claim
+    expect: bool = Field(description="true — версия предсказывает, что утверждение верно")
+    rationale: str | None = None
+    citations: list[Id] = Field(default_factory=list)
+
+
+class Hypothesis(Model):
+    id: Id
+    title: str
+    category: Literal["accident", "crime", "other"] | None = None
+    origin: Literal["human", "ai"] = "human"
+    predictions: list[Prediction] = Field(default_factory=list)
+
+
+class Check(Model):
+    id: Id
+    label: str
+    options: list[str] = Field(min_length=2)
+    outcomes: dict[Id, int | None] = Field(description="версия → индекс ожидаемого исхода, None — версия не предсказывает")
+
+    @model_validator(mode="after")
+    def _indices(self) -> "Check":
+        for h, idx in self.outcomes.items():
+            if idx is not None and not 0 <= idx < len(self.options):
+                raise ValueError(f"checks/{self.id}: исход {idx} для {h} вне списка options")
+        return self
+
+
+class Finding(Model):
+    text: str = Field(min_length=1)
+    status: Literal["fact", "computed", "hypothesis", "unknown"]
+    citations: list[Id] = Field(default_factory=list)
+
+
+class ThreadProposal(Model):
+    from_: Id = Field(alias="from")
+    to: Id
+    kind: ThreadKind = "relates"
+    note: str | None = None
+
+
+class LlmInfo(Model):
+    model: str
+    promptVersion: str
+    cached: bool = False
+    durationMs: int | None = None
+
+
+class GuardInfo(Model):
+    passed: bool
+    errors: list[str] = Field(default_factory=list)
+    retried: bool = False
+
+
+class ExpertResponse(Model):
+    expert: Literal["bpa", "chem", "detective", "parser"]
+    computed: dict[str, Any] = Field(default_factory=dict, description="результат алгоритма как есть")
+    findings: list[Finding] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    proposedThreads: list[ThreadProposal] = Field(default_factory=list)
+    llmStatus: Literal["ok", "off", "unavailable", "fallback"] = Field(
+        default="ok", description="off — ручной режим; unavailable — модель не ответила; fallback — страж отклонил, показаны только числа"
+    )
+    llm: LlmInfo | None = None
+    guard: GuardInfo | None = None
+
+
+# --- результаты алгоритмов (заполняют задания 02–04) ------------------------
+
+
+class StainAngle(Model):
+    stainId: Id
+    alphaDeg: float
+    alphaRangeDeg: Annotated[list[float], Field(min_length=2, max_length=2)]
+    lineDistanceMm: float
+
+
+class BpaResult(Model):
+    patternId: Id
+    method: str
+    samples: int
+    seed: int
+    stainIds: list[Id]
+    bestMm: Vec3
+    medianMm: Vec3
+    p5Mm: Vec3
+    p95Mm: Vec3
+    heightRangeMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+    conditionNumber: float
+    rmsLineDistanceMm: float
+    angles: list[StainAngle]
+    warnings: list[str] = Field(default_factory=list)
+
+
+class DripResult(Model):
+    patternId: Id
+    stainIds: list[Id]
+    directionXZ: Annotated[list[float], Field(min_length=2, max_length=2)]
+    angleDegFromX: float
+    resultantLength: float = Field(ge=0, le=1)
+
+
+class SpectrumHit(Model):
+    substanceId: Id
+    name: str
+    score: float = Field(ge=0, le=1)
+    verdict: Literal["match", "possible", "not_detected"]
+
+
+class ChemMatch(Model):
+    sampleId: Id
+    labResultId: Id | None
+    hits: list[SpectrumHit] = Field(default_factory=list, description="топ-3 по убыванию сходства")
+    libraryNote: str | None = None
+
+
+class PresumptiveResult(Model):
+    sampleId: Id
+    test: PresumptiveTest
+    result: Literal["positive", "negative", "inconclusive", "conflict", "none"]
+    labResultIds: list[Id] = Field(default_factory=list)
+    meaning: str = ""
+    falsePositives: list[str] = Field(default_factory=list)
+    confirmWith: list[str] = Field(default_factory=list)
+
+
+class AchCell(Model):
+    predictionId: Id
+    mark: Literal["C", "I", "?"]
+    weight: float = Field(default=0, ge=0, le=1, description="вес для I: минимальный reliabilityWeight материалов")
+    result: Result
+
+
+class AchRow(Model):
+    hypothesisId: Id
+    inconsistent: int
+    score: float
+    cells: list[AchCell]
+
+
+class AchMatrix(Model):
+    rows: list[AchRow]
+    ranking: list[Id] = Field(description="по возрастанию счёта; первая — «наименее опровергнутая»")
+    tie: bool = Field(default=False, description="у первых двух одинаковый счёт: «улики не различают версии»")
+
+
+class RankedCheck(Model):
+    checkId: Id
+    label: str
+    diagnosticity: int
+    pairs: list[Annotated[list[Id], Field(min_length=2, max_length=2)]] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Состояние пользователя и CaseView
+# ---------------------------------------------------------------------------
+
+
+class Clarification(Model):
+    """Уточнение пользователя к черновику разбора: какое утверждение он принял."""
+
+    id: Id
+    statementId: Id | None = None
+    quote: str
+    claim: Claim
+    note: str | None = None
+
+
+class CardPosition(Model):
+    x: float
+    y: float
+
+
+class CaseState(Model):
+    threads: list[Thread] = Field(default_factory=list, description="нити пользователя и ИИ поверх board.threads")
+    hypotheses: list[Hypothesis] = Field(default_factory=list, description="версии, принятые экспертом")
+    checks: list[Check] = Field(default_factory=list)
+    clarifications: list[Clarification] = Field(default_factory=list)
+    cardPositions: dict[Id, CardPosition] = Field(default_factory=dict)
+
+
+class CaseSummary(Model):
+    id: Id
+    title: str
+    schemaVersion: Literal[1, 2]
+
+
+class CaseView(Model):
+    case: Case
+    state: CaseState = Field(default_factory=CaseState)
+
+
+class Health(Model):
+    status: Literal["ok"] = "ok"
+    llm: dict[str, Any] = Field(default_factory=dict)
+
+
+# ---------------------------------------------------------------------------
+# Вспомогательные функции
+# ---------------------------------------------------------------------------
+
+
+def _dot(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _norm(a: list[float]) -> float:
+    return math.sqrt(_dot(a, a))
+
+
+def _cross(a: list[float], b: list[float]) -> list[float]:
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+__all__ = [name for name in dir() if not name.startswith("_")]

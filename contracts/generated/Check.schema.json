@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "options": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2,
+      "type": "array"
+    },
+    "outcomes": {
+      "description": "версия → индекс ожидаемого исхода, None — версия не предсказывает",
+      "patternProperties": {
+        "^[A-Za-z0-9_\\-]+$": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "propertyNames": {
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "options",
+    "outcomes"
+  ],
+  "title": "Check",
+  "type": "object"
+}

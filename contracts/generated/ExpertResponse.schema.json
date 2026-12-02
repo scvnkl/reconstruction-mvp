@@ -1,0 +1,226 @@
+{
+  "$defs": {
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "fact",
+            "computed",
+            "hypothesis",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "status",
+        "citations"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "GuardInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "retried": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "passed",
+        "errors",
+        "retried"
+      ],
+      "title": "GuardInfo",
+      "type": "object"
+    },
+    "LlmInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "promptVersion": {
+          "type": "string"
+        },
+        "cached": {
+          "default": false,
+          "type": "boolean"
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "model",
+        "promptVersion",
+        "cached",
+        "durationMs"
+      ],
+      "title": "LlmInfo",
+      "type": "object"
+    },
+    "ThreadProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "to": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "default": "relates",
+          "enum": [
+            "relates",
+            "same_entity",
+            "same_place",
+            "time_link",
+            "derived_from",
+            "supports",
+            "contradicts"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "note"
+      ],
+      "title": "ThreadProposal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "expert": {
+      "enum": [
+        "bpa",
+        "chem",
+        "detective",
+        "parser"
+      ],
+      "type": "string"
+    },
+    "computed": {
+      "additionalProperties": true,
+      "description": "результат алгоритма как есть",
+      "type": "object"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "proposedThreads": {
+      "items": {
+        "$ref": "#/$defs/ThreadProposal"
+      },
+      "type": "array"
+    },
+    "llmStatus": {
+      "default": "ok",
+      "description": "off — ручной режим; unavailable — модель не ответила; fallback — страж отклонил, показаны только числа",
+      "enum": [
+        "ok",
+        "off",
+        "unavailable",
+        "fallback"
+      ],
+      "type": "string"
+    },
+    "llm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LlmInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "guard": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GuardInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "expert",
+    "computed",
+    "findings",
+    "limitations",
+    "proposedThreads",
+    "llmStatus",
+    "llm",
+    "guard"
+  ],
+  "title": "ExpertResponse",
+  "type": "object"
+}

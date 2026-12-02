@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "AchCell": {
+      "additionalProperties": false,
+      "properties": {
+        "predictionId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "mark": {
+          "enum": [
+            "C",
+            "I",
+            "?"
+          ],
+          "type": "string"
+        },
+        "weight": {
+          "default": 0,
+          "description": "вес для I: минимальный reliabilityWeight материалов",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "result": {
+          "$ref": "#/$defs/Result"
+        }
+      },
+      "required": [
+        "predictionId",
+        "mark",
+        "weight",
+        "result"
+      ],
+      "title": "AchCell",
+      "type": "object"
+    },
+    "AchRow": {
+      "additionalProperties": false,
+      "properties": {
+        "hypothesisId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "inconsistent": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "number"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/AchCell"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "hypothesisId",
+        "inconsistent",
+        "score",
+        "cells"
+      ],
+      "title": "AchRow",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "unknown",
+            "source_conflict",
+            "clearance_available"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "sourceIds": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "details": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "sourceIds",
+        "details"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/AchRow"
+      },
+      "type": "array"
+    },
+    "ranking": {
+      "description": "по возрастанию счёта; первая — «наименее опровергнутая»",
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tie": {
+      "default": false,
+      "description": "у первых двух одинаковый счёт: «улики не различают версии»",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "rows",
+    "ranking",
+    "tie"
+  ],
+  "title": "AchMatrix",
+  "type": "object"
+}
