@@ -1,6 +1,27 @@
 // Единый API-клиент. Все запросы интерфейса идут только через него.
 // Типы — из src/types/generated.ts (npm run gen:types), руками их не дублируем.
-import type { CaseSummary, CaseView, Health } from "../types/generated";
+import type {
+  AchMatrix,
+  BpaRequest,
+  CardPosition,
+  CaseSummary,
+  CaseView,
+  ChemRequest,
+  Check,
+  ClaimCheckResponse,
+  Clarification,
+  DetectiveResponse,
+  ExpertResponse,
+  Health,
+  Hypothesis,
+  HypothesesUpdate,
+  ParseResponse,
+  RankedCheck,
+  RunsResponse,
+  Thread,
+  ThreadCreate,
+  ThreadUpdate,
+} from "../types/generated";
 
 export class ApiError extends Error {
   constructor(
@@ -28,14 +49,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(res.status, detail);
   }
+  if (res.status === 204) return null as T;
   return (await res.json()) as T;
 }
+
+const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
+const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+const put = <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
 export const api = {
   health: () => request<Health>("/health"),
   listCases: () => request<CaseSummary[]>("/cases"),
   getCase: (id: string) => request<CaseView>(`/cases/${encodeURIComponent(id)}`),
-  // Остальные методы добавляют задания 06 и 09 по таблице API в PROJECT.md
+
+  // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
+  runBpa: (id: string, body: BpaRequest) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body),
+  runChem: (id: string, body: ChemRequest) => post<ExpertResponse>(`${c(id)}/experts/chem`, body),
+  parseStatement: (id: string, statementId: string) =>
+    post<ParseResponse>(`${c(id)}/statements/${encodeURIComponent(statementId)}/parse`),
+  proposeHypotheses: (id: string) => post<DetectiveResponse>(`${c(id)}/detective/propose`),
+
+  // Проверка утверждений: Claim с секундами или ClaimDraft со временем «ЧЧ:ММ» (переводит сервер)
+  checkClaims: (id: string, claims: unknown[]) => post<ClaimCheckResponse>(`${c(id)}/claims/check`, { claims }),
+  saveHypotheses: (id: string, hypotheses: Hypothesis[], checks: Check[]) =>
+    put<HypothesesUpdate>(`${c(id)}/hypotheses`, { hypotheses, checks }),
+  ach: (id: string) => request<AchMatrix>(`${c(id)}/ach`),
+  nextChecks: (id: string) => request<RankedCheck[]>(`${c(id)}/next-checks`),
+
+  // Нити: state.threads перекрывает case.board.threads по id
+  createThread: (id: string, body: ThreadCreate) => post<Thread>(`${c(id)}/threads`, body),
+  updateThread: (id: string, threadId: string, body: ThreadUpdate) =>
+    request<Thread>(`${c(id)}/threads/${encodeURIComponent(threadId)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteThread: (id: string, threadId: string) =>
+    request<null>(`${c(id)}/threads/${encodeURIComponent(threadId)}`, { method: "DELETE" }),
+
+  saveCardPositions: (id: string, positions: Record<string, CardPosition>) =>
+    put<Record<string, CardPosition>>(`${c(id)}/card-positions`, positions),
+  saveClarifications: (id: string, items: Clarification[]) => put<Clarification[]>(`${c(id)}/clarifications`, items),
+  runs: (id: string) => request<RunsResponse>(`${c(id)}/runs`),
+  // timeline и report добавляет задание 09
   request,
 };
 

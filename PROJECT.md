@@ -126,7 +126,10 @@ ID уникальны в пределах дела во всех раздела�
 | `GET /api/cases/{id}/ach`, `GET /api/cases/{id}/next-checks` | Матрица и ранжирование проверок |
 | `GET /api/cases/{id}/timeline` | Треки, пропуски, «призраки» версий |
 | `POST/PATCH/DELETE /api/cases/{id}/threads[/{threadId}]` | Нити: создать, подтвердить или отклонить, удалить |
-| `GET /api/cases/{id}/report`, `GET /api/cases/{id}/runs` | Отчёт Markdown и журнал запусков ИИ |
+| `GET /api/cases/{id}/report`, `GET /api/cases/{id}/runs` | Отчёт Markdown и журнал запусков ИИ и действий человека |
+| `PUT /api/cases/{id}/clarifications`, `PUT /api/cases/{id}/card-positions` | Принятые утверждения из показаний; раскладка доски |
+
+Недоступная модель — не ошибка: эндпоинты ИИ отвечают 200 с числами алгоритма и `llmStatus: off | unavailable` (ручной режим). Нити в `state.threads` перекрывают `case.board.threads` по `id`; автонити алгоритма считаются из дела при каждом чтении, а решение человека по ним хранится в состоянии. Удалить можно только свою нить.
 
 ## Документы
 
