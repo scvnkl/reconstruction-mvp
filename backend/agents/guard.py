@@ -81,6 +81,39 @@ def find_hedges(text: str) -> list[str]:
     return sorted({m.group(1).lower() for m in _HEDGE_RE.finditer(text)})
 
 
+def _sentence_start(text: str, pos: int) -> int:
+    """Начало предложения, в котором стоит позиция pos."""
+    return max(text.rfind(ch, 0, pos) for ch in ".!?\n") + 1
+
+
+def hedges_around_quote(text: str, quote: str) -> list[str]:
+    """Оговорки в цитате и перед ней в том же предложении.
+
+    Иначе модель могла бы процитировать «21:10 я зашла», отрезав «Около» от «Около 21:10 я зашла»:
+    цитата дословная, а оговорка потеряна.
+    """
+    found: set[str] = set()
+    start = text.find(quote)
+    while start != -1:
+        found.update(find_hedges(text[_sentence_start(text, start): start + len(quote)]))
+        start = text.find(quote, start + 1)
+    return sorted(found)
+
+
+def hedged_clock_values(text: str) -> dict[int, list[str]]:
+    """Время (секунды от полуночи), перед которым в том же предложении стоит оговорка: «около 21:10» → {76200: ["около"]}.
+
+    Такое время нельзя переносить в утверждение даже из соседней фразы.
+    """
+    out: dict[int, list[str]] = {}
+    for m in _CLOCK_RE.finditer(text):
+        hedges = find_hedges(text[_sentence_start(text, m.start()): m.start()])
+        if hedges:
+            secs = parse_clock(_norm_clock(*m.groups()))
+            out[secs] = sorted(set(out.get(secs, [])) | set(hedges))
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Числа и время
 # ---------------------------------------------------------------------------
@@ -213,6 +246,11 @@ _CHEM_WORDS = re.compile(r"спектр|гх-?мс|хроматограф|кас
 _BLOOD_WORDS = re.compile(r"брызг|соударени|область происхождения|обратн\w+ траектори|капл\w+ крови", re.IGNORECASE)
 _CHEM_OVERCLAIM = re.compile(r"это\s+кровь|был\s+яд\b|однозначно\s+доказ|является\s+ядом", re.IGNORECASE)
 _ENDINGS = r"(?:а|у|ы|е|ым|ом|ой|ою|ых|ами|ов)?"
+# Имя-отчество («Игорь Сергеевич», «Игорю Сергеевичу») или отдельное отчество на -ович/-евич/-овна/-евна:
+# в показаниях людей называют так, а в метках дела — по фамилии с инициалами
+_PATRONYMIC = re.compile(
+    r"(?<!\w)(?:[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+(?:ич|ична|инична)|[А-ЯЁ][а-яё]+(?:ович|евич|овна|евна))[а-яё]{0,3}(?!\w)"
+)
 
 
 def person_patterns(case: Case) -> list[re.Pattern[str]]:
@@ -235,7 +273,7 @@ def check_role(text: str, case: Case, role: Role, where: str = "") -> list[str]:
         return []
     prefix = f"{where}: " if where else ""
     errors = []
-    for p in person_patterns(case):
+    for p in [*person_patterns(case), _PATRONYMIC]:
         m = p.search(text)
         if m:
             errors.append(f"{prefix}вне роли: упомянут человек «{m.group(0)}», эксперт по {'крови' if role == 'bpa' else 'химии'} людей не называет")
@@ -412,6 +450,7 @@ def guard_draft(case: Case, statement_id: str | None, text: str, data: dict[str,
     unresolved: list[Unresolved] = []
 
     text_clocks = {parse_clock(_norm_clock(*m.groups())) for m in _CLOCK_RE.finditer(text)}
+    hedged_clocks = hedged_clock_values(text)
 
     for i, dc in enumerate(out.claims, 1):
         where = f"утверждение {i}"
@@ -419,7 +458,7 @@ def guard_draft(case: Case, statement_id: str | None, text: str, data: dict[str,
         if quote_errors:
             errors += [f"{where}: {e}" for e in quote_errors]
             continue
-        hedges = find_hedges(dc.quote)
+        hedges = hedges_around_quote(text, dc.quote)
         if hedges:
             reason = f"неточная формулировка («{', '.join(hedges)}»): уточните время или обстоятельства"
             unresolved.append(Unresolved(quote=dc.quote, reason=reason))
@@ -453,6 +492,12 @@ def guard_draft(case: Case, statement_id: str | None, text: str, data: dict[str,
                 break
             if secs not in text_clocks:
                 errors.append(f"{where}: время «{value}» не названо в показании — модель его придумала")
+                bad_time = True
+                break
+            if secs in hedged_clocks:
+                reason = f"время {value} названо с оговоркой («{', '.join(hedged_clocks[secs])}»): уточните интервал"
+                unresolved.append(Unresolved(quote=dc.quote, reason=reason))
+                moved.append(f"{where}: {reason}")
                 bad_time = True
                 break
         if bad_time:

@@ -328,3 +328,60 @@ def test_draft_uncovered_sentences_are_not_lost(lab):
 def test_draft_schema_error(lab):
     res, errors = g.guard_draft(lab, None, BELOV, {"claims": "нет"})
     assert res is None and errors
+
+
+# --- дыры, найденные при перепроверке ---------------------------------------------------
+
+SOMOVA = "Около 21:10 я зашла в лабораторию убираться. Игорь Сергеевич лежал на полу возле стремянки, стремянка была опрокинута. Я сразу побежала за охранником."
+
+
+def test_draft_hedge_cut_off_from_quote_is_still_hedge(lab):
+    """Модель отрезала «Около» от цитаты: цитата дословная, но оговорка должна сохраниться."""
+    data = draft([{"claim": {"kind": "at", "objectId": "somova", "placeId": "lab", "t": "21:10"},
+                   "quote": "21:10 я зашла в лабораторию убираться"}])
+    res, _ = g.guard_draft(lab, "stmt_somova", SOMOVA, data)
+    assert res.draft.claims == [] and "около" in res.draft.unresolved[0].reason
+
+
+def test_draft_hedged_time_cannot_be_borrowed_by_other_sentence(lab):
+    """Время «около 21:10» нельзя приклеить к утверждению из соседней фразы."""
+    data = draft([{"claim": {"kind": "sometime", "objectId": "lebedev", "placeId": "lab_ladder", "from": "21:10", "to": "21:10"},
+                   "quote": "Игорь Сергеевич лежал на полу возле стремянки"}])
+    res, _ = g.guard_draft(lab, "stmt_somova", SOMOVA, data)
+    assert res.draft.claims == [] and res.errors == []
+    assert any("21:10" in u.reason and "около" in u.reason for u in res.draft.unresolved)
+
+
+def test_draft_same_time_without_hedge_in_other_statement_is_fine(lab):
+    """У Осипова «21:10» без оговорки: оговорка Сомовой на него не влияет."""
+    text = lab.get("statements", "stmt_osipov").text
+    data = draft([{"claim": {"kind": "throughout", "objectId": "osipov", "placeId": "lobby", "from": "19:00", "to": "21:10"},
+                   "quote": "С 19:00 до 21:10 я был на посту на проходной"}])
+    res, _ = g.guard_draft(lab, "stmt_osipov", text, data)
+    assert res.errors == [] and len(res.draft.claims) == 1
+
+
+def test_hedge_window_stops_at_sentence_boundary():
+    text = "Около восьми я пил чай. В 20:05 я ушёл."
+    assert g.hedges_around_quote(text, "В 20:05 я ушёл") == []
+    assert g.hedged_clock_values(text) == {}
+    assert g.hedges_around_quote("Было, кажется, 20:05, я ушёл.", "20:05, я ушёл") == ["кажется"]
+
+
+@pytest.mark.parametrize("text", [
+    "Игорь Сергеевич сидел за столом в момент удара.",
+    "Брызги на уровне головы Игоря Сергеевича.",
+    "Кружку принесла Нина Григорьевна.",
+    "Рядом стоял Петрович.",
+])
+def test_role_catches_name_and_patronymic(lab, text):
+    assert g.check_role(text, lab, "bpa")
+
+
+@pytest.mark.parametrize("text", [
+    "Источник брызг у рабочего стола, высота 1,13–1,17 м.",
+    "Кирпич и штатив лежали рядом.",           # слово на -ич с заглавной в начале фразы — не отчество
+    "Пятна на стене у стола.",
+])
+def test_role_patronymic_no_false_positive(lab, text):
+    assert g.check_role(text, lab, "bpa") == []
