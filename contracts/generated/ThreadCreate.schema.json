@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "description": "Нить, которую протянул человек: сразу confirmed.",
+  "properties": {
+    "from": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "to": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "kind": {
+      "default": "relates",
+      "enum": [
+        "relates",
+        "same_entity",
+        "same_place",
+        "time_link",
+        "derived_from",
+        "supports",
+        "contradicts"
+      ],
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "author": {
+      "default": "эксперт",
+      "maxLength": 80,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "from",
+    "to",
+    "kind",
+    "note",
+    "author"
+  ],
+  "title": "ThreadCreate",
+  "type": "object"
+}

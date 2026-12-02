@@ -64,6 +64,39 @@
     "Clarification": {
       "$ref": "#/$defs/Clarification"
     },
+    "ThreadCreate": {
+      "$ref": "#/$defs/ThreadCreate"
+    },
+    "ThreadUpdate": {
+      "$ref": "#/$defs/ThreadUpdate"
+    },
+    "BpaRequest": {
+      "$ref": "#/$defs/BpaRequest"
+    },
+    "ChemRequest": {
+      "$ref": "#/$defs/ChemRequest"
+    },
+    "ClaimCheckRequest": {
+      "$ref": "#/$defs/ClaimCheckRequest"
+    },
+    "ClaimCheckItem": {
+      "$ref": "#/$defs/ClaimCheckItem"
+    },
+    "ClaimCheckResponse": {
+      "$ref": "#/$defs/ClaimCheckResponse"
+    },
+    "ParseResponse": {
+      "$ref": "#/$defs/ParseResponse"
+    },
+    "DetectiveResponse": {
+      "$ref": "#/$defs/DetectiveResponse"
+    },
+    "HypothesesUpdate": {
+      "$ref": "#/$defs/HypothesesUpdate"
+    },
+    "RunsResponse": {
+      "$ref": "#/$defs/RunsResponse"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -92,6 +125,17 @@
     "AchMatrix",
     "RankedCheck",
     "Clarification",
+    "ThreadCreate",
+    "ThreadUpdate",
+    "BpaRequest",
+    "ChemRequest",
+    "ClaimCheckRequest",
+    "ClaimCheckItem",
+    "ClaimCheckResponse",
+    "ParseResponse",
+    "DetectiveResponse",
+    "HypothesesUpdate",
+    "RunsResponse",
     "Claim",
     "ClaimDraft"
   ],
@@ -332,6 +376,22 @@
         "threads"
       ],
       "title": "Board",
+      "type": "object"
+    },
+    "BpaRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "patternId"
+      ],
+      "title": "BpaRequest",
       "type": "object"
     },
     "BpaResult": {
@@ -944,6 +1004,152 @@
       "title": "ChemMatch",
       "type": "object"
     },
+    "ChemRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sampleId"
+      ],
+      "title": "ChemRequest",
+      "type": "object"
+    },
+    "ClaimCheckItem": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "at": "#/$defs/AtClaim",
+                  "blood_origin": "#/$defs/BloodOriginClaim",
+                  "clearance": "#/$defs/ClearanceClaim",
+                  "drip_direction": "#/$defs/DripDirectionClaim",
+                  "no_entry": "#/$defs/NoEntryClaim",
+                  "presumptive_test": "#/$defs/PresumptiveTestClaim",
+                  "sometime": "#/$defs/SometimeClaim",
+                  "substance_present": "#/$defs/SubstancePresentClaim",
+                  "throughout": "#/$defs/ThroughoutClaim"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/AtClaim"
+                },
+                {
+                  "$ref": "#/$defs/ThroughoutClaim"
+                },
+                {
+                  "$ref": "#/$defs/SometimeClaim"
+                },
+                {
+                  "$ref": "#/$defs/ClearanceClaim"
+                },
+                {
+                  "$ref": "#/$defs/NoEntryClaim"
+                },
+                {
+                  "$ref": "#/$defs/BloodOriginClaim"
+                },
+                {
+                  "$ref": "#/$defs/DripDirectionClaim"
+                },
+                {
+                  "$ref": "#/$defs/SubstancePresentClaim"
+                },
+                {
+                  "$ref": "#/$defs/PresumptiveTestClaim"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "утверждение после перевода времени сервером"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Result"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "clarify": {
+          "description": "какое время не названо: «нужно уточнить»",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "claim",
+        "result",
+        "clarify",
+        "error"
+      ],
+      "title": "ClaimCheckItem",
+      "type": "object"
+    },
+    "ClaimCheckRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "claims": {
+          "description": "Claim с секундами или ClaimDraft со временем «ЧЧ:ММ»",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "claims"
+      ],
+      "title": "ClaimCheckRequest",
+      "type": "object"
+    },
+    "ClaimCheckResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ClaimCheckItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ClaimCheckResponse",
+      "type": "object"
+    },
     "Clarification": {
       "additionalProperties": false,
       "description": "Уточнение пользователя к черновику разбора: какое утверждение он принял.",
@@ -1140,6 +1346,70 @@
         "scan"
       ],
       "title": "ControlPoint",
+      "type": "object"
+    },
+    "DetectiveResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "hypotheses": {
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "type": "array"
+        },
+        "proposedThreads": {
+          "items": {
+            "$ref": "#/$defs/Thread"
+          },
+          "type": "array"
+        },
+        "llmStatus": {
+          "enum": [
+            "ok",
+            "off",
+            "unavailable",
+            "fallback"
+          ],
+          "type": "string"
+        },
+        "llm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LlmInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "guard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GuardInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "hypotheses",
+        "checks",
+        "proposedThreads",
+        "llmStatus",
+        "llm",
+        "guard"
+      ],
+      "title": "DetectiveResponse",
       "type": "object"
     },
     "Draft": {
@@ -1564,6 +1834,29 @@
       "title": "Health",
       "type": "object"
     },
+    "HypothesesUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "hypotheses": {
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "hypotheses",
+        "checks"
+      ],
+      "title": "HypothesesUpdate",
+      "type": "object"
+    },
     "Hypothesis": {
       "additionalProperties": false,
       "properties": {
@@ -1947,6 +2240,41 @@
         "conditions"
       ],
       "title": "Opening",
+      "type": "object"
+    },
+    "ParseResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "draft": {
+          "$ref": "#/$defs/Draft"
+        },
+        "llmStatus": {
+          "enum": [
+            "ok",
+            "off",
+            "unavailable",
+            "fallback"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "draft",
+        "llmStatus",
+        "note"
+      ],
+      "title": "ParseResponse",
       "type": "object"
     },
     "Pattern": {
@@ -2406,6 +2734,37 @@
         "depth"
       ],
       "title": "RoomSize",
+      "type": "object"
+    },
+    "RunsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "runs": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "events": {
+          "description": "действия человека: нити, версии",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "runs",
+        "summary",
+        "events"
+      ],
+      "title": "RunsResponse",
       "type": "object"
     },
     "Sample": {
@@ -3088,6 +3447,63 @@
       "title": "Thread",
       "type": "object"
     },
+    "ThreadCreate": {
+      "additionalProperties": false,
+      "description": "Нить, которую протянул человек: сразу confirmed.",
+      "properties": {
+        "from": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "to": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "default": "relates",
+          "enum": [
+            "relates",
+            "same_entity",
+            "same_place",
+            "time_link",
+            "derived_from",
+            "supports",
+            "contradicts"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "author": {
+          "default": "эксперт",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "note",
+        "author"
+      ],
+      "title": "ThreadCreate",
+      "type": "object"
+    },
     "ThreadProposal": {
       "additionalProperties": false,
       "properties": {
@@ -3135,6 +3551,51 @@
         "note"
       ],
       "title": "ThreadProposal",
+      "type": "object"
+    },
+    "ThreadUpdate": {
+      "additionalProperties": false,
+      "description": "Решение человека по нити от ИИ или алгоритма; у своей нити можно поменять только заметку.",
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "confirmed",
+                "rejected"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "author": {
+          "default": "эксперт",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "note",
+        "author"
+      ],
+      "title": "ThreadUpdate",
       "type": "object"
     },
     "ThroughoutClaim": {

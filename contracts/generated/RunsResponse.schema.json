@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "runs": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "summary": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "events": {
+      "description": "действия человека: нити, версии",
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "runs",
+    "summary",
+    "events"
+  ],
+  "title": "RunsResponse",
+  "type": "object"
+}

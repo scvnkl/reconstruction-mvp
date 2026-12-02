@@ -307,8 +307,11 @@ class Thread(Model):
     def _ai_confirm(self) -> "Thread":
         if self.origin == "ai" and self.status == "confirmed" and not self.confirmedBy:
             raise ValueError(f"threads/{self.id}: нить от ИИ может стать подтверждённой только с confirmedBy")
-        if self.kind == "same_entity" and self.origin != "human":
+        # Отождествление делает только человек: ИИ его не предлагает, алгоритм только предлагает
+        if self.kind == "same_entity" and self.origin == "ai":
             raise ValueError(f"threads/{self.id}: same_entity устанавливает только человек")
+        if self.kind == "same_entity" and self.origin == "algorithm" and self.status == "confirmed" and not self.confirmedBy:
+            raise ValueError(f"threads/{self.id}: отождествление от алгоритма подтверждает только человек (confirmedBy)")
         return self
 
 
@@ -884,6 +887,78 @@ class CaseSummary(Model):
 class CaseView(Model):
     case: Case
     state: CaseState = Field(default_factory=CaseState)
+
+
+# ---------------------------------------------------------------------------
+# Запросы и ответы API (задание 06)
+# ---------------------------------------------------------------------------
+
+
+class ThreadCreate(Model):
+    """Нить, которую протянул человек: сразу confirmed."""
+
+    from_: Id = Field(alias="from")
+    to: Id
+    kind: ThreadKind = "relates"
+    note: str | None = None
+    author: str = Field(default="эксперт", min_length=1, max_length=80)
+
+
+class ThreadUpdate(Model):
+    """Решение человека по нити от ИИ или алгоритма; у своей нити можно поменять только заметку."""
+
+    status: Literal["confirmed", "rejected"] | None = None
+    note: str | None = None
+    author: str = Field(default="эксперт", min_length=1, max_length=80)
+
+
+class BpaRequest(Model):
+    patternId: Id
+
+
+class ChemRequest(Model):
+    sampleId: Id
+
+
+class ClaimCheckRequest(Model):
+    claims: list[dict[str, Any]] = Field(description="Claim с секундами или ClaimDraft со временем «ЧЧ:ММ»")
+
+
+class ClaimCheckItem(Model):
+    claim: Claim | None = Field(default=None, description="утверждение после перевода времени сервером")
+    result: Result | None = None
+    clarify: list[str] = Field(default_factory=list, description="какое время не названо: «нужно уточнить»")
+    error: str | None = None
+
+
+class ClaimCheckResponse(Model):
+    items: list[ClaimCheckItem]
+
+
+class ParseResponse(Model):
+    draft: Draft
+    llmStatus: Literal["ok", "off", "unavailable", "fallback"]
+    note: str | None = None
+
+
+class DetectiveResponse(Model):
+    hypotheses: list[Hypothesis] = Field(default_factory=list)
+    checks: list[Check] = Field(default_factory=list)
+    proposedThreads: list[Thread] = Field(default_factory=list)
+    llmStatus: Literal["ok", "off", "unavailable", "fallback"]
+    llm: LlmInfo | None = None
+    guard: GuardInfo | None = None
+
+
+class HypothesesUpdate(Model):
+    hypotheses: list[Hypothesis]
+    checks: list[Check] = Field(default_factory=list)
+
+
+class RunsResponse(Model):
+    runs: list[dict[str, Any]] = Field(default_factory=list)
+    summary: dict[str, Any] = Field(default_factory=dict)
+    events: list[dict[str, Any]] = Field(default_factory=list, description="действия человека: нити, версии")
 
 
 class Health(Model):

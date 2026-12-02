@@ -235,6 +235,16 @@ def test_thread_ai_same_entity_forbidden() -> None:
         Thread.model_validate({"id": "x", "from": "a", "to": "b", "kind": "same_entity", "origin": "ai"})
 
 
+def test_thread_algorithm_same_entity_only_proposed_until_human_confirms() -> None:
+    base = {"id": "x", "from": "a", "to": "b", "kind": "same_entity", "origin": "algorithm"}
+    assert Thread.model_validate({**base, "status": "proposed"}).status == "proposed"
+    assert Thread.model_validate({**base, "status": "rejected"}).status == "rejected"
+    with pytest.raises(ValidationError):
+        Thread.model_validate({**base, "status": "confirmed"})
+    ok = Thread.model_validate({**base, "status": "confirmed", "confirmedBy": "эксперт", "confirmedAt": "2026-12-04T10:00:00Z"})
+    assert ok.confirmedBy == "эксперт"
+
+
 # --- время ----------------------------------------------------------------------
 
 

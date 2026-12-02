@@ -1,0 +1,45 @@
+{
+  "additionalProperties": false,
+  "description": "Решение человека по нити от ИИ или алгоритма; у своей нити можно поменять только заметку.",
+  "properties": {
+    "status": {
+      "anyOf": [
+        {
+          "enum": [
+            "confirmed",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "author": {
+      "default": "эксперт",
+      "maxLength": 80,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "note",
+    "author"
+  ],
+  "title": "ThreadUpdate",
+  "type": "object"
+}

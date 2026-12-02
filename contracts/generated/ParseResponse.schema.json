@@ -1,0 +1,523 @@
+{
+  "$defs": {
+    "AtDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "at",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "t": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "t"
+      ],
+      "title": "AtDraft",
+      "type": "object"
+    },
+    "BloodOriginClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "blood_origin",
+          "type": "string"
+        },
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "heightMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "patternId",
+        "placeId",
+        "heightMm"
+      ],
+      "title": "BloodOriginClaim",
+      "type": "object"
+    },
+    "ClearanceClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "clearance",
+          "type": "string"
+        },
+        "configId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "openingId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "conditionsConfirmed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "configId",
+        "openingId",
+        "conditionsConfirmed"
+      ],
+      "title": "ClearanceClaim",
+      "type": "object"
+    },
+    "Draft": {
+      "additionalProperties": false,
+      "properties": {
+        "statementId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/DraftClaim"
+          },
+          "type": "array"
+        },
+        "unresolved": {
+          "items": {
+            "$ref": "#/$defs/Unresolved"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "statementId",
+        "claims",
+        "unresolved"
+      ],
+      "title": "Draft",
+      "type": "object"
+    },
+    "DraftClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "discriminator": {
+            "mapping": {
+              "at": "#/$defs/AtDraft",
+              "blood_origin": "#/$defs/BloodOriginClaim",
+              "clearance": "#/$defs/ClearanceClaim",
+              "drip_direction": "#/$defs/DripDirectionClaim",
+              "no_entry": "#/$defs/NoEntryDraft",
+              "presumptive_test": "#/$defs/PresumptiveTestClaim",
+              "sometime": "#/$defs/SometimeDraft",
+              "substance_present": "#/$defs/SubstancePresentClaim",
+              "throughout": "#/$defs/ThroughoutDraft"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AtDraft"
+            },
+            {
+              "$ref": "#/$defs/ThroughoutDraft"
+            },
+            {
+              "$ref": "#/$defs/SometimeDraft"
+            },
+            {
+              "$ref": "#/$defs/ClearanceClaim"
+            },
+            {
+              "$ref": "#/$defs/NoEntryDraft"
+            },
+            {
+              "$ref": "#/$defs/BloodOriginClaim"
+            },
+            {
+              "$ref": "#/$defs/DripDirectionClaim"
+            },
+            {
+              "$ref": "#/$defs/SubstancePresentClaim"
+            },
+            {
+              "$ref": "#/$defs/PresumptiveTestClaim"
+            }
+          ]
+        },
+        "quote": {
+          "description": "дословная подстрока показания",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "quote"
+      ],
+      "title": "DraftClaim",
+      "type": "object"
+    },
+    "DripDirectionClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "drip_direction",
+          "type": "string"
+        },
+        "patternId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "fromPlaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "toPlaceId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "patternId",
+        "fromPlaceId",
+        "toPlaceId"
+      ],
+      "title": "DripDirectionClaim",
+      "type": "object"
+    },
+    "NoEntryDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "no_entry",
+          "type": "string"
+        },
+        "checkpointId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "checkpointId",
+        "from",
+        "to"
+      ],
+      "title": "NoEntryDraft",
+      "type": "object"
+    },
+    "PresumptiveTestClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "presumptive_test",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "test": {
+          "enum": [
+            "kastle_meyer",
+            "luminol",
+            "leucomalachite_green",
+            "tetramethylbenzidine"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "sampleId",
+        "test"
+      ],
+      "title": "PresumptiveTestClaim",
+      "type": "object"
+    },
+    "SometimeDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "sometime",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "from",
+        "to"
+      ],
+      "title": "SometimeDraft",
+      "type": "object"
+    },
+    "SubstancePresentClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "substance_present",
+          "type": "string"
+        },
+        "sampleId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "substanceId": {
+          "description": "ID вещества из библиотеки спектров, не из дела",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "sampleId",
+        "substanceId"
+      ],
+      "title": "SubstancePresentClaim",
+      "type": "object"
+    },
+    "ThroughoutDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "throughout",
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "placeId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "description": "ЧЧ:ММ или ЧЧ:ММ:СС",
+              "pattern": "^([01]?\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "objectId",
+        "placeId",
+        "from",
+        "to"
+      ],
+      "title": "ThroughoutDraft",
+      "type": "object"
+    },
+    "Unresolved": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote",
+        "reason"
+      ],
+      "title": "Unresolved",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "draft": {
+      "$ref": "#/$defs/Draft"
+    },
+    "llmStatus": {
+      "enum": [
+        "ok",
+        "off",
+        "unavailable",
+        "fallback"
+      ],
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "draft",
+    "llmStatus",
+    "note"
+  ],
+  "title": "ParseResponse",
+  "type": "object"
+}

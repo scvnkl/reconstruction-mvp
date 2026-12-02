@@ -53,6 +53,17 @@ export interface NitContracts {
   AchMatrix: AchMatrix;
   RankedCheck: RankedCheck;
   Clarification: Clarification;
+  ThreadCreate: ThreadCreate;
+  ThreadUpdate: ThreadUpdate;
+  BpaRequest: BpaRequest;
+  ChemRequest: ChemRequest;
+  ClaimCheckRequest: ClaimCheckRequest;
+  ClaimCheckItem: ClaimCheckItem;
+  ClaimCheckResponse: ClaimCheckResponse;
+  ParseResponse: ParseResponse;
+  DetectiveResponse: DetectiveResponse;
+  HypothesesUpdate: HypothesesUpdate;
+  RunsResponse: RunsResponse;
   Claim: Claim;
   ClaimDraft: ClaimDraft;
 }
@@ -976,4 +987,136 @@ export interface RankedCheck {
   label: string;
   diagnosticity: number;
   pairs: [string, string][];
+}
+/**
+ * Нить, которую протянул человек: сразу confirmed.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ThreadCreate".
+ */
+export interface ThreadCreate {
+  from: string;
+  to: string;
+  kind: "relates" | "same_entity" | "same_place" | "time_link" | "derived_from" | "supports" | "contradicts";
+  note: string | null;
+  author: string;
+}
+/**
+ * Решение человека по нити от ИИ или алгоритма; у своей нити можно поменять только заметку.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ThreadUpdate".
+ */
+export interface ThreadUpdate {
+  status: ("confirmed" | "rejected") | null;
+  note: string | null;
+  author: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "BpaRequest".
+ */
+export interface BpaRequest {
+  patternId: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ChemRequest".
+ */
+export interface ChemRequest {
+  sampleId: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClaimCheckRequest".
+ */
+export interface ClaimCheckRequest {
+  /**
+   * Claim с секундами или ClaimDraft со временем «ЧЧ:ММ»
+   */
+  claims: {
+    [k: string]: unknown;
+  }[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClaimCheckItem".
+ */
+export interface ClaimCheckItem {
+  /**
+   * утверждение после перевода времени сервером
+   */
+  claim:
+    | (
+        | AtClaim
+        | ThroughoutClaim
+        | SometimeClaim
+        | ClearanceClaim
+        | NoEntryClaim
+        | BloodOriginClaim
+        | DripDirectionClaim
+        | SubstancePresentClaim
+        | PresumptiveTestClaim
+      )
+    | null;
+  result: Result | null;
+  /**
+   * какое время не названо: «нужно уточнить»
+   */
+  clarify: string[];
+  error: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClaimCheckResponse".
+ */
+export interface ClaimCheckResponse {
+  items: ClaimCheckItem[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ParseResponse".
+ */
+export interface ParseResponse {
+  draft: Draft;
+  llmStatus: "ok" | "off" | "unavailable" | "fallback";
+  note: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "DetectiveResponse".
+ */
+export interface DetectiveResponse {
+  hypotheses: Hypothesis[];
+  checks: Check[];
+  proposedThreads: Thread[];
+  llmStatus: "ok" | "off" | "unavailable" | "fallback";
+  llm: LlmInfo | null;
+  guard: GuardInfo | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "HypothesesUpdate".
+ */
+export interface HypothesesUpdate {
+  hypotheses: Hypothesis[];
+  checks: Check[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "RunsResponse".
+ */
+export interface RunsResponse {
+  runs: {
+    [k: string]: unknown;
+  }[];
+  summary: {
+    [k: string]: unknown;
+  };
+  /**
+   * действия человека: нити, версии
+   */
+  events: {
+    [k: string]: unknown;
+  }[];
 }
