@@ -31,6 +31,9 @@ export interface SceneStore {
   setCinema: (on: boolean) => void;
 }
 
+/** Что из выбранного показывает сцена: распечатка расчёта на доске (res__X) — это пятна или проба X. */
+export const sceneIdOf = (id: string | null): string | null => (id?.startsWith("res__") ? id.slice(5) : id);
+
 export const useScene = create<SceneStore>((set) => ({
   selectedId: null,
   hoveredId: null,

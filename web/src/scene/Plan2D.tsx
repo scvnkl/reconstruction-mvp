@@ -1,12 +1,13 @@
 // Запасной режим без WebGL: план комнаты сверху (SVG). Клики и источники работают так же, как в 3D.
-import { useScene } from "../state/scene";
+import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import type { EvidenceMarker } from "./caseGeometry.ts";
 import { observationsNear } from "./caseGeometry.ts";
 import { C } from "./palette";
 
 export function Plan2D({ c, markers }: { c: Case; markers: EvidenceMarker[] }) {
-  const { selectedId, hoveredId, t, select, hover } = useScene();
+  const { selectedId: picked, hoveredId, t, select, hover } = useScene();
+  const selectedId = sceneIdOf(picked);
   const { width: w, depth: d } = c.roomMm;
   const pad = 200;
   const people = observationsNear(c, t).filter((o) => o.positionMm);

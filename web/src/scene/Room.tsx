@@ -3,7 +3,7 @@
 import { Edges, Html } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
-import { useScene } from "../state/scene";
+import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import { C } from "./palette";
 
@@ -27,7 +27,7 @@ function FloorGrid({ w, d }: { w: number; d: number }) {
 
 function Zones({ c, roomArea }: { c: Case; roomArea: number }) {
   const hovered = useScene((s) => s.hoveredId);
-  const selected = useScene((s) => s.selectedId);
+  const selected = useScene((s) => sceneIdOf(s.selectedId));
   const { hover, select } = useScene.getState();
   // Зона на всю комнату (сама лаборатория) не подсвечивается: она перекрыла бы остальные
   const zones = c.places.filter((p) => p.rectMm && (p.rectMm[2] - p.rectMm[0]) * (p.rectMm[3] - p.rectMm[1]) < 0.9 * roomArea);

@@ -5,7 +5,7 @@ import { CameraControls } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
 import * as THREE from "three";
-import { useScene } from "../state/scene";
+import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import { positionOf } from "./caseGeometry.ts";
 import { establishing, flightMs, shotAt, type Shot } from "./cinema.ts";
@@ -62,7 +62,7 @@ interface Flight {
 export function CameraRig({ c, resetKey }: { c: Case; resetKey: number }) {
   const ref = useRef<CameraControls>(null);
   const flight = useRef<Flight | null>(null);
-  const selected = useScene((s) => s.selectedId);
+  const selected = useScene((s) => sceneIdOf(s.selectedId));
   const bpa = useScene((s) => s.bpa);
   const setCinema = useScene((s) => s.setCinema);
 
