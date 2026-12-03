@@ -85,7 +85,7 @@ export interface PlacedObservation {
   positionMm: Vec3 | null;
 }
 
-/** Подтверждённые положения в окрестности t (±window с). Между наблюдениями ничего не двигается. */
+/** Подтверждённые положения в окрестности t (±window с). Сцена берёт отсюда список «Вне сцены»; людей в комнате строит people.ts. */
 export function observationsNear(c: Case, t: number | null, windowS = 120): PlacedObservation[] {
   if (t === null) return [];
   return c.observations

@@ -20,6 +20,8 @@ import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
 import { ExpertLayer } from "./ExpertLayer";
 import { Markers } from "./Markers";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
+import { buildNav } from "./navigation.ts";
+import { figuresAt } from "./people.ts";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
 import { C } from "./palette";
@@ -194,6 +196,9 @@ export function SceneView({ view }: { view: CaseView }) {
   }, [mode, current, failures]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markers = useMemo(() => evidenceMarkers(c), [c]);
+  const nav = useMemo(() => buildNav(c), [c]);
+  const clarifications = view.state.clarifications;
+  const figures = useMemo(() => figuresAt(c, nav, store.t, clarifications), [c, nav, store.t, clarifications]);
   const offscene = observationsNear(c, store.t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
 
@@ -237,9 +242,11 @@ export function SceneView({ view }: { view: CaseView }) {
       // Что сейчас нарисовано из ответов экспертов: по этим числам сквозной тест проверяет сцену без чтения WebGL.
       data-threads={Object.values(store.bpa).reduce((n, r) => n + r.threads.length, 0)}
       data-drips={Object.keys(store.drips).length}
+      // кто сейчас в сцене: «объект:вид:поза» через пробел — для сквозных тестов
+      data-people={figures.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
     >
       {mode === "plan" ? (
-        <Plan2D c={c} markers={markers} />
+        <Plan2D c={c} markers={markers} figures={figures} />
       ) : (
         <Canvas
           key={mode}
@@ -287,7 +294,7 @@ export function SceneView({ view }: { view: CaseView }) {
             <AfterFirstFrame>
               <Markers markers={markers} />
               <ExpertLayer c={c} />
-              <TimeLayer c={c} hypotheses={hypotheses} />
+              <TimeLayer c={c} nav={nav} figures={figures} hypotheses={hypotheses} />
             </AfterFirstFrame>
             <BoardThreads3D c={c} stateThreads={view.state.threads} />
             <ScanSweep c={c} />

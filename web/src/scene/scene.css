@@ -84,7 +84,9 @@
 .scene-label small { display: block; color: var(--color-stage-muted); font-weight: 400; font-size: var(--text-xs); }
 .scene-label.strong { border-left-color: var(--color-thread); font-size: var(--text-sm); }
 .scene-label.origin { transform: translate(28px, calc(-100% - 28px)); }
-.scene-label.person { border-left-color: var(--color-stage-ink); transform: translate(-50%, 14px); }
+.scene-label.person { border-left-color: var(--color-stage-ink); transform: translate(-50%, -100%); white-space: normal; width: max-content; max-width: 240px; }
+.scene-label.person.kind-assumed, .scene-label.person.kind-stated { border-left-style: dashed; }
+.scene-label.person.kind-stated { border-left-color: var(--color-stated); }
 .scene-label.ghost { transform: translate(14px, -100%); border-left: 2px dashed var(--color-stage-ink); color: var(--color-stage-ink); }
 
 .scene-tag { display: flex; align-items: center; gap: var(--space-xs); font: 500 var(--text-xs)/1.2 var(--font-body); }
