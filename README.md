@@ -42,6 +42,21 @@ python -m pip install -e ".[dev]"                     # сервер и тест
 cp .env.example .env                                  # настройки модели; LLM_MODE=off — без ИИ; ключ облачного детектива — только сюда
 ```
 
+### Запуск и показ
+
+| Что | Команда |
+|---|---|
+| Всё приложение одной командой (после `cd web && npm run build`) | `python -m backend` → http://127.0.0.1:8000 |
+| То же для показа: ответы ИИ только из кэша | `python -m backend --mode cache` |
+| Прогреть кэш накануне (нужна модель) | `python tools/warm_cache.py` |
+| Проверка перед выходом, чек-лист | `python tools/demo_check.py --mode cache` |
+| Сквозной тест по демо в режимах cache и off | `python tests/e2e/run.py` |
+| Проверка отказов: без сети, без Ollama, битый скан, пустой файл, `t: null` | `python tests/e2e/resilience.py` |
+
+Что проверено и как вести показ — [docs/demo-readiness.md](docs/demo-readiness.md). Облачная модель для детектива — [docs/cloud-models.md](docs/cloud-models.md).
+
+### Разработка
+
 | Что | Команда |
 |---|---|
 | Все тесты Python | `python -m pytest -q` |

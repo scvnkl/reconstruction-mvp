@@ -31,3 +31,6 @@ var/
 cases/*/media/scene/*.ply
 cases/*/media/scene/*.spz
 cases/*/media/scene/*.splat
+
+# Скриншоты сквозного теста
+tests/e2e/out/

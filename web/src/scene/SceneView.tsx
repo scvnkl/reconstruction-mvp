@@ -42,6 +42,14 @@ function AfterFirstFrame({ children }: { children: ReactNode }) {
   return ready ? <>{children}</> : null;
 }
 
+/** Ошибка загрузчика скана по-человечески: без байтов файла и текста парсера. */
+function scanError(message: string): string {
+  const m = /^Could not load (\S+?):/.exec(message);
+  if (!m) return message;
+  const file = decodeURIComponent(m[1].split("/").pop() ?? m[1]);
+  return /404|Not Found/i.test(message) ? `файл ${file} не найден` : `файл ${file} повреждён или не того формата`;
+}
+
 class SceneBoundary extends Component<
   { onError: (msg: string) => void; children: ReactNode },
   { failed: boolean }
@@ -51,7 +59,7 @@ class SceneBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    this.props.onError(error instanceof Error ? error.message : String(error));
+    this.props.onError(scanError(error instanceof Error ? error.message : String(error)));
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -221,7 +229,15 @@ export function SceneView({ view }: { view: CaseView }) {
     : null;
 
   return (
-    <div className="scene-root" ref={rootRef} data-mode={mode} data-card-open={cardOpen ? "true" : undefined}>
+    <div
+      className="scene-root"
+      ref={rootRef}
+      data-mode={mode}
+      data-card-open={cardOpen ? "true" : undefined}
+      // Что сейчас нарисовано из ответов экспертов: по этим числам сквозной тест проверяет сцену без чтения WebGL.
+      data-threads={Object.values(store.bpa).reduce((n, r) => n + r.threads.length, 0)}
+      data-drips={Object.keys(store.drips).length}
+    >
       {mode === "plan" ? (
         <Plan2D c={c} markers={markers} />
       ) : (

@@ -1,6 +1,6 @@
 // Карточка оригинала: что за материал, насколько он надёжен, оговорка, сам текст показания или файл.
 // Открывается чипом из любой панели; Esc или «Закрыть» — обратно.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mediaUrl } from "../api/client";
 import { sourcesFor } from "../scene/sources";
 import { useScene } from "../state/scene";
@@ -48,6 +48,8 @@ export function SourceSheet({ c }: { c: Case }) {
 
 function SourceBody({ c, s, first }: { c: Case; s: Source; first: boolean }) {
   const statement = c.statements.find((x) => x.sourceId === s.id);
+  // Пустой или повреждённый файл фото: вместо значка сломанной картинки — понятная строка.
+  const [broken, setBroken] = useState<string | null>(null);
   return (
     <article className="sheet-source" data-source={s.id}>
       <h3 id={first ? "sheet-title" : undefined}>{s.label}</h3>
@@ -80,7 +82,14 @@ function SourceBody({ c, s, first }: { c: Case; s: Source; first: boolean }) {
       )}
       {s.asset ? (
         <p>
-          {s.type === "photo" && <img className="sheet-img" src={mediaUrl(c.id, s.asset)} alt={s.label} />}
+          {s.type === "photo" && broken !== s.asset && (
+            <img className="sheet-img" src={mediaUrl(c.id, s.asset)} alt={s.label} onError={() => setBroken(s.asset ?? null)} />
+          )}
+          {broken === s.asset && (
+            <span className="muted" data-testid="asset-broken">
+              Файл оригинала не открывается: он пуст или повреждён. Запись материала выше остаётся в силе.{" "}
+            </span>
+          )}
           <a href={mediaUrl(c.id, s.asset)} target="_blank" rel="noreferrer" data-source-link={s.id}>
             Открыть оригинал
           </a>
