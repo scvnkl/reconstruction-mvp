@@ -770,13 +770,35 @@
             }
           ],
           "default": null
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "mug",
+                "stand",
+                "box",
+                "briefcase",
+                "glasses",
+                "ladder",
+                "bag",
+                "phone"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "id",
         "label",
         "kind",
-        "pointMm"
+        "pointMm",
+        "model"
       ],
       "title": "CaseObject",
       "type": "object"
@@ -1734,13 +1756,41 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "chair",
+                "shelf",
+                "ladder",
+                "sink",
+                "bench",
+                "device",
+                "fume_hood",
+                "window",
+                "door",
+                "step",
+                "landing",
+                "rail",
+                "cabinet"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "id",
         "label",
         "minMm",
-        "maxMm"
+        "maxMm",
+        "model"
       ],
       "title": "Furniture",
       "type": "object"
@@ -2162,6 +2212,22 @@
             }
           ],
           "default": null
+        },
+        "pose": {
+          "anyOf": [
+            {
+              "enum": [
+                "standing",
+                "sitting",
+                "lying"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2173,7 +2239,8 @@
         "reviewed",
         "checkpointId",
         "direction",
-        "note"
+        "note",
+        "pose"
       ],
       "title": "Observation",
       "type": "object"

@@ -2,15 +2,16 @@
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import type { EvidenceMarker } from "./caseGeometry.ts";
-import { observationsNear } from "./caseGeometry.ts";
 import { C } from "./palette";
+import { type Figure, personColor } from "./people.ts";
 
-export function Plan2D({ c, markers }: { c: Case; markers: EvidenceMarker[] }) {
-  const { selectedId: picked, hoveredId, t, select, hover } = useScene();
+const KIND: Record<Figure["kind"], string> = { observed: "", assumed: " (предположение)", stated: " (со слов)", version: "" };
+
+export function Plan2D({ c, markers, figures }: { c: Case; markers: EvidenceMarker[]; figures: Figure[] }) {
+  const { selectedId: picked, hoveredId, select, hover } = useScene();
   const selectedId = sceneIdOf(picked);
   const { width: w, depth: d } = c.roomMm;
   const pad = 200;
-  const people = observationsNear(c, t).filter((o) => o.positionMm);
   return (
     <svg
       className="scene-plan"
@@ -72,26 +73,27 @@ export function Plan2D({ c, markers }: { c: Case; markers: EvidenceMarker[] }) {
           strokeWidth={10}
         />
       ))}
-      {people.map(({ obs, label, positionMm }) => (
-        <g key={obs.id}>
-          <circle
-            cx={positionMm![0]}
-            cy={positionMm![2]}
-            r={130}
-            fill="none"
-            stroke={C.person}
-            strokeWidth={30}
-          />
-          <text
-            x={positionMm![0] + 170}
-            y={positionMm![2]}
-            fontSize={130}
-            fill={C.person}
-          >
-            {label.split(",")[0]}
-          </text>
-        </g>
-      ))}
+      {figures.map((f) => {
+        const color = f.kind === "stated" ? C.stated : personColor(c, f.objectId);
+        const [x, , z] = f.positionMm;
+        const hx = x + Math.sin(f.heading) * 220;
+        const hz = z + Math.cos(f.heading) * 220;
+        return (
+          <g key={f.key} data-figure={f.key} onClick={() => f.objectId && select(f.objectId)} style={{ cursor: "pointer" }}>
+            {f.route && f.walking && (
+              <polyline points={f.route.map((p) => `${p[0]},${p[2]}`).join(" ")} fill="none" stroke={color} strokeWidth={18} strokeDasharray="90 60" opacity={0.7} />
+            )}
+            <circle cx={x} cy={z} r={150} fill={f.kind === "observed" ? color : "none"} fillOpacity={0.35} stroke={color} strokeWidth={30} strokeDasharray={f.kind === "observed" ? undefined : "60 40"} />
+            {/* направление взгляда (у лежащего — где голова) */}
+            <line x1={x} y1={z} x2={hx} y2={hz} stroke={color} strokeWidth={26} />
+            <text x={x + 190} y={z} fontSize={130} fill={color}>
+              {f.name}
+              {f.pose === "lying" ? ", лежит" : f.pose === "sitting" ? ", сидит" : ""}
+              {KIND[f.kind]}
+            </text>
+          </g>
+        );
+      })}
       {markers.map((m, i) => {
         // метки в одной точке (кружка и смыв с неё) раздвигаем по горизонтали, как в 3D — по вертикали
         const twins = markers

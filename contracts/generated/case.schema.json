@@ -48,6 +48,27 @@
             }
           ],
           "default": null
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "mug",
+                "stand",
+                "box",
+                "briefcase",
+                "glasses",
+                "ladder",
+                "bag",
+                "phone"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -181,6 +202,33 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "chair",
+                "shelf",
+                "ladder",
+                "sink",
+                "bench",
+                "device",
+                "fume_hood",
+                "window",
+                "door",
+                "step",
+                "landing",
+                "rail",
+                "cabinet"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -364,6 +412,22 @@
         "note": {
           "anyOf": [
             {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pose": {
+          "anyOf": [
+            {
+              "enum": [
+                "standing",
+                "sitting",
+                "lying"
+              ],
               "type": "string"
             },
             {

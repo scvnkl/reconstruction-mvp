@@ -52,7 +52,7 @@ export function Tracks({ c, hypotheses }: { c: Case; hypotheses: Hypothesis[] })
     <div className="tracks" data-testid="tracks">
       <div className="tracks-legend" aria-label="Обозначения">
         <span><i className="tracks-key tracks-key--point" aria-hidden="true" /> наблюдение (клик — материал)</span>
-        <span><i className="tracks-key tracks-key--gap" aria-hidden="true" /> пропуск: данных нет, движение не дорисовано</span>
+        <span><i className="tracks-key tracks-key--gap" aria-hidden="true" /> пропуск: данных нет (в сцене — только предположение)</span>
         <span><i className="tracks-key tracks-key--version" aria-hidden="true" /> {h ? `версия ${h.id}: предположение` : "версия: выберите под сценой"}</span>
       </div>
       <div className="tracks-grid">

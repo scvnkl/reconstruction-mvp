@@ -62,17 +62,17 @@
 
 | Раздел | Что хранит |
 |---|---|
-| `objects` | Люди и предметы: `kind: person \| item`, необязательная точка `pointMm` |
+| `objects` | Люди и предметы: `kind: person \| item`, необязательная точка `pointMm`, необязательная модель предмета для сцены `model` (`mug`, `stand`, `box`, `briefcase`, `glasses`…) |
 | `places` | Зоны с иерархией `parentId` и прямоугольником на полу `rectMm: [x0, z0, x1, z1]`. Зоны одного уровня не пересекаются |
 | `checkpoints` | Точки прохода (турникет и т. п.) |
-| `observations` | Кто или что, где, когда, по какому материалу, проверено ли человеком. Для СКУД — `checkpointId` и `direction: in \| out` |
+| `observations` | Кто или что, где, когда, по какому материалу, проверено ли человеком. Для СКУД — `checkpointId` и `direction: in \| out`. Если материал фиксирует позу («лежит у стремянки») — `pose: standing \| sitting \| lying` |
 | `configs`, `openings`, `measures` | Габариты (`height`, `min_size`) и проёмы (`clear_height`, `clear_size`) с допуском ± мм |
 | `surfaces`, `patterns`, `stains` | Поверхности (нормаль и базис), узоры брызг (`impact`, `drip_trail`), пятна (ширина, длина, направление, погрешности) |
 | `samples`, `labResults` | Образцы, спектры ГХ-МС (`method: gcms`), предварительные пробы (`method: presumptive`) |
 | `statements` | Показания: дословный текст, кто сказал, источник |
 | `sources` | Материалы: тип, подпись, путь к оригиналу, вес надёжности `reliabilityWeight` (0–1) и оговорка `caveat` |
 | `board.threads` | Нити: `from`, `to`, `kind`, `origin: human \| algorithm \| ai`, `status: proposed \| confirmed \| rejected`, `note` |
-| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов |
+| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов; `furniture.model` (`desk`, `chair`, `shelf`, `step`, `rail`…) — как её нарисовать |
 
 ID уникальны в пределах дела во всех разделах. Быстрая проверка: `python tools/check_case.py cases/lab-305/case.json`. Каталог `cases/*/truth/` содержит истину для команды. **Приложение, сервер и агенты его не читают.**
 

@@ -165,6 +165,24 @@ export interface Furniture {
    * @maxItems 3
    */
   maxMm: [number, number, number];
+  model:
+    | (
+        | "desk"
+        | "chair"
+        | "shelf"
+        | "ladder"
+        | "sink"
+        | "bench"
+        | "device"
+        | "fume_hood"
+        | "window"
+        | "door"
+        | "step"
+        | "landing"
+        | "rail"
+        | "cabinet"
+      )
+    | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -175,6 +193,7 @@ export interface CaseObject {
   label: string;
   kind: "person" | "item";
   pointMm: [number, number, number] | null;
+  model: ("mug" | "stand" | "box" | "briefcase" | "glasses" | "ladder" | "bag" | "phone") | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -266,6 +285,7 @@ export interface Observation {
   checkpointId: string | null;
   direction: ("in" | "out") | null;
   note: string | null;
+  pose: ("standing" | "sitting" | "lying") | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema

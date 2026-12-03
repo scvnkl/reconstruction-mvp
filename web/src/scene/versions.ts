@@ -54,24 +54,3 @@ export function versionWaypoints(c: Case, h: Hypothesis): Waypoint[] {
   }
   return out;
 }
-
-/** Где стоит призрак в момент t. Без времени в версии — в месте удара (или в первой точке пути). */
-export function ghostPosition(path: Waypoint[], t: number | null): Waypoint | null {
-  if (!path.length) return null;
-  const timed = path.filter((w) => w.from !== undefined);
-  if (t !== null && timed.length) {
-    const inside = timed.find((w) => (w.from as number) <= t && t <= (w.to as number));
-    if (inside) return inside;
-    for (let i = 0; i + 1 < timed.length; i++) {
-      const a = timed[i];
-      const b = timed[i + 1];
-      if ((a.to as number) < t && t < (b.from as number)) {
-        // движение между точками самой версии — версия так утверждает, это не наблюдение
-        const k = (t - (a.to as number)) / ((b.from as number) - (a.to as number));
-        const p = a.positionMm.map((v, j) => v + (b.positionMm[j] - v) * k) as Vec3;
-        return { positionMm: p, note: `между: ${a.note} → ${b.note}` };
-      }
-    }
-  }
-  return path.find((w) => w.heightMm) ?? path[0];
-}

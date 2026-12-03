@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { observationsNear, placeCenter, positionOf, evidenceMarkers } from "./caseGeometry.ts";
 import { align, applySimilarity } from "./umeyama.ts";
 import { clockAt, ru } from "./units.ts";
-import { ghostPosition, versionWaypoints } from "./versions.ts";
+import { versionWaypoints } from "./versions.ts";
 
 const lab = JSON.parse(readFileSync(new URL("../../../cases/lab-305/case.json", import.meta.url), "utf-8"));
 const hyps = JSON.parse(readFileSync(new URL("../../../cases/lab-305/fixtures/hypotheses.json", import.meta.url), "utf-8"));
@@ -62,7 +62,6 @@ test("призрак версии H2: удар у стола на высоте �
   assert.deepEqual(path[0].positionMm, [700, 0, 1700]);
   assert.deepEqual(path[0].heightMm, [900, 1400]);
   assert.deepEqual(path[1].positionMm, [4200, 0, 950]);
-  assert.deepEqual(ghostPosition(path, null)?.positionMm, [700, 0, 1700]);
   const h3 = hyps.hypotheses.find((h: { id: string }) => h.id === "H3");
   assert.ok(versionWaypoints(lab, h3)[0].note.startsWith("через"));       // вход через окно
   const h1 = hyps.hypotheses.find((h: { id: string }) => h.id === "H1");
