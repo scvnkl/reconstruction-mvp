@@ -450,6 +450,41 @@
         "$ref": "#/$defs/Prediction"
       },
       "type": "array"
+    },
+    "mechanism": {
+      "anyOf": [
+        {
+          "enum": [
+            "trip",
+            "slip",
+            "misstep",
+            "fall_from_height",
+            "push",
+            "collapse",
+            "strike_standing",
+            "strike_sitting",
+            "strike_lying"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "как получена травма; не задан — сервер выводит из предсказаний и обстановки"
+    },
+    "narrative": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "версия словами автора (криминалиста): что, по его мнению, произошло"
     }
   },
   "required": [
@@ -457,7 +492,9 @@
     "title",
     "category",
     "origin",
-    "predictions"
+    "predictions",
+    "mechanism",
+    "narrative"
   ],
   "title": "Hypothesis",
   "type": "object"

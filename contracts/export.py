@@ -26,7 +26,7 @@ EXPORTED: list[type[BaseModel]] = [
     m.Case, m.CaseView, m.CaseState, m.CaseSummary, m.Health,
     m.Result, m.Draft, m.Hypothesis, m.Check, m.Thread, m.ThreadProposal,
     m.Finding, m.ExpertResponse, m.BpaResult, m.DripResult, m.ChemMatch, m.PresumptiveResult,
-    m.AchMatrix, m.RankedCheck, m.Clarification,
+    m.AchMatrix, m.RankedCheck, m.Clarification, m.PhysicsReport, m.EventPlan, m.PhysicsCheck, m.PhysicsFact,
     m.ThreadCreate, m.ThreadUpdate, m.BpaRequest, m.ChemRequest, m.ClaimCheckRequest, m.ClaimCheckItem,
     m.ClaimCheckResponse, m.ParseResponse, m.DetectiveResponse, m.HypothesesUpdate, m.RunsResponse,
 ]

@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "description": "Что физика говорит по уликам без всякой версии: голова в момент удара и какие механизмы так могут.",
+  "properties": {
+    "patternId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "headMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "heightRangeMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "aboveSupportMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "compatible": {
+      "items": {
+        "enum": [
+          "trip",
+          "slip",
+          "misstep",
+          "fall_from_height",
+          "push",
+          "collapse",
+          "strike_standing",
+          "strike_sitting",
+          "strike_lying"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "patternId",
+    "headMm",
+    "heightRangeMm",
+    "aboveSupportMm",
+    "compatible",
+    "text"
+  ],
+  "title": "PhysicsFact",
+  "type": "object"
+}

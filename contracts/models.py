@@ -710,12 +710,21 @@ class Prediction(Model):
     citations: list[Id] = Field(default_factory=list)
 
 
+# Как получена травма: механизм падения или удара. Его физику считает сервер (backend/experts/physics.py).
+Mechanism = Literal[
+    "trip", "slip", "misstep", "fall_from_height", "push", "collapse",
+    "strike_standing", "strike_sitting", "strike_lying",
+]
+
+
 class Hypothesis(Model):
     id: Id
     title: str
     category: Literal["accident", "crime", "other"] | None = None
     origin: Literal["human", "ai"] = "human"
     predictions: list[Prediction] = Field(default_factory=list)
+    mechanism: Mechanism | None = Field(default=None, description="как получена травма; не задан — сервер выводит из предсказаний и обстановки")
+    narrative: str | None = Field(default=None, description="версия словами автора (криминалиста): что, по его мнению, произошло")
 
 
 class Check(Model):
@@ -857,6 +866,85 @@ class AchMatrix(Model):
     rows: list[AchRow]
     ranking: list[Id] = Field(description="по возрастанию счёта; первая — «наименее опровергнутая»")
     tie: bool = Field(default=False, description="у первых двух одинаковый счёт: «улики не различают версии»")
+
+
+# ---------------------------------------------------------------------------
+# Физика события версии (задание 14)
+# ---------------------------------------------------------------------------
+
+
+class PhysicsPhase(Model):
+    kind: str = Field(description="фаза движения: catch, topple, slip, sit_drop, back_fall, climb, reach, lose_balance, flight, whip, shove, stagger, buckle")
+    label: str
+    durationS: float = Field(ge=0)
+
+
+class PhysicsCheck(Model):
+    id: Literal["head_height", "fall_cause", "reach", "transport"]
+    label: str
+    status: Literal["supported", "contradicted", "unknown"]
+    basis: Literal["evidence", "version"] = Field(description="evidence — по уликам (расчёт брызг, наблюдения), version — по утверждениям самой версии")
+    reason: str
+    sourceIds: list[Id] = Field(default_factory=list)
+    numbers: dict[str, float] = Field(default_factory=dict)
+
+
+class EventPlan(Model):
+    """Событие версии с физикой: механизм, причина, фазы, скорости и проверки правдоподобия. Числа считает сервер."""
+
+    hypothesisId: Id
+    mechanism: Mechanism | None
+    mechanismLabel: str
+    explicit: bool = Field(description="механизм назван в версии, а не выведен сервером")
+    victimId: Id | None = None
+    attackerId: Id | None = None
+    viaOpeningId: Id | None = None
+    weaponId: Id | None = None
+    impactPlaceId: Id | None = None
+    headMm: Vec3 | None = Field(default=None, description="голова в момент удара по версии: точка расчёта брызг, если она в зоне версии")
+    headFromEvidence: bool = False
+    posture: Literal["standing", "sitting", "lying"] | None = None
+    causeId: Id | None = Field(default=None, description="мебель или предмет, из-за которого упал: стремянка, ступени, коробка")
+    causeLabel: str | None = None
+    causeRectMm: Rect | None = None
+    supportMm: float | None = Field(default=None, description="высота опоры перед падением (ступенька стремянки), мм")
+    backward: bool | None = Field(default=None, description="падает назад (навзничь), иначе вперёд")
+    riseMm: float | None = None
+    runMm: float | None = None
+    phases: list[PhysicsPhase] = Field(default_factory=list)
+    curves: dict[str, list[float]] = Field(default_factory=dict, description="ход поворота тела по фазе (0…1) в равные доли времени")
+    headSpeedMs: float | None = None
+    comSpeedMs: float | None = None
+    reachMm: float | None = None
+    reachRangeMm: Annotated[list[float], Field(min_length=2, max_length=2)] | None = None
+    slideS: float | None = Field(default=None, description="скатывание или скольжение после удара, с")
+    dragS: float | None = None
+    dragForceN: float | None = None
+    dragPulls: int | None = None
+    strikeWindupS: float | None = None
+    strikeBlowS: float | None = None
+    strikeRecoverS: float | None = None
+    blows: int | None = None
+    notes: list[str] = Field(default_factory=list)
+    checks: list[PhysicsCheck] = Field(default_factory=list)
+    verdict: Literal["consistent", "gaps", "inconsistent"]
+    summary: str
+
+
+class PhysicsFact(Model):
+    """Что физика говорит по уликам без всякой версии: голова в момент удара и какие механизмы так могут."""
+
+    patternId: Id
+    headMm: Vec3
+    heightRangeMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+    aboveSupportMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+    compatible: list[Mechanism]
+    text: str
+
+
+class PhysicsReport(Model):
+    plans: list[EventPlan] = Field(default_factory=list)
+    facts: list[PhysicsFact] = Field(default_factory=list)
 
 
 class RankedCheck(Model):
