@@ -26,17 +26,25 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
   const list = useMemo(() => anchors(c), [c]);
   const segs = useMemo(() => segments(c), [c]);
   const share = useMemo(() => shares(segs), [segs]);
-  const [playing, setPlaying] = useState(false);
+  const playing = useScene((s) => s.playing);
+  const setPlaying = useScene((s) => s.setPlaying);
   const [rate, setRate] = useState(300);
 
   // Воспроизведение: время дела идёт от кадра к кадру; в конце — пауза.
+  // Там, где кто-то идёт, падает или его тащат, — реальное время: иначе движение проскакивает за кадр.
   const tRef = useRef(t);
   tRef.current = t;
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
-      const next = Math.min(end, (tRef.current ?? 0) + ((now - last) / 1000) * rate);
+      const cur = tRef.current ?? 0;
+      const spans = useScene.getState().slowSpans;
+      const slow = spans.some(([a, b]) => cur >= a && cur < b);
+      let next = Math.min(end, cur + (Math.min(100, now - last) / 1000) * (slow ? 1 : rate));
+      // не перескакиваем начало движения
+      const entering = spans.find(([a]) => cur < a && next >= a);
+      if (entering) next = entering[0];
       last = now;
       setT(next);
       if (next >= end) setPlaying(false);
@@ -46,7 +54,7 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
   }, [playing, rate, end, setT]);
 
   // Другое дело — остановиться.
-  useEffect(() => setPlaying(false), [c.id]);
+  useEffect(() => setPlaying(false), [c.id, setPlaying]);
 
   function toggle() {
     if (!playing && (t === null || t >= end)) setT(0);
