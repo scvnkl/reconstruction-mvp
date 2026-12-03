@@ -69,3 +69,43 @@
 @media (prefers-reduced-motion: reduce) {
   .tl-btn { transition: none; }
 }
+
+/* Шкала времени в нижней панели (бумага). Пропуск — серая штриховка, наблюдение — значок материала, версия — пунктирная полоса. */
+.tracks { display: grid; gap: var(--space-xs); }
+.tracks-legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); color: var(--color-muted); font-size: var(--text-xs); }
+.tracks-legend span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.tracks-key { display: inline-block; width: 22px; height: 12px; }
+.tracks-key--point { width: 12px; border-radius: 50%; background: var(--color-ink); }
+.tracks-key--gap { background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); border: 1px solid var(--color-line); }
+.tracks-key--version { background: color-mix(in oklab, var(--color-red) 16%, transparent); border: 1px dashed var(--color-red); }
+.tracks-grid { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: var(--space-sm); }
+.tracks-names, .tracks-lanes { display: grid; grid-auto-rows: 28px; row-gap: 4px; }
+.tracks-lanes { position: relative; margin-right: 18px; }
+.tracks-names > :first-child, .tracks-lanes > :first-child { height: 14px; align-self: center; }
+.tracks-name { display: block; overflow: hidden; padding: 0; background: none; border: 0; color: var(--color-ink); font-size: var(--text-sm); line-height: 28px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tracks-name[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--color-red); padding-left: 6px; }
+.tracks-name--sum { font: 400 var(--text-2xs)/14px var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-muted); }
+.tracks-lane { position: relative; border-bottom: 1px solid var(--color-line); cursor: crosshair; }
+.tracks-lane--sum { border: 1px solid var(--color-line); }
+.tracks-lane--sum .tl-seg--known { background: var(--color-ink); }
+.tracks-lane--sum .tl-seg--partial { background: repeating-linear-gradient(-45deg, var(--color-ink) 0 1.5px, transparent 1.5px 5px); box-shadow: none; }
+.tracks-gap { position: absolute; top: 9px; height: 10px; background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); }
+.tracks-version {
+  position: absolute; top: 2px; height: 24px; min-width: 10px; overflow: hidden; padding: 0 6px;
+  background: color-mix(in oklab, var(--color-red) 14%, transparent); border: 1px dashed var(--color-red); color: var(--color-red);
+  font: 400 var(--text-2xs)/22px var(--font-mono); letter-spacing: 0.04em; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto;
+}
+.tracks-version[data-how="at"] { width: 10px; padding: 0; margin-left: -5px; font-size: 0; }
+.tracks-point {
+  position: absolute; top: 3px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; padding: 0;
+  background: var(--color-ink); color: var(--color-paper); border: 2px solid var(--color-paper); border-radius: 50%;
+}
+.tracks-point svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.tracks-point[data-reviewed="false"] { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-ink); border-style: dashed; }
+.tracks-point:hover, .tracks-point:focus-visible { background: var(--color-red); }
+.tracks-axis { position: relative; height: 16px; }
+.tracks-axis span { position: absolute; top: 0; transform: translateX(-50%); color: var(--color-muted); font: 400 var(--text-2xs)/16px var(--font-mono); white-space: nowrap; }
+.tracks-axis span:first-child { transform: none; }
+.tracks-axis span:last-child { transform: translateX(-100%); }
+.tracks-cursor { position: absolute; top: 0; bottom: 16px; z-index: 3; width: 2px; margin-left: -1px; background: var(--color-red); pointer-events: none; }
+.tracks-cursor span { position: absolute; bottom: -16px; left: -18px; padding: 0 3px; background: var(--color-red); color: var(--color-red-ink); font: 400 var(--text-2xs)/14px var(--font-mono); }
