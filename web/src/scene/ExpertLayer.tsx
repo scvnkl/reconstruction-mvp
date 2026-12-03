@@ -2,7 +2,7 @@
 // облако Монте-Карло, эллипсоид 5–95 % с подписью высоты, стрелки дорожки капель на полу.
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useScene } from "../state/scene";
 import type { BpaResult, Case, DripResult } from "../types/generated";
@@ -144,7 +144,7 @@ function DripArrows({ c, d }: { c: Case; d: DripResult }) {
   );
 }
 
-export function ExpertLayer({ c }: { c: Case }) {
+function ExpertLayerBody({ c }: { c: Case }) {
   const bpa = useScene((s) => s.bpa);
   const drips = useScene((s) => s.drips);
   return (
@@ -161,3 +161,6 @@ export function ExpertLayer({ c }: { c: Case }) {
     </>
   );
 }
+
+/** Не перерисовывается на каждом кадре плеера: зависит только от своих данных. */
+export const ExpertLayer = memo(ExpertLayerBody);

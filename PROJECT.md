@@ -72,7 +72,7 @@
 | `statements` | Показания: дословный текст, кто сказал, источник |
 | `sources` | Материалы: тип, подпись, путь к оригиналу, вес надёжности `reliabilityWeight` (0–1) и оговорка `caveat` |
 | `board.threads` | Нити: `from`, `to`, `kind`, `origin: human \| algorithm \| ai`, `status: proposed \| confirmed \| rejected`, `note` |
-| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов; `furniture.model` (`desk`, `chair`, `shelf`, `step`, `rail`…) — как её нарисовать |
+| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов; `furniture.model` (`desk`, `chair`, `shelf`, `step`, `rail`…) — как её нарисовать; `scene.floor` (`parquet \| tile \| concrete \| linoleum`) — покрытие пола |
 
 ID уникальны в пределах дела во всех разделах. Быстрая проверка: `python tools/check_case.py cases/lab-305/case.json`. Каталог `cases/*/truth/` содержит истину для команды. **Приложение, сервер и агенты его не читают.**
 

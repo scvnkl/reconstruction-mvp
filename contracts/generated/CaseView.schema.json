@@ -1547,6 +1547,23 @@
           ],
           "type": "string"
         },
+        "floor": {
+          "anyOf": [
+            {
+              "enum": [
+                "parquet",
+                "tile",
+                "concrete",
+                "linoleum"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "splatAsset": {
           "anyOf": [
             {
@@ -1578,6 +1595,7 @@
       },
       "required": [
         "mode",
+        "floor",
         "splatAsset",
         "meshAsset",
         "controlPoints"

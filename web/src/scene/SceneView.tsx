@@ -21,7 +21,8 @@ import { ExpertLayer } from "./ExpertLayer";
 import { Markers } from "./Markers";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { buildNav } from "./navigation.ts";
-import { figuresAt } from "./people.ts";
+import { assumedWalks, figuresAt } from "./people.ts";
+import { reenact } from "./reenact.ts";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
 import { C } from "./palette";
@@ -30,7 +31,7 @@ import { sourcesFor } from "./sources";
 import { TimeLayer } from "./TimeLayer";
 import { TimelineBar } from "../timeline/TimelineBar";
 import { ALIGN_TARGET_MM, align, type Alignment } from "./umeyama.ts";
-import { MM, clockAt, ru } from "./units.ts";
+import { MM, clockAt, ru, type Vec3 } from "./units.ts";
 import "./scene.css";
 
 /** Слои с подписями (drei Html) монтируются после первого кадра: до этого холст ещё не в документе,
@@ -198,9 +199,26 @@ export function SceneView({ view }: { view: CaseView }) {
   const markers = useMemo(() => evidenceMarkers(c), [c]);
   const nav = useMemo(() => buildNav(c), [c]);
   const clarifications = view.state.clarifications;
-  const figures = useMemo(() => figuresAt(c, nav, store.t, clarifications), [c, nav, store.t, clarifications]);
+  // точки происхождения брызг из расчёта эксперта: голова в момент удара и голова лежащего — там
+  const origins = useMemo(() => Object.fromEntries(Object.entries(store.bpa).map(([k, r]) => [k, r.medianMm])) as Record<string, Vec3>, [store.bpa]);
+  const figures = useMemo(() => figuresAt(c, nav, store.t, clarifications, origins), [c, nav, store.t, clarifications, origins]);
   const offscene = observationsNear(c, store.t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
+  const hyp = hypotheses.find((h) => h.id === store.selectedHypothesisId) ?? null;
+  const reen = useMemo(() => (hyp ? reenact(c, nav, hyp, origins) : null), [c, nav, hyp, origins]);
+  // плеер замедляется до реального времени там, где кто-то движется: переходы между наблюдениями и событие версии
+  const walks = useMemo(() => assumedWalks(c, nav), [c, nav]);
+  useEffect(() => {
+    const spans: [number, number][] = [...walks.map((w) => [w.from - 1, w.to + 1] as [number, number]), ...(reen?.spans ?? [])];
+    store.setSlowSpans(spans.sort((a, b) => a[0] - b[0]));
+  }, [walks, reen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const playEvent = () => {
+    if (!reen) return;
+    // камера — на всё место события (удар, падение, куда тело попало); время — чуть раньше первого движения
+    store.focusOn(reen.view.center, reen.view.radius, reen.view.from);
+    store.setT(Math.max(0, reen.spans[0][0] - 2));
+    store.setPlaying(true);
+  };
 
   async function loadBpa() {
     setBusy(true);
@@ -244,6 +262,8 @@ export function SceneView({ view }: { view: CaseView }) {
       data-drips={Object.keys(store.drips).length}
       // кто сейчас в сцене: «объект:вид:поза» через пробел — для сквозных тестов
       data-people={figures.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
+      // событие выбранной версии: «вид:момент удара, с» (падение, толчок, удар)
+      data-event={reen ? `${reen.kind}:${Math.round(reen.impactT)}` : undefined}
     >
       {mode === "plan" ? (
         <Plan2D c={c} markers={markers} figures={figures} />
@@ -294,7 +314,7 @@ export function SceneView({ view }: { view: CaseView }) {
             <AfterFirstFrame>
               <Markers markers={markers} />
               <ExpertLayer c={c} />
-              <TimeLayer c={c} nav={nav} figures={figures} hypotheses={hypotheses} />
+              <TimeLayer c={c} nav={nav} figures={figures} hypotheses={hypotheses} reen={reen} />
             </AfterFirstFrame>
             <BoardThreads3D c={c} stateThreads={view.state.threads} />
             <ScanSweep c={c} />
@@ -310,7 +330,8 @@ export function SceneView({ view }: { view: CaseView }) {
       <div className="scene-hud top-left">
         <span className="scene-mode" title={store.modeReason ?? ""} data-testid="scene-mode">
           <span>{MODE_LABEL[mode]}</span>
-          {fps !== null && mode !== "plan" && <span className="num muted">{Math.round(fps)} кадров/с</span>}
+          {/* частота кадров — только когда она мешает смотреть */}
+          {fps !== null && fps < 30 && mode !== "plan" && <span className="num muted">{Math.round(fps)} кадров/с</span>}
         </span>
         {store.modeReason && <span className="scene-note">{store.modeReason}</span>}
         {alignment && mode !== "primitives" && mode !== "plan" && <AlignmentReport a={alignment} />}
@@ -354,6 +375,11 @@ export function SceneView({ view }: { view: CaseView }) {
               ))}
             </select>
           </label>
+          {reen && (
+            <button type="button" className="btn" onClick={playEvent} title={reen.summary} data-testid="play-event">
+              ▶ Событие версии
+            </button>
+          )}
         </TimelineBar>
         {offscene.length > 0 && (
           <div className="offscene" data-testid="offscene">

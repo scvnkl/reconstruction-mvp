@@ -1,16 +1,37 @@
 // Комната из примитивов: стены по roomMm, мебель по furniture, зоны пола по rectMm, пятна на поверхностях.
 // Всё в миллиметрах внутри группы мира (units.ts).
 import { Edges, Html } from "@react-three/drei";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import { FurnitureModel, ItemModel } from "./models";
 import { C } from "./palette";
+import { FLOOR_TILE_MM, dropTexture, floorTexture, roundDropTexture } from "./textures";
 
 const GRID_STEP_MM = 500;
 
-function FloorGrid({ w, d }: { w: number; d: number }) {
+/** Пол: текстура покрытия из scene.floor с повтором по размеру комнаты, иначе ровный тёмный пол. */
+function Floor({ c }: { c: Case }) {
+  const { width: w, depth: d } = c.roomMm;
+  const kind = c.scene.floor;
+  const map = useMemo(() => {
+    if (!kind) return null;
+    const t = floorTexture(kind).clone();
+    t.needsUpdate = true;
+    t.repeat.set(w / FLOOR_TILE_MM[kind], d / FLOOR_TILE_MM[kind]);
+    return t;
+  }, [kind, w, d]);
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[w / 2, 0, d / 2]} receiveShadow>
+      <planeGeometry args={[w, d]} />
+      {map ? <meshStandardMaterial map={map} roughness={kind === "tile" ? 0.45 : 0.7} /> : <meshStandardMaterial color={C.floor} />}
+    </mesh>
+  );
+}
+
+/** Сетка 0,5 м поверх пола — мерная, а не декоративная; на текстуре пола — едва заметна. */
+function FloorGrid({ w, d, faint = false }: { w: number; d: number; faint?: boolean }) {
   const geom = useMemo(() => {
     const pts: number[] = [];
     for (let x = 0; x <= w + 1; x += GRID_STEP_MM) pts.push(x, 1, 0, x, 1, d);
@@ -21,7 +42,7 @@ function FloorGrid({ w, d }: { w: number; d: number }) {
   }, [w, d]);
   return (
     <lineSegments geometry={geom}>
-      <lineBasicMaterial color={C.grid} />
+      <lineBasicMaterial color={faint ? C.text : C.grid} transparent={faint} opacity={faint ? 0.08 : 1} />
     </lineSegments>
   );
 }
@@ -61,28 +82,45 @@ function Zones({ c, roomArea }: { c: Case; roomArea: number }) {
   );
 }
 
+/** Пятна крови: капля с тёмной кромкой и хвостом по направлению полёта, почти круглые — без хвоста.
+ * Пятна 3–7 мм на масштабе комнаты не видны, поэтому увеличены в k раз; форма и направление — из данных. */
 function Stains({ c }: { c: Case }) {
   const surfaces = new Map(c.surfaces.map((s) => [s.id, s]));
+  const k = 6;
   return (
     <>
-      {c.stains.map((s) => {
+      {c.stains.map((s, i) => {
         const surf = surfaces.get(s.surfaceId);
         if (!surf) return null;
         const n = new THREE.Vector3(...surf.normal);
         const up = new THREE.Vector3(...surf.up);
         const right = new THREE.Vector3(...surf.right);
-        // эллипс пятна: длинная ось вдоль направления полёта; увеличен для видимости (пятна 4–6 мм)
         const g = (s.directionDeg * Math.PI) / 180;
         const along = up.clone().multiplyScalar(Math.cos(g)).add(right.clone().multiplyScalar(Math.sin(g)));
         const across = new THREE.Vector3().crossVectors(n, along);
         const basis = new THREE.Matrix4().makeBasis(across, along, n);
         const q = new THREE.Quaternion().setFromRotationMatrix(basis);
-        const p = new THREE.Vector3(...s.positionMm).add(n.clone().multiplyScalar(2));
-        const k = 6;
+        const round = s.lengthMm / s.widthMm < 1.15;
+        // в текстуре капли тело — 62 % ширины и 44 % высоты, его центр на четверти высоты снизу
+        const w = round ? (s.widthMm * k) / 0.66 : (s.widthMm * k) / 0.625;
+        const h = round ? w : (s.lengthMm * k) / 0.4375;
+        const p = new THREE.Vector3(...s.positionMm)
+          .add(n.clone().multiplyScalar(2 + (i % 5) * 0.2))
+          .add(along.clone().multiplyScalar(round ? 0 : 0.25 * h));
         return (
-          <mesh key={s.id} position={p} quaternion={q} scale={[(s.widthMm * k) / 2, (s.lengthMm * k) / 2, 1]}>
-            <circleGeometry args={[1, 20]} />
-            <meshBasicMaterial color={C.stain} side={THREE.DoubleSide} transparent opacity={s.reviewed ? 0.95 : 0.4} />
+          <mesh key={s.id} position={p} quaternion={q} renderOrder={2}>
+            <planeGeometry args={[w, h]} />
+            <meshStandardMaterial
+              map={round ? roundDropTexture() : dropTexture(i)}
+              transparent
+              alphaTest={0.05}
+              opacity={s.reviewed ? 1 : 0.45}
+              roughness={0.35}
+              side={THREE.DoubleSide}
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-2}
+            />
           </mesh>
         );
       })}
@@ -113,17 +151,12 @@ function Baseboards({ w, d }: { w: number; d: number }) {
 }
 
 /** primitives=false — режим скана: стены, пол и мебель даёт скан, остаются зоны и пятна. */
-export function Room({ c, primitives = true }: { c: Case; primitives?: boolean }) {
+function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
   const { width: w, height: h, depth: d } = c.roomMm;
   return (
     <group>
-      {primitives && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[w / 2, 0, d / 2]} receiveShadow>
-          <planeGeometry args={[w, d]} />
-          <meshStandardMaterial color={C.floor} />
-        </mesh>
-      )}
-      <FloorGrid w={w} d={d} />
+      {primitives && <Floor c={c} />}
+      <FloorGrid w={w} d={d} faint={primitives && !!c.scene.floor} />
       {primitives && (
         <mesh position={[w / 2, h / 2, d / 2]}>
           <boxGeometry args={[w, h, d]} />
@@ -153,3 +186,6 @@ export function Room({ c, primitives = true }: { c: Case; primitives?: boolean }
     </group>
   );
 }
+
+/** Не перерисовывается на каждом кадре плеера: зависит только от своих данных. */
+export const Room = memo(RoomBody);

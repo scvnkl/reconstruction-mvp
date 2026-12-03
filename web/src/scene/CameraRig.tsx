@@ -50,6 +50,21 @@ export function shotFor(c: Case, id: string, origin?: [number, number, number]):
   return { eye: [t[0] + (dx / len) * dist, t[1] + 1.2, t[2] + (dz / len) * dist], target: t };
 }
 
+/** Кадр на место события: сбоку от линии действия (from — горизонтальное направление к камере), сверху под 40°;
+ * чем шире событие, тем дальше камера. Камера остаётся внутри комнаты: если сбоку не хватает места — поднимается выше. */
+export function shotAround(c: Case, p: readonly number[], radiusMm = 1000, from: [number, number] = [1, 0]): Shot {
+  const t = toM(p);
+  const dist = Math.max(3.6, radiusMm * 0.0034);
+  const len = Math.hypot(from[0], from[1]) || 1;
+  const d = [from[0] / len, from[1] / len];
+  const pad = 0.25;
+  const lim = (v: number, dv: number, size: number) => (dv > 1e-6 ? (size - pad - v) / dv : dv < -1e-6 ? (pad - v) / dv : Infinity);
+  const room = [c.roomMm.width * 0.001, c.roomMm.depth * 0.001];
+  const flat = Math.max(0.6, Math.min(Math.cos(0.7) * dist, lim(t[0], d[0], room[0]), lim(t[2], d[1], room[1])));
+  const up = Math.min(Math.sqrt(Math.max(0, dist * dist - flat * flat)), c.roomMm.height * 0.001 * 1.6 - t[1]);
+  return { eye: [t[0] + d[0] * flat, t[1] + Math.max(1.2, up), t[2] + d[1] * flat], target: t };
+}
+
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 interface Flight {
@@ -133,6 +148,11 @@ export function CameraRig({ c, resetKey }: { c: Case; resetKey: number }) {
     const shot = shotFor(c, selected, bpa[selected]?.medianMm as [number, number, number] | undefined);
     if (shot) fly(shot);
   }, [c, selected, bpa, fly]);
+
+  const focus = useScene((s) => s.focus);
+  useEffect(() => {
+    if (focus) fly(shotAround(c, focus.at, focus.radius, focus.from));
+  }, [c, focus, fly]);
 
   useEffect(() => () => setCinema(false), [setCinema]);
 

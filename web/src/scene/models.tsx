@@ -6,16 +6,17 @@ import type { ReactNode } from "react";
 import * as THREE from "three";
 import type { Case, CaseObject, Furniture } from "../types/generated";
 import { floorAt } from "./navigation.ts";
+import { floorTexture } from "./textures";
 import { C } from "./palette";
 
 type V3 = [number, number, number];
 
 /** Ящик: центр p, размеры s. */
-function B({ p, s, c, o = 1, e, r = 0.85, m = 0 }: { p: V3; s: V3; c: string; o?: number; e?: string; r?: number; m?: number }) {
+function B({ p, s, c, o = 1, e, r = 0.85, m = 0, map }: { p: V3; s: V3; c: string; o?: number; e?: string; r?: number; m?: number; map?: THREE.Texture }) {
   return (
     <mesh position={p}>
       <boxGeometry args={s} />
-      <meshStandardMaterial color={c} transparent={o < 1} opacity={o} depthWrite={o >= 1} roughness={r} metalness={m} />
+      <meshStandardMaterial color={c} map={map} transparent={o < 1} opacity={o} depthWrite={o >= 1} roughness={r} metalness={m} />
       {e && <Edges color={e} />}
     </mesh>
   );
@@ -308,10 +309,11 @@ function Door({ w, h, d }: { w: number; h: number; d: number }) {
 }
 
 function Step({ w, h, d }: { w: number; h: number; d: number }) {
+  const concrete = floorTexture("concrete");
   return (
     <>
-      <B p={[0, (h - 20) / 2, 0]} s={[w, h - 20, d]} c={C.stone} e={C.edge} r={0.9} />
-      <B p={[0, h - 10, 15]} s={[w, 20, d + 30]} c={C.tread} r={0.8} />
+      <B p={[0, (h - 20) / 2, 0]} s={[w, h - 20, d]} c="#8a847a" map={concrete} e={C.edge} r={0.9} />
+      <B p={[0, h - 10, 15]} s={[w, 20, d + 30]} c="#bdb6aa" map={concrete} r={0.8} />
       <B p={[0, h - 4, d / 2 + 5]} s={[w, 10, 50]} c={C.nosing} r={0.9} />
     </>
   );

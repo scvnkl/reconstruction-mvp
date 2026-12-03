@@ -71,6 +71,8 @@ class ControlPoint(Model):
 
 class Scene(Model):
     mode: Literal["primitives", "mesh", "splat"] = "primitives"
+    # Покрытие пола в режиме примитивов (только вид). Без поля — ровный тёмный пол.
+    floor: Literal["parquet", "tile", "concrete", "linoleum"] | None = None
     splatAsset: str | None = None
     meshAsset: str | None = None
     controlPoints: list[ControlPoint] = Field(default_factory=list)

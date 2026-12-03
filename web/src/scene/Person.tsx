@@ -82,7 +82,7 @@ function Leg({ x, hip, knee, look }: { x: number; hip: number; knee: number; loo
 }
 
 /** Рука: плечо и предплечье. swing — мах вперёд (минус) и назад, elbow — сгиб локтя. */
-function Arm({ x, swing, elbow, spread, look }: { x: number; swing: number; elbow: number; spread: number; look: Look }) {
+function Arm({ x, swing, elbow, spread, look, weapon = false }: { x: number; swing: number; elbow: number; spread: number; look: Look; weapon?: boolean }) {
   return (
     <group position={[x, 1410, 0]} rotation={[swing, 0, spread]}>
       <Part color={look.top} look={look} position={[0, -150, 0]}>
@@ -95,14 +95,22 @@ function Arm({ x, swing, elbow, spread, look }: { x: number; swing: number; elbo
         <Part color={look.skin} look={look} position={[0, -285, 0]}>
           <sphereGeometry args={[42, 10, 8]} />
         </Part>
+        {weapon && (
+          // металлический стержень в кулаке, продолжает предплечье
+          <Part color={C.metal} look={look} position={[0, -520, 0]}>
+            <cylinderGeometry args={[12, 12, 560, 8]} />
+          </Part>
+        )}
       </group>
     </group>
   );
 }
 
 /** Тело в стойке: ступни в начале координат, лицо к +z. */
-function Body({ look, hipL, hipR, kneeL, kneeR, armL, armR, elbow, lean }: {
+function Body({ look, hipL, hipR, kneeL, kneeR, armL, armR, elbow, elbowR, lean, weapon = false }: {
   look: Look;
+  elbowR?: number;
+  weapon?: boolean;
   hipL: number;
   hipR: number;
   kneeL: number;
@@ -135,7 +143,7 @@ function Body({ look, hipL, hipR, kneeL, kneeR, armL, armR, elbow, lean }: {
         </Part>
         <group position={[0, -900, 0]}>
           <Arm x={-235} swing={armL} elbow={elbow} spread={-0.06} look={look} />
-          <Arm x={235} swing={armR} elbow={elbow} spread={0.06} look={look} />
+          <Arm x={235} swing={armR} elbow={elbowR ?? elbow} spread={0.06} look={look} weapon={weapon} />
         </group>
       </group>
     </>
@@ -154,6 +162,8 @@ export function Person({ f, color, showLabel = true }: { f: Figure; color: strin
 
   let figure: ReactNode;
   let labelY = 1900;
+  const act = f.action;
+  const k = act?.k ?? 0;
   if (f.pose === "sitting" && f.onFloor) {
     // сидит на полу: таз у пола, ноги вытянуты вперёд, руки упираются сзади
     figure = (
@@ -163,38 +173,93 @@ export function Person({ f, color, showLabel = true }: { f: Figure; color: strin
     );
     labelY = 1000;
   } else if (f.pose === "sitting") {
-    // таз на сиденье: тело опущено так, что тазобедренный сустав на 70 мм выше точки опоры
+    // таз на сиденье: тело опущено так, что тазобедренный сустав на 70 мм выше точки опоры.
+    // Наклон вперёд (над столом) — из реконструкции; без сознания руки свисают (рука в корпусе, поэтому минус наклон)
+    const lean = f.lean ?? 0.08;
+    const limp = act?.kind === "slump" ? k : lean > 1 ? 1 : 0;
+    const arm = -0.75 - Math.min(lean, 0.6) * 0.5;
+    const armL = arm + (-lean - arm) * limp;
     figure = (
       <group position={[0, -830, 0]}>
-        <Body look={look} hipL={-1.5} hipR={-1.45} kneeL={1.45} kneeR={1.4} armL={-0.75} armR={-0.7} elbow={-0.6} lean={0.08} />
+        <Body look={look} hipL={-1.5} hipR={-1.45} kneeL={1.45} kneeR={1.4} armL={armL} armR={armL + 0.05} elbow={-0.6 * (1 - limp)} lean={lean} />
       </group>
     );
     labelY = 1150;
   } else if (f.pose === "lying") {
-    // лежит на спине: голова по направлению heading, таз в точке опоры, тело на 110 мм над полом
+    // лежит на спине (или ничком, если упал вперёд): голова по направлению heading, таз в точке опоры, тело на 110 мм над полом.
+    // pitch — голова выше таза (на ступенях); волокут — руки вытянуты за голову
+    const dragged = act?.kind === "dragged";
+    const body = (
+      <group position={[0, -900, 0]}>
+        <Body
+          look={look}
+          hipL={0.12}
+          hipR={-0.08}
+          kneeL={0.25}
+          kneeR={0.1}
+          armL={dragged ? -2.9 : f.prone ? -2.4 : 0.1}
+          armR={dragged ? -2.8 : f.prone ? 0.2 : -0.25}
+          elbow={-0.3}
+          lean={0}
+        />
+      </group>
+    );
     figure = (
-      <group position={[0, 110, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <group rotation={[0, Math.PI, 0]}>
-          <group position={[0, -900, 0]}>
-            <Body look={look} hipL={0.12} hipR={-0.08} kneeL={0.25} kneeR={0.1} armL={0.1} armR={-0.25} elbow={-0.3} lean={0} />
-          </group>
-        </group>
+      <group position={[0, 110, 0]} rotation={[Math.PI / 2 - (f.pitch ?? 0), 0, 0]}>
+        {f.prone ? body : <group rotation={[0, Math.PI, 0]}>{body}</group>}
       </group>
     );
     labelY = 500;
-  } else {
+  } else if (act?.kind === "fall_forward" || act?.kind === "fall_back") {
+    // падает: поворот вокруг ступней, руки выброшены вперёд (или в стороны при падении навзничь)
+    const sg = act.kind === "fall_forward" ? 1 : -1;
+    const angle = sg * k * (Math.PI / 2 - (f.pitch ?? 0));
+    const arms = act.kind === "fall_forward" ? -1.6 * k : -0.9 * k;
     figure = (
-      <Body
-        look={look}
-        hipL={-0.42 * s}
-        hipR={0.42 * s}
-        kneeL={0.7 * lift}
-        kneeR={0.7 * liftR}
-        armL={0.35 * s}
-        armR={-0.35 * s}
-        elbow={f.walking ? -0.25 : -0.1}
-        lean={f.walking ? 0.06 : 0}
-      />
+      <group position={[0, 110 * k, 0]} rotation={[angle, 0, 0]}>
+        <Body look={look} hipL={-0.3 * k} hipR={0.1 * k} kneeL={0.3 * k} kneeR={0.1} armL={arms} armR={arms - 0.2} elbow={-0.2} lean={sg * 0.15 * k} />
+      </group>
+    );
+    labelY = 1900 - 1300 * k;
+  } else {
+    let armL = 0.35 * s;
+    let armR = -0.35 * s;
+    let elbow = f.walking ? -0.25 : -0.1;
+    let elbowR: number | undefined;
+    let lean = f.walking ? 0.06 : 0;
+    let hipL = -0.42 * s;
+    let hipR = 0.42 * s;
+    if (act?.kind === "strike") {
+      // замах над головой (до 0,55), удар вниз-вперёд (0,55–0,75), рука опущена
+      const up = Math.min(1, k / 0.55);
+      const down = Math.min(1, Math.max(0, (k - 0.55) / 0.2));
+      armR = -2.9 * up + (2.9 - 1.0) * down;
+      elbowR = -1.1 * up * (1 - down);
+      armL = -0.4;
+      lean = -0.08 * up + 0.3 * down;
+      hipL = -0.35;
+      hipR = 0.15;
+    } else if (act?.kind === "push") {
+      // руки вперёд на уровне груди, корпус подаётся вперёд, шаг левой
+      const go = Math.min(1, k / 0.6);
+      armL = armR = -1.5 * Math.min(1, go * 1.6);
+      elbow = -1.2 * (1 - go);
+      lean = 0.28 * go;
+      hipL = -0.45 * go;
+      hipR = 0.2 * go;
+    } else if (act?.kind === "drag") {
+      // согнулся к телу, руки вниз-вперёд, держит за плечи
+      armL = armR = -0.95;
+      elbow = -0.3;
+      lean = 0.45;
+    } else if (act?.kind === "reach") {
+      armL = armR = -2.8 * Math.min(1, k * 2);
+      elbow = 0;
+    } else if (f.weapon && !f.walking) {
+      armR = -0.2;
+    }
+    figure = (
+      <Body look={look} hipL={hipL} hipR={hipR} kneeL={0.7 * lift} kneeR={0.7 * liftR} armL={armL} armR={armR} elbow={elbow} elbowR={elbowR} lean={lean} weapon={f.weapon} />
     );
   }
 
@@ -218,11 +283,11 @@ export function Person({ f, color, showLabel = true }: { f: Figure; color: strin
       )}
       {showLabel && (
         <Html position={[0, labelY, 0]} zIndexRange={[15, 0]}>
-          <div className={`scene-label person kind-${f.kind}`} data-figure={f.key}>
+          <div className={`scene-label person kind-${f.kind}`} data-figure={f.key} title={f.note || undefined}>
             {f.title}
             <small>
               {KIND_LABEL[f.kind]}
-              {f.note ? ` · ${f.note}` : ""}
+              {f.note && f.note.length <= 32 ? ` · ${f.note}` : ""}
             </small>
           </div>
         </Html>

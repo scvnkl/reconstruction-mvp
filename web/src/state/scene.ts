@@ -19,6 +19,12 @@ export interface SceneStore {
   modeReason: string | null;
   /** Камера в кинематографичном перелёте: сцена показывает кашетирующие полосы. */
   cinema: boolean;
+  /** Плеер идёт (кнопка ▶ под сценой или «Событие версии»). */
+  playing: boolean;
+  /** Отрезки, где в сцене кто-то движется: плеер проходит их в реальном времени, а не 5 мин/с. */
+  slowSpans: [number, number][];
+  /** Куда перелететь камере (мм дела): событие версии. n — счётчик, чтобы повторный показ той же точки тоже срабатывал. */
+  focus: { at: [number, number, number]; radius: number; from?: [number, number]; n: number } | null;
   select: (id: string | null) => void;
   hover: (id: string | null) => void;
   setT: (t: number | null) => void;
@@ -29,6 +35,9 @@ export interface SceneStore {
   toggleBoardThreads: () => void;
   setActiveMode: (mode: SceneMode, reason?: string | null) => void;
   setCinema: (on: boolean) => void;
+  setPlaying: (on: boolean) => void;
+  setSlowSpans: (spans: [number, number][]) => void;
+  focusOn: (at: [number, number, number], radius?: number, from?: [number, number]) => void;
 }
 
 /** Что из выбранного показывает сцена: распечатка расчёта на доске (res__X) — это пятна или проба X. */
@@ -45,6 +54,9 @@ export const useScene = create<SceneStore>((set) => ({
   activeMode: null,
   modeReason: null,
   cinema: false,
+  playing: false,
+  slowSpans: [],
+  focus: null,
   select: (id) => set({ selectedId: id }),
   hover: (id) => set({ hoveredId: id }),
   setT: (t) => set({ t }),
@@ -55,6 +67,9 @@ export const useScene = create<SceneStore>((set) => ({
   toggleBoardThreads: () => set((s) => ({ showBoardThreads: !s.showBoardThreads })),
   setActiveMode: (mode, reason = null) => set({ activeMode: mode, modeReason: reason }),
   setCinema: (on) => set({ cinema: on }),
+  setPlaying: (on) => set({ playing: on }),
+  setSlowSpans: (spans) => set({ slowSpans: spans }),
+  focusOn: (at, radius = 1000, from) => set((s) => ({ focus: { at, radius, from, n: (s.focus?.n ?? 0) + 1 } })),
 }));
 
 // Для сквозных тестов и отладки: состояние доступно из консоли и Playwright.

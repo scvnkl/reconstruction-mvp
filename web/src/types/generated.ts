@@ -125,6 +125,7 @@ export interface RoomSize {
  */
 export interface Scene {
   mode: "primitives" | "mesh" | "splat";
+  floor: ("parquet" | "tile" | "concrete" | "linoleum") | null;
   splatAsset: string | null;
   meshAsset: string | null;
   controlPoints: ControlPoint[];

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildNav, findPath, floorAt, heightAt, isFree, pathLength, STEP_UP_MM } from "./navigation.ts";
-import { figuresAt, poseFromHead, versionFigure } from "./people.ts";
+import { assumedWalks, figuresAt, poseFromHead, versionFigure, WALK_MM_S } from "./people.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../cases/${p}`, import.meta.url), "utf-8"));
 const lab = read("lab-305/case.json");
@@ -67,11 +67,18 @@ test("с площадки вниз — только по лестнице: пе�
 test("лаборатория: наблюдение у стола, переход — предположение, у стремянки лежит", () => {
   const at = (t: number) => figuresAt(lab, labNav, t);
   assert.deepEqual(at(7920).map((f) => [f.objectId, f.kind, f.pose]), [["lebedev", "observed", "standing"]]);
+  // между наблюдениями стоит на последнем известном месте, а идёт со скоростью шага — перед следующим наблюдением
   const mid = at(10000);
   assert.equal(mid.length, 1);
   assert.equal(mid[0].kind, "assumed");
-  assert.equal(mid[0].walking, true);
-  assert.match(mid[0].note, /путь и время неизвестны/);
+  assert.equal(mid[0].walking, false);
+  assert.match(mid[0].note, /место неизвестно/);
+  const w = assumedWalks(lab, labNav).find((x) => x.objectId === "lebedev")!;
+  assert.ok(w.to - w.from < 10, `переход ${Math.round(w.to - w.from)} с — это шаги, а не час`);
+  assert.ok(pathLength(w.route) / (w.to - w.from) >= WALK_MM_S * 0.9);
+  const walking = at((w.from + w.to) / 2)[0];
+  assert.equal(walking.walking, true);
+  assert.match(walking.note, /путь и время неизвестны/);
   const end = at(12000)[0];
   assert.equal(end.pose, "lying");
   assert.equal(end.kind, "observed");
@@ -95,7 +102,9 @@ test("показания дают фигуру «со слов» с именем
 });
 
 test("лестница: Громов спускается по маршу и лежит у нижних ступеней", () => {
-  const walk = figuresAt(stairs, stairsNav, 3100).find((f) => f.objectId === "gromov")!;
+  const w = assumedWalks(stairs, stairsNav).find((x) => x.objectId === "gromov")!;
+  const walk = figuresAt(stairs, stairsNav, (w.from + w.to) / 2).find((f) => f.objectId === "gromov")!;
+  assert.equal(walk.walking, true);
   assert.equal(walk.kind, "assumed");
   assert.ok(walk.positionMm[1] > 150 && walk.positionMm[1] < 1500, `высота ${walk.positionMm[1]} — на ступенях`);
   const down = figuresAt(stairs, stairsNav, 3300).find((f) => f.objectId === "gromov")!;
