@@ -82,6 +82,10 @@ def inline_schema(schema: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"рекурсивная схема {name} не поддерживается")
             return walk(copy.deepcopy(defs[name]), stack + (name,))
         out = {k: walk(v, stack) for k, v in node.items() if k not in _DROP and k != "$defs"}
+        if isinstance(node.get("properties"), dict):
+            # В properties ключи — имена полей, а не служебные слова схемы: поле `title` или `description`
+            # удалять нельзя, иначе модель не узнает о нём, а страж потребует его как обязательное.
+            out["properties"] = {name: walk(sub, stack) for name, sub in node["properties"].items()}
         if "oneOf" in out:
             out["anyOf"] = out.pop("oneOf")
         return out
