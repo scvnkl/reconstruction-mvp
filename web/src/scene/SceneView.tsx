@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, mediaUrl } from "../api/client";
-import { useScene } from "../state/scene";
+import { sceneIdOf, useScene } from "../state/scene";
 import type { BpaResult, CaseView, DripResult } from "../types/generated";
 import { evidenceMarkers, labelOf, observationsNear } from "./caseGeometry.ts";
 import { CameraRig } from "./CameraRig";
@@ -72,9 +72,10 @@ const SOURCE_TYPE: Record<string, string> = {
 
 function SelectedCard({ view }: { view: CaseView }) {
   const c = view.case;
-  const id = useScene((s) => s.selectedId);
+  const id = useScene((s) => sceneIdOf(s.selectedId));
   const select = useScene((s) => s.select);
-  if (!id) return null;
+  // Версии, распечатки и лабораторные результаты живут только на доске: в сцене для них карточки нет.
+  if (!id || labelOf(c, id) === id) return null;
   const sources = sourcesFor(c, id);
   return (
     <aside className="scene-card" aria-label="Выбранный объект" key={id}>
@@ -207,6 +208,9 @@ export function SceneView({ view }: { view: CaseView }) {
     }
   }
 
+  const sceneSel = sceneIdOf(store.selectedId);
+  const cardOpen = sceneSel !== null && labelOf(c, sceneSel) !== sceneSel;
+
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void rootRef.current?.requestFullscreen?.();
@@ -219,7 +223,7 @@ export function SceneView({ view }: { view: CaseView }) {
     : null;
 
   return (
-    <div className="scene-root" ref={rootRef} data-mode={mode} data-card={store.selectedId ? "open" : undefined}>
+    <div className="scene-root" ref={rootRef} data-mode={mode} data-card-open={cardOpen ? "true" : undefined}>
       {mode === "plan" ? (
         <Plan2D c={c} markers={markers} />
       ) : (
@@ -299,7 +303,7 @@ export function SceneView({ view }: { view: CaseView }) {
         )}
         <label className="toggle">
           <input type="checkbox" checked={store.showBoardThreads} onChange={store.toggleBoardThreads} />
-          <span>Нити доски в 3D</span>
+          <span>Нити в 3D</span>
         </label>
         <button type="button" className="btn" onClick={() => setResetKey((k) => k + 1)}>
           Обзор
