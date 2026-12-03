@@ -106,14 +106,14 @@ class Names:
             cond = "условия подтверждены" if c.conditionsConfirmed else "условия не подтверждены"
             return f"{n(c.configId)} проходит через {n(c.openingId)} ({cond})"
         if k == "blood_origin":
-            where = f" — {n(c.placeId)}" if c.placeId else ""
-            return f"источник: {n(c.patternId)}{where}, высота {_num(c.heightMm[0])}–{_num(c.heightMm[1])} мм"
+            where = f" в зоне «{n(c.placeId)}»" if c.placeId else ""
+            return f"{n(c.patternId)}: источник{where} на высоте {_num(c.heightMm[0])}–{_num(c.heightMm[1])} мм"
         if k == "drip_direction":
-            return f"капли {n(c.patternId)} ведут от {n(c.fromPlaceId)} к {n(c.toPlaceId)}"
+            return f"{n(c.patternId)}: след ведёт из зоны «{n(c.fromPlaceId)}» в зону «{n(c.toPlaceId)}»"
         if k == "substance_present":
-            return f"в образце {n(c.sampleId)} есть {c.substanceId}"
+            return f"{n(c.sampleId)}: есть вещество {c.substanceId}"
         if k == "presumptive_test":
-            return f"проба {TEST.get(c.test, c.test)} на образце {n(c.sampleId)} положительная"
+            return f"{n(c.sampleId)}: проба {TEST.get(c.test, c.test)} положительная"
         return k
 
 

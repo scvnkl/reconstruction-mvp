@@ -88,13 +88,13 @@ export function describeClaim(c: Case, cl: Claim): string {
     case "clearance":
       return `${n(cl.configId)} проходит через ${n(cl.openingId)}${cl.conditionsConfirmed ? "" : " (условия не подтверждены)"}`;
     case "blood_origin":
-      return `источник: ${n(cl.patternId)}${cl.placeId ? ` — ${n(cl.placeId)}` : ""}, высота ${cl.heightMm[0]}–${cl.heightMm[1]} мм`;
+      return `${n(cl.patternId)}: источник${cl.placeId ? ` в зоне «${n(cl.placeId)}»` : ""} на высоте ${num(cl.heightMm[0])}–${num(cl.heightMm[1])} мм`;
     case "drip_direction":
-      return `капли ${n(cl.patternId)} ведут от ${n(cl.fromPlaceId)} к ${n(cl.toPlaceId)}`;
+      return `${n(cl.patternId)}: след ведёт из зоны «${n(cl.fromPlaceId)}» в зону «${n(cl.toPlaceId)}»`;
     case "substance_present":
-      return `в образце ${n(cl.sampleId)} есть ${cl.substanceId}`;
+      return `${n(cl.sampleId)}: есть вещество ${cl.substanceId}`;
     case "presumptive_test":
-      return `проба ${TEST[cl.test] ?? cl.test} на образце ${n(cl.sampleId)} положительная`;
+      return `${n(cl.sampleId)}: проба ${TEST[cl.test] ?? cl.test} положительная`;
   }
 }
 

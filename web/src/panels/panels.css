@@ -211,3 +211,6 @@
 .ach-cell .status { justify-self: start; }
 .chips { max-width: 100%; }
 .panel-bar > .muted { font-size: var(--text-sm); }
+.ach-detail { min-width: 0; overflow-wrap: anywhere; }
+.ach-detail .chips, .claim-result .chips { display: flex; min-width: 0; }
+.chip, .chip-name { min-width: 0; }

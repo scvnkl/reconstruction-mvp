@@ -21,3 +21,15 @@ test("блоки отчёта: заголовок, список, таблица 
   assert.equal(t.rows.length, 2);
   assert.deepEqual(t.rows[0][1], [{ type: "text", text: "x|y" }]);
 });
+
+test("утверждения по-русски: зоны в кавычках, время из секунд дела", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { describeClaim } = await import("./labels.ts");
+  const c = JSON.parse(readFileSync(new URL("../../../cases/lab-305/case.json", import.meta.url), "utf8"));
+  assert.equal(describeClaim(c, { kind: "at", objectId: "belov", placeId: "outside", t: 6000 }), "Белов А. Д.: вне здания в 19:40");
+  assert.match(
+    describeClaim(c, { kind: "drip_direction", patternId: "pat_floor_drips", fromPlaceId: "lab_desk", toPlaceId: "lab_ladder" }),
+    /след ведёт из зоны «у рабочего стола» в зону «у стеллажа и стремянки»/,
+  );
+  assert.match(describeClaim(c, { kind: "blood_origin", patternId: "pat_wall_impact", placeId: "lab_desk", heightMm: [900, 1400] }), /источник в зоне «у рабочего стола» на высоте 900–1\s400 мм/);
+});
