@@ -17,6 +17,8 @@ export interface SceneStore {
   /** Какой режим сцены реально работает (после переходов при ошибках). */
   activeMode: SceneMode | null;
   modeReason: string | null;
+  /** Камера в кинематографичном перелёте: сцена показывает кашетирующие полосы. */
+  cinema: boolean;
   select: (id: string | null) => void;
   hover: (id: string | null) => void;
   setT: (t: number | null) => void;
@@ -26,6 +28,7 @@ export interface SceneStore {
   clearExperts: () => void;
   toggleBoardThreads: () => void;
   setActiveMode: (mode: SceneMode, reason?: string | null) => void;
+  setCinema: (on: boolean) => void;
 }
 
 export const useScene = create<SceneStore>((set) => ({
@@ -38,6 +41,7 @@ export const useScene = create<SceneStore>((set) => ({
   showBoardThreads: false,
   activeMode: null,
   modeReason: null,
+  cinema: false,
   select: (id) => set({ selectedId: id }),
   hover: (id) => set({ hoveredId: id }),
   setT: (t) => set({ t }),
@@ -47,6 +51,7 @@ export const useScene = create<SceneStore>((set) => ({
   clearExperts: () => set({ bpa: {}, drips: {} }),
   toggleBoardThreads: () => set((s) => ({ showBoardThreads: !s.showBoardThreads })),
   setActiveMode: (mode, reason = null) => set({ activeMode: mode, modeReason: reason }),
+  setCinema: (on) => set({ cinema: on }),
 }));
 
 // Для сквозных тестов и отладки: состояние доступно из консоли и Playwright.
