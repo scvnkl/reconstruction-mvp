@@ -1,5 +1,6 @@
 // Нижняя выдвижная панель рабочего экрана: шкала времени, эксперт, показания, матрица версий, что проверить, отчёт.
 // Свёрнута — видна только строка вкладок; клик по открытой вкладке сворачивает.
+import { useEffect, useState } from "react";
 import { Tracks } from "../timeline/Tracks";
 import type { CaseState, CaseView } from "../types/generated";
 import { SourceSheet } from "../ui/SourceSheet";
@@ -24,6 +25,22 @@ export function Desk({ view, onState }: { view: CaseView; onState: (fn: (s: Case
   const setTab = useDesk((s) => s.setTab);
   const c = view.case;
   const state = view.state;
+  // Открытые однажды панели остаются смонтированными (скрытыми): черновик показаний не теряется при переключении.
+  const [seen, setSeen] = useState<DeskTab[]>([]);
+  useEffect(() => {
+    if (tab && !seen.includes(tab)) setSeen((all) => [...all, tab]);
+  }, [tab, seen]);
+  useEffect(() => setSeen([]), [c.id]);
+  const show = (id: DeskTab) => (tab === id || seen.includes(id)) && (
+    <div key={id} className="desk-panel" role="tabpanel" id={`desk-panel-${id}`} aria-labelledby={`desk-tab-${id}`} hidden={tab !== id}>
+      {id === "timeline" && <Tracks c={c} hypotheses={state.hypotheses} />}
+      {id === "expert" && <ExpertPanel c={c} />}
+      {id === "statements" && <StatementsPanel c={c} state={state} onState={onState} />}
+      {id === "matrix" && <MatrixPanel c={c} state={state} onState={onState} />}
+      {id === "next" && <NextChecksPanel c={c} state={state} />}
+      {id === "report" && <ReportPanel caseId={c.id} state={state} />}
+    </div>
+  );
   return (
     <section className="desk" data-open={tab !== null} aria-label="Рабочие панели">
       <div className="desk-tabs" role="tablist" aria-label="Рабочие панели">
@@ -34,7 +51,7 @@ export function Desk({ view, onState }: { view: CaseView; onState: (fn: (s: Case
             role="tab"
             id={`desk-tab-${id}`}
             aria-selected={tab === id}
-            aria-controls={tab === id ? `desk-panel-${id}` : undefined}
+            aria-controls={tab === id || seen.includes(id) ? `desk-panel-${id}` : undefined}
             tabIndex={tab === id || (tab === null && i === 0) ? 0 : -1}
             onClick={() => setTab(tab === id ? null : id)}
             onKeyDown={(e) => {
@@ -58,16 +75,7 @@ export function Desk({ view, onState }: { view: CaseView; onState: (fn: (s: Case
           </button>
         )}
       </div>
-      {tab && (
-        <div className="desk-panel" role="tabpanel" id={`desk-panel-${tab}`} aria-labelledby={`desk-tab-${tab}`}>
-          {tab === "timeline" && <Tracks c={c} hypotheses={state.hypotheses} />}
-          {tab === "expert" && <ExpertPanel c={c} />}
-          {tab === "statements" && <StatementsPanel c={c} state={state} onState={onState} />}
-          {tab === "matrix" && <MatrixPanel c={c} state={state} onState={onState} />}
-          {tab === "next" && <NextChecksPanel c={c} state={state} />}
-          {tab === "report" && <ReportPanel caseId={c.id} state={state} />}
-        </div>
-      )}
+      {TABS.map(([id]) => show(id))}
       <SourceSheet c={c} />
     </section>
   );
