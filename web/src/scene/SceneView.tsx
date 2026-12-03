@@ -13,7 +13,7 @@ import {
 } from "react";
 import { api, mediaUrl } from "../api/client";
 import { sceneIdOf, useScene } from "../state/scene";
-import type { BpaResult, CaseView, DripResult } from "../types/generated";
+import type { BpaResult, CaseView, DripResult, PhysicsReport } from "../types/generated";
 import { evidenceMarkers, labelOf, observationsNear } from "./caseGeometry.ts";
 import { CameraRig } from "./CameraRig";
 import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
@@ -205,7 +205,17 @@ export function SceneView({ view }: { view: CaseView }) {
   const offscene = observationsNear(c, store.t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
   const hyp = hypotheses.find((h) => h.id === store.selectedHypothesisId) ?? null;
-  const reen = useMemo(() => (hyp ? reenact(c, nav, hyp, origins) : null), [c, nav, hyp, origins]);
+  // механизм, фазы и тайминги события — из физики сервера: без плана версия на сцене не разыгрывается
+  const [physics, setPhysics] = useState<PhysicsReport | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.physics(c.id).then((r) => alive && setPhysics(r), () => alive && setPhysics(null));
+    return () => {
+      alive = false;
+    };
+  }, [c.id, hypotheses]);
+  const plan = physics?.plans.find((p) => p.hypothesisId === hyp?.id) ?? null;
+  const reen = useMemo(() => (hyp ? reenact(c, nav, hyp, origins, plan) : null), [c, nav, hyp, origins, plan]);
   // плеер замедляется до реального времени там, где кто-то движется: переходы между наблюдениями и событие версии
   const walks = useMemo(() => assumedWalks(c, nav), [c, nav]);
   useEffect(() => {
