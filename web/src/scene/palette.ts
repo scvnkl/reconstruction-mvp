@@ -1,0 +1,22 @@
+// Палитра сцены: холодный голубой — скан и интерфейс, красный — только нити и противоречия.
+export const C = {
+  bg: "#070b12",
+  floor: "#0d1520",
+  grid: "#1b2a3d",
+  wall: "#132033",
+  edge: "#3d6b94",
+  furniture: "#1d2e44",
+  furnitureEdge: "#5b8fbf",
+  zone: "#2f7fd1",
+  zoneHover: "#62b6ff",
+  scan: "#7fd4ff",
+  marker: "#9fe3ff",
+  stain: "#7a1414",
+  thread: "#e0322b",
+  cloud: "#9fd8ff",
+  ellipsoid: "#4aa3e8",
+  person: "#d9f1ff",
+  ghost: "#dbe4ff",
+  text: "#e6f2ff",
+  muted: "#8aa2bb",
+};
