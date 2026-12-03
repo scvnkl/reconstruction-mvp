@@ -2,6 +2,7 @@
 // Типы — из src/types/generated.ts (npm run gen:types), руками их не дублируем.
 import type {
   AchMatrix,
+  PhysicsReport,
   BpaRequest,
   CardPosition,
   CaseSummary,
@@ -79,6 +80,7 @@ export const api = {
   saveHypotheses: (id: string, hypotheses: Hypothesis[], checks: Check[]) =>
     put<HypothesesUpdate>(`${c(id)}/hypotheses`, { hypotheses, checks }),
   ach: (id: string) => request<AchMatrix>(`${c(id)}/ach`),
+  physics: (id: string) => request<PhysicsReport>(`${c(id)}/physics`),
   nextChecks: (id: string) => request<RankedCheck[]>(`${c(id)}/next-checks`),
 
   // Нити: state.threads перекрывает case.board.threads по id

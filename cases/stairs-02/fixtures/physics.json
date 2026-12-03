@@ -1,0 +1,330 @@
+{
+ "_comment": "Сгенерировано: python tools/physics_fixture.py. Ответ /physics для учебных версий; руками не править.",
+ "plans": [
+  {
+   "hypothesisId": "H1",
+   "mechanism": "misstep",
+   "mechanismLabel": "оступился на ступенях",
+   "explicit": false,
+   "victimId": "gromov",
+   "attackerId": null,
+   "viaOpeningId": null,
+   "weaponId": null,
+   "impactPlaceId": "st_bottom",
+   "headMm": [
+    446.7,
+    219.3,
+    1656.1
+   ],
+   "headFromEvidence": true,
+   "posture": "lying",
+   "causeId": "step01",
+   "causeLabel": "ступени",
+   "causeRectMm": [
+    0.0,
+    1500.0,
+    1400.0,
+    3300.0
+   ],
+   "supportMm": null,
+   "backward": true,
+   "riseMm": 150.0,
+   "runMm": 300.0,
+   "phases": [
+    {
+     "kind": "slip",
+     "label": "нога соскальзывает с края ступени",
+     "durationS": 0.12
+    },
+    {
+     "kind": "sit_drop",
+     "label": "падает на ягодицы",
+     "durationS": 0.404
+    },
+    {
+     "kind": "back_fall",
+     "label": "корпус запрокидывается",
+     "durationS": 0.143
+    }
+   ],
+   "curves": {
+    "back_fall": [
+     0.0,
+     0.04,
+     0.0808,
+     0.1225,
+     0.1651,
+     0.2086,
+     0.2531,
+     0.2986,
+     0.3452,
+     0.3928,
+     0.4416,
+     0.4916,
+     0.5428,
+     0.5952,
+     0.6489,
+     0.7039,
+     0.7603,
+     0.8181,
+     0.8773,
+     0.9379,
+     1.0
+    ]
+   },
+   "headSpeedMs": 4.36,
+   "comSpeedMs": 3.96,
+   "reachMm": 887.9,
+   "reachRangeMm": [
+    800.2,
+    974.7
+   ],
+   "slideS": null,
+   "dragS": null,
+   "dragForceN": null,
+   "dragPulls": null,
+   "strikeWindupS": null,
+   "strikeBlowS": null,
+   "strikeRecoverS": null,
+   "blows": null,
+   "notes": [
+    "Садится на ступень, корпус падает назад на ступени выше, затем тело съезжает вниз ногами вперёд."
+   ],
+   "checks": [
+    {
+     "id": "head_height",
+     "label": "Высота головы при ударе",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "По брызгам pat_step_wall голова в момент удара была на 0,05–0,09 м над ступенью. Механизм «оступился на ступенях»: так бывает, когда голова ударяется о пол или ступень при падении (−0,15…0,35 м).",
+     "sourceIds": [
+      "pat_step_wall"
+     ],
+     "numbers": {
+      "aboveSupportLoMm": 52.8,
+      "aboveSupportHiMm": 85.8,
+      "bandLoMm": -150.0,
+      "bandHiMm": 350.0
+     }
+    },
+    {
+     "id": "fall_cause",
+     "label": "Причина падения",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Место удара у ступеней (подъём 0,15 м, проступь 0,30 м): на спуске нога может соскользнуть с края или промахнуться мимо ступени.",
+     "sourceIds": [],
+     "numbers": {
+      "riseMm": 150.0,
+      "runMm": 300.0
+     }
+    },
+    {
+     "id": "reach",
+     "label": "Досягаемость",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "От «ступени» до точки удара (источник брызг pat_step_wall) 0,00 м: при механизме «оступился на ступенях» голова оказывается в 0,80–0,97 м от опоры — достаёт.",
+     "sourceIds": [
+      "pat_step_wall"
+     ],
+     "numbers": {
+      "distanceMm": 0.0,
+      "reachMaxMm": 974.7
+     }
+    },
+    {
+     "id": "transport",
+     "label": "Перемещение тела",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Нашли там же, где по версии был удар: перемещать тело не нужно.",
+     "sourceIds": [
+      "obs_gromov_1655"
+     ],
+     "numbers": {
+      "distanceMm": 0.0
+     }
+    }
+   ],
+   "verdict": "consistent",
+   "summary": "оступился на ступенях: физически возможно"
+  },
+  {
+   "hypothesisId": "H2",
+   "mechanism": "push",
+   "mechanismLabel": "толкнули, упал",
+   "explicit": false,
+   "victimId": "gromov",
+   "attackerId": "kim",
+   "viaOpeningId": null,
+   "weaponId": null,
+   "impactPlaceId": "st_flight",
+   "headMm": [
+    700.0,
+    1350.0,
+    3450.0
+   ],
+   "headFromEvidence": false,
+   "posture": "lying",
+   "causeId": null,
+   "causeLabel": "место Ким Д. С. по версии",
+   "causeRectMm": [
+    0.0,
+    2400.0,
+    1400.0,
+    4500.0
+   ],
+   "supportMm": null,
+   "backward": false,
+   "riseMm": 150.0,
+   "runMm": 300.0,
+   "phases": [
+    {
+     "kind": "shove",
+     "label": "толчок в спину",
+     "durationS": 0.2
+    },
+    {
+     "kind": "stagger",
+     "label": "шаг вперёд",
+     "durationS": 0.32
+    },
+    {
+     "kind": "topple",
+     "label": "падает вперёд",
+     "durationS": 0.617
+    }
+   ],
+   "curves": {
+    "topple": [
+     0.0,
+     0.0277,
+     0.0562,
+     0.0859,
+     0.1169,
+     0.1496,
+     0.184,
+     0.2206,
+     0.2596,
+     0.3011,
+     0.3456,
+     0.3933,
+     0.4443,
+     0.4991,
+     0.5577,
+     0.6205,
+     0.6876,
+     0.7591,
+     0.835,
+     0.9154,
+     1.0
+    ]
+   },
+   "headSpeedMs": 8.59,
+   "comSpeedMs": 5.01,
+   "reachMm": 2098.7,
+   "reachRangeMm": [
+    1908.3,
+    2254.2
+   ],
+   "slideS": 0.8,
+   "dragS": null,
+   "dragForceN": null,
+   "dragPulls": null,
+   "strikeWindupS": null,
+   "strikeBlowS": null,
+   "strikeRecoverS": null,
+   "blows": null,
+   "notes": [
+    "На ровном полу шаг вперёд обычно гасит толчок; падение — при сильном толчке или если шаг пришёлся на край ступени."
+   ],
+   "checks": [
+    {
+     "id": "head_height",
+     "label": "Высота головы при ударе",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "По брызгам pat_step_wall голова в момент удара была на 0,05–0,09 м над ступенью. Механизм «толкнули, упал»: так бывает, когда голова ударяется о пол или ступень при падении (−0,15…0,35 м).",
+     "sourceIds": [
+      "pat_step_wall"
+     ],
+     "numbers": {
+      "aboveSupportLoMm": 52.8,
+      "aboveSupportHiMm": 85.8,
+      "bandLoMm": -150.0,
+      "bandHiMm": 350.0
+     }
+    },
+    {
+     "id": "fall_cause",
+     "label": "Причина падения",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Толчок на лестнице: шаг вперёд приходится на ступень ниже, равновесие не восстановить — падение вниз по маршу.",
+     "sourceIds": [],
+     "numbers": {}
+    },
+    {
+     "id": "reach",
+     "label": "Досягаемость",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "От «место Ким Д. С. по версии» до точки удара (источник брызг pat_step_wall) 0,74 м: при механизме «толкнули, упал» голова оказывается в 1,91–2,25 м от опоры — достаёт.",
+     "sourceIds": [
+      "pat_step_wall"
+     ],
+     "numbers": {
+      "distanceMm": 743.9,
+      "reachMaxMm": 2254.2
+     }
+    },
+    {
+     "id": "transport",
+     "label": "Перемещение тела",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Нашли ниже по лестнице, в 1,05 м от места удара: после падения тело скатывается по ступеням (наклон 27°, скорость после удара ~2.5 м/с) и доезжает до площадки.",
+     "sourceIds": [
+      "obs_gromov_1655"
+     ],
+     "numbers": {
+      "distanceMm": 1050.0,
+      "slideMm": 1173.9,
+      "v0Ms": 2.51
+     }
+    }
+   ],
+   "verdict": "consistent",
+   "summary": "толкнули, упал: физически возможно"
+  }
+ ],
+ "facts": [
+  {
+   "patternId": "pat_step_wall",
+   "headMm": [
+    446.7,
+    219.3,
+    1656.1
+   ],
+   "heightRangeMm": [
+    202.8,
+    235.8
+   ],
+   "aboveSupportMm": [
+    52.8,
+    85.8
+   ],
+   "compatible": [
+    "trip",
+    "slip",
+    "misstep",
+    "fall_from_height",
+    "push",
+    "collapse",
+    "strike_lying"
+   ],
+   "text": "По брызгам pat_step_wall голова в момент удара была на высоте 0,05–0,09 м над опорой (0,20–0,24 м над нулём дела): так бывает у лежащего или падающего (удар о пол, ступень)."
+  }
+ ]
+}

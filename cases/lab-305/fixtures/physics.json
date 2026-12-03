@@ -1,0 +1,444 @@
+{
+ "_comment": "Сгенерировано: python tools/physics_fixture.py. Ответ /physics для учебных версий; руками не править.",
+ "plans": [
+  {
+   "hypothesisId": "H1",
+   "mechanism": "fall_from_height",
+   "mechanismLabel": "упал с высоты (стремянка)",
+   "explicit": false,
+   "victimId": "lebedev",
+   "attackerId": null,
+   "viaOpeningId": null,
+   "weaponId": null,
+   "impactPlaceId": "lab_ladder",
+   "headMm": [
+    4150.0,
+    250.0,
+    950.0
+   ],
+   "headFromEvidence": false,
+   "posture": "lying",
+   "causeId": "ladder_lying",
+   "causeLabel": "опрокинутая стремянка",
+   "causeRectMm": [
+    3800.0,
+    700.0,
+    4600.0,
+    1150.0
+   ],
+   "supportMm": 600.0,
+   "backward": true,
+   "riseMm": null,
+   "runMm": null,
+   "phases": [
+    {
+     "kind": "climb",
+     "label": "встаёт на ступеньку",
+     "durationS": 1.2
+    },
+    {
+     "kind": "reach",
+     "label": "тянется вверх",
+     "durationS": 1.4
+    },
+    {
+     "kind": "lose_balance",
+     "label": "теряет равновесие",
+     "durationS": 0.568
+    },
+    {
+     "kind": "flight",
+     "label": "летит",
+     "durationS": 0.502
+    },
+    {
+     "kind": "whip",
+     "label": "ударяется о пол",
+     "durationS": 0.137
+    }
+   ],
+   "curves": {
+    "lose_balance": [
+     0.0,
+     0.0267,
+     0.0543,
+     0.0831,
+     0.1132,
+     0.145,
+     0.1785,
+     0.214,
+     0.2518,
+     0.2921,
+     0.3353,
+     0.3816,
+     0.4313,
+     0.4848,
+     0.5424,
+     0.6046,
+     0.6718,
+     0.7444,
+     0.8229,
+     0.9079,
+     1.0
+    ],
+    "whip": [
+     0.0,
+     0.0404,
+     0.0816,
+     0.1237,
+     0.1667,
+     0.2107,
+     0.2557,
+     0.3017,
+     0.3486,
+     0.3967,
+     0.4458,
+     0.496,
+     0.5473,
+     0.5998,
+     0.6534,
+     0.7082,
+     0.7641,
+     0.8213,
+     0.8796,
+     0.9392,
+     1.0
+    ]
+   },
+   "headSpeedMs": 5.5,
+   "comSpeedMs": 5.17,
+   "reachMm": 1410.2,
+   "reachRangeMm": [
+    1284.1,
+    1571.7
+   ],
+   "slideS": null,
+   "dragS": null,
+   "dragForceN": null,
+   "dragPulls": null,
+   "strikeWindupS": null,
+   "strikeBlowS": null,
+   "strikeRecoverS": null,
+   "blows": null,
+   "notes": [
+    "Падает назад вместе со стремянкой: сначала ягодицы и спина, затем затылок."
+   ],
+   "checks": [
+    {
+     "id": "head_height",
+     "label": "Высота головы при ударе",
+     "status": "contradicted",
+     "basis": "evidence",
+     "reason": "По брызгам pat_wall_impact голова в момент удара была на 1,13–1,17 м над полом. При падении голова бьётся о пол или ступень (центр головы не выше 0,35 м над опорой) либо о край мебели — края на такой высоте рядом нет. Такое положение головы — у сидящего (0,85–1,40 м) или стоящего (1,30–1,85 м).",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {
+      "aboveSupportLoMm": 1133.1,
+      "aboveSupportHiMm": 1168.3,
+      "bandLoMm": -150.0,
+      "bandHiMm": 350.0
+     }
+    },
+    {
+     "id": "fall_cause",
+     "label": "Причина падения",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Рядом с местом удара — «опрокинутая стремянка»: ступенька на высоте ~0,60 м, с неё можно потерять равновесие, потянувшись вверх.",
+     "sourceIds": [
+      "ladder_lying"
+     ],
+     "numbers": {
+      "supportMm": 600.0
+     }
+    },
+    {
+     "id": "reach",
+     "label": "Досягаемость",
+     "status": "contradicted",
+     "basis": "evidence",
+     "reason": "От «опрокинутая стремянка» до точки удара (источник брызг pat_wall_impact) 3,11 м, а при механизме «упал с высоты (стремянка)» голова оказывается не дальше 1,57 м от опоры. Удар головы там, где он был, этим падением не объяснить.",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {
+      "distanceMm": 3110.3,
+      "reachMaxMm": 1571.7
+     }
+    },
+    {
+     "id": "transport",
+     "label": "Перемещение тела",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Нашли там же, где по версии был удар: перемещать тело не нужно.",
+     "sourceIds": [
+      "obs_lebedev_2120"
+     ],
+     "numbers": {
+      "distanceMm": 0.0
+     }
+    }
+   ],
+   "verdict": "inconsistent",
+   "summary": "упал с высоты (стремянка): физически не согласуется — высота головы при ударе, досягаемость"
+  },
+  {
+   "hypothesisId": "H2",
+   "mechanism": "strike_sitting",
+   "mechanismLabel": "удар по голове сидящему",
+   "explicit": false,
+   "victimId": "lebedev",
+   "attackerId": "belov",
+   "viaOpeningId": null,
+   "weaponId": "stand",
+   "impactPlaceId": "lab_desk",
+   "headMm": [
+    730.1,
+    1150.1,
+    1649.9
+   ],
+   "headFromEvidence": true,
+   "posture": "sitting",
+   "causeId": null,
+   "causeLabel": null,
+   "causeRectMm": null,
+   "supportMm": null,
+   "backward": null,
+   "riseMm": null,
+   "runMm": null,
+   "phases": [
+    {
+     "kind": "slump",
+     "label": "оседает на стол",
+     "durationS": 0.789
+    }
+   ],
+   "curves": {
+    "slump": [
+     0.0,
+     0.0298,
+     0.0614,
+     0.0947,
+     0.1299,
+     0.1669,
+     0.2059,
+     0.2469,
+     0.29,
+     0.3353,
+     0.3828,
+     0.4326,
+     0.4849,
+     0.5396,
+     0.5969,
+     0.6568,
+     0.7196,
+     0.7851,
+     0.8537,
+     0.9253,
+     1.0
+    ]
+   },
+   "headSpeedMs": null,
+   "comSpeedMs": null,
+   "reachMm": null,
+   "reachRangeMm": null,
+   "slideS": null,
+   "dragS": 4.6,
+   "dragForceN": 191.3,
+   "dragPulls": 4,
+   "strikeWindupS": 0.4,
+   "strikeBlowS": 0.15,
+   "strikeRecoverS": 0.3,
+   "blows": 2,
+   "notes": [
+    "Брызги от удара появляются, когда на месте удара уже есть кровь: ударов было не меньше двух."
+   ],
+   "checks": [
+    {
+     "id": "head_height",
+     "label": "Высота головы при ударе",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "По брызгам pat_wall_impact голова в момент удара была на 1,13–1,17 м над полом. Механизм «удар по голове сидящему»: это высота головы сидящего (0,85–1,40 м).",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {
+      "aboveSupportLoMm": 1133.1,
+      "aboveSupportHiMm": 1168.3,
+      "bandLoMm": 850.0,
+      "bandHiMm": 1400.0
+     }
+    },
+    {
+     "id": "reach",
+     "label": "Досягаемость",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "У точки удара (источник брызг pat_wall_impact) есть где встать нападающему: в пределах длины руки с предметом (1,30 м). Сиденье рядом: «стул».",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {}
+    },
+    {
+     "id": "transport",
+     "label": "Перемещение тела",
+     "status": "supported",
+     "basis": "version",
+     "reason": "Нашли в 2,57 м от места удара. Версия объясняет: тело перетащили (капли от места удара туда, где нашли). Волочение за плечи — ~5 с, 4 рывка, сила ~191 Н: одному взрослому по силам.",
+     "sourceIds": [
+      "obs_lebedev_2120"
+     ],
+     "numbers": {
+      "distanceMm": 2570.4,
+      "dragForceN": 191.3,
+      "dragS": 4.6
+     }
+    }
+   ],
+   "verdict": "consistent",
+   "summary": "удар по голове сидящему: физически возможно"
+  },
+  {
+   "hypothesisId": "H3",
+   "mechanism": "strike_sitting",
+   "mechanismLabel": "удар по голове сидящему",
+   "explicit": false,
+   "victimId": "lebedev",
+   "attackerId": null,
+   "viaOpeningId": "window_tilt",
+   "weaponId": "stand",
+   "impactPlaceId": "lab_desk",
+   "headMm": [
+    730.1,
+    1150.1,
+    1649.9
+   ],
+   "headFromEvidence": true,
+   "posture": "sitting",
+   "causeId": null,
+   "causeLabel": null,
+   "causeRectMm": null,
+   "supportMm": null,
+   "backward": null,
+   "riseMm": null,
+   "runMm": null,
+   "phases": [
+    {
+     "kind": "slump",
+     "label": "оседает на стол",
+     "durationS": 0.789
+    }
+   ],
+   "curves": {
+    "slump": [
+     0.0,
+     0.0298,
+     0.0614,
+     0.0947,
+     0.1299,
+     0.1669,
+     0.2059,
+     0.2469,
+     0.29,
+     0.3353,
+     0.3828,
+     0.4326,
+     0.4849,
+     0.5396,
+     0.5969,
+     0.6568,
+     0.7196,
+     0.7851,
+     0.8537,
+     0.9253,
+     1.0
+    ]
+   },
+   "headSpeedMs": null,
+   "comSpeedMs": null,
+   "reachMm": null,
+   "reachRangeMm": null,
+   "slideS": null,
+   "dragS": null,
+   "dragForceN": null,
+   "dragPulls": null,
+   "strikeWindupS": 0.4,
+   "strikeBlowS": 0.15,
+   "strikeRecoverS": 0.3,
+   "blows": 2,
+   "notes": [
+    "Брызги от удара появляются, когда на месте удара уже есть кровь: ударов было не меньше двух."
+   ],
+   "checks": [
+    {
+     "id": "head_height",
+     "label": "Высота головы при ударе",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "По брызгам pat_wall_impact голова в момент удара была на 1,13–1,17 м над полом. Механизм «удар по голове сидящему»: это высота головы сидящего (0,85–1,40 м).",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {
+      "aboveSupportLoMm": 1133.1,
+      "aboveSupportHiMm": 1168.3,
+      "bandLoMm": 850.0,
+      "bandHiMm": 1400.0
+     }
+    },
+    {
+     "id": "reach",
+     "label": "Досягаемость",
+     "status": "supported",
+     "basis": "evidence",
+     "reason": "У точки удара (источник брызг pat_wall_impact) есть где встать нападающему: в пределах длины руки с предметом (1,30 м). Сиденье рядом: «стул».",
+     "sourceIds": [
+      "pat_wall_impact"
+     ],
+     "numbers": {}
+    },
+    {
+     "id": "transport",
+     "label": "Перемещение тела",
+     "status": "unknown",
+     "basis": "version",
+     "reason": "Нашли в 2,57 м от места удара по версии. По ровному полу тело само так далеко не смещается (после падения — не больше ~1,20 м). Версия не говорит, как оно туда попало: перетащили (тогда на полу мазки и следы волочения, капли по пути) или пострадавший прошёл сам.",
+     "sourceIds": [
+      "obs_lebedev_2120"
+     ],
+     "numbers": {
+      "distanceMm": 2570.4
+     }
+    }
+   ],
+   "verdict": "gaps",
+   "summary": "удар по голове сидящему: физически возможно, но не хватает данных — перемещение тела"
+  }
+ ],
+ "facts": [
+  {
+   "patternId": "pat_wall_impact",
+   "headMm": [
+    730.1,
+    1150.1,
+    1649.9
+   ],
+   "heightRangeMm": [
+    1133.1,
+    1168.3
+   ],
+   "aboveSupportMm": [
+    1133.1,
+    1168.3
+   ],
+   "compatible": [
+    "strike_sitting"
+   ],
+   "text": "По брызгам pat_wall_impact голова в момент удара была на высоте 1,13–1,17 м над опорой (1,13–1,17 м над нулём дела): так бывает у сидящего."
+  }
+ ]
+}

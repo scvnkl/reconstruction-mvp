@@ -1,4 +1,4 @@
-"""Проверка утверждений, принятые версии, матрица ACH и «что проверить дальше». Только алгоритм, без модели."""
+"""Проверка утверждений, принятые версии, матрица ACH, физика событий и «что проверить дальше». Только алгоритм, без модели."""
 from __future__ import annotations
 
 from typing import Any
@@ -8,12 +8,13 @@ from pydantic import TypeAdapter, ValidationError
 
 from backend.api.deps import case_or_404, get_storage, unprocessable
 from backend.rules.ach import build_matrix
+from backend.rules.events import build_report
 from backend.rules.next_checks import rank_checks
 from backend.rules.verifier import RuleContext, check_claim
 from backend.storage import Storage
 from contracts import (
     AchMatrix, Case, Claim, ClaimCheckItem, ClaimCheckRequest, ClaimCheckResponse, ClaimDraft, HypothesesUpdate,
-    RankedCheck, claim_from_draft, claim_ref_errors,
+    PhysicsReport, RankedCheck, claim_from_draft, claim_ref_errors,
 )
 from contracts.timeutil import NeedsClarification, TimeOutOfScene
 
@@ -113,6 +114,14 @@ def get_ach(case_id: str, storage: Storage = Depends(get_storage)) -> AchMatrix:
     case = case_or_404(storage, case_id)
     state = storage.load_state(case_id)
     return build_matrix(case, state.hypotheses, RuleContext())
+
+
+@router.get("/physics", response_model=PhysicsReport, response_model_by_alias=True)
+def get_physics(case_id: str, storage: Storage = Depends(get_storage)) -> PhysicsReport:
+    """Физика события каждой принятой версии: механизм, фазы, скорости и проверки правдоподобия."""
+    case = case_or_404(storage, case_id)
+    state = storage.load_state(case_id)
+    return build_report(case, state.hypotheses)
 
 
 @router.get("/next-checks", response_model=list[RankedCheck], response_model_by_alias=True)

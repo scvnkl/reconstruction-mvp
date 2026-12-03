@@ -385,3 +385,16 @@ def test_web_dist_served_with_spa_fallback(tmp_path):
         assert "root:" not in r.text and "schemaVersion" not in r.text, bad
     assert client.get("/api/nothing").status_code == 404
     assert client.get(f"/api/cases/{LAB}").status_code == 200
+
+
+def test_physics_of_saved_hypotheses(client):
+    empty = client.get(f"/api/cases/{LAB}/physics").json()
+    assert empty["plans"] == [] and len(empty["facts"]) == 1
+    fixture = json.loads((ROOT / "cases" / LAB / "fixtures" / "hypotheses.json").read_text(encoding="utf-8"))
+    client.put(f"/api/cases/{LAB}/hypotheses", json={"hypotheses": fixture["hypotheses"], "checks": fixture["checks"]})
+    report = client.get(f"/api/cases/{LAB}/physics").json()
+    assert {p["hypothesisId"]: p["verdict"] for p in report["plans"]} == {"H1": "inconsistent", "H2": "consistent", "H3": "gaps"}
+    assert report["facts"][0]["compatible"] == ["strike_sitting"]
+    # ровно то, что лежит в эталоне сцены
+    expected = json.loads((ROOT / "cases" / LAB / "fixtures" / "physics.json").read_text(encoding="utf-8"))
+    assert report["plans"] == expected["plans"]
