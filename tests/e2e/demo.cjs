@@ -2,7 +2,7 @@
 // Вручную: NIT_E2E_BASE=http://127.0.0.1:8000 NIT_E2E_MODE=off node tests/e2e/demo.cjs
 //
 // Шаги: дело → эксперт по крови и нити в сцене → показания Белова: «противоречит» → оригинал СКУД →
-// матрица версий: H2 первая → перемотка 20:05 → 20:12 → призрак версии H2.
+// матрица версий: H2 первая → перемотка 20:05 → 20:12 (фигура Лебедева) → призрак версии H2.
 // Любой запрос не к локальному серверу обрывается и считается ошибкой: показ должен работать без сети.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
@@ -101,6 +101,7 @@ const ok = (cond, msg) => {
   await page.waitForTimeout(300);
   ok((await page.textContent(".scene-clock")) === "20:12", "перемотка: «следующее наблюдение» дважды → 20:12");
   ok(/Лебедев/.test(await page.textContent("[data-testid=tl-status]")), "20:12: строка состояния называет наблюдение");
+  ok(/lebedev:observed:standing/.test(await page.getAttribute(".scene-root", "data-people")), "20:12: Лебедев в сцене — фигура по наблюдению");
   await page.selectOption(".scene-version select", "H2");
   await page.waitForTimeout(400);
   ok(/Версия H2/.test(await page.textContent("[data-testid=version-band]")), "версия H2 на шкале подписана");
