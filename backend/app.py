@@ -30,6 +30,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model": s.llm_model,
             "mode": s.llm_mode,
             "available": LlmClient(s).available() if s.llm_enabled else False,
+            # Роли со своей моделью (одна модель — одна роль). Ключ сюда не попадает.
+            "roles": {
+                role: {
+                    "provider": rs.llm_provider, "model": rs.llm_model,
+                    "available": LlmClient(rs).available() if rs.llm_enabled else False,
+                }
+                for role in s.llm_roles
+                for rs in [s.for_role(role)]
+            },
         })
 
     for module in (cases, threads, experts, analysis, report, examples):

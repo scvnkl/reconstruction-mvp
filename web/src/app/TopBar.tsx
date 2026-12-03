@@ -1,11 +1,19 @@
 // Шапка досье: марка «нить.» ведёт к списку дел, переключатель дела, состояние модели ИИ.
 import type { CaseSummary, Health } from "../types/generated";
 
+type RoleState = { provider?: string; model?: string; available?: boolean };
+type LlmState = RoleState & { mode?: string; roles?: Record<string, RoleState> };
+
+const ROLE_LABEL: Record<string, string> = { bpa: "брызги", chem: "химия", parse: "показания", detective: "детектив" };
+
+/** «Модель ИИ qwen3:8b: доступна · детектив — qwen3-max: доступна». У роли со своей моделью — своё состояние. */
 function modelStatus(health: Health | null): string {
-  const llm = health?.llm as { model?: string; mode?: string; available?: boolean } | undefined;
+  const llm = health?.llm as LlmState | undefined;
   if (!llm) return "Сервер недоступен";
-  const state = llm.mode === "off" ? "выключена" : llm.mode === "cache" ? "ответы из кэша" : llm.available ? "доступна" : "недоступна";
-  return `Модель ИИ ${llm.model ?? ""}: ${state}`;
+  const state = (r: RoleState) =>
+    llm.mode === "off" || r.provider === "off" ? "выключена" : llm.mode === "cache" ? "ответы из кэша" : r.available ? "доступна" : "недоступна";
+  const roles = Object.entries(llm.roles ?? {}).map(([role, r]) => ` · ${ROLE_LABEL[role] ?? role} — ${r.model ?? ""}: ${state(r)}`);
+  return `Модель ИИ ${llm.model ?? ""}: ${state(llm)}${roles.join("")}`;
 }
 
 export function TopBar({

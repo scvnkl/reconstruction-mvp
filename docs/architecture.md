@@ -110,11 +110,15 @@ SQLite не нужна до показа: файлов достаточно, и 
 
 | Переменная | Значения | По умолчанию |
 |---|---|---|
-| `LLM_PROVIDER` | `ollama` (родной `/api/chat` с `format` = JSON-схема) · `openai_compat` (LM Studio, llama.cpp server) · `off` | `ollama` |
-| `LLM_BASE_URL` | адрес локального сервера | `http://localhost:11434` |
+| `LLM_PROVIDER` | `ollama` (родной `/api/chat` с `format` = JSON-схема) · `openai_compat` (LM Studio, llama.cpp server, облачные OpenAI-совместимые API) · `off` | `ollama` |
+| `LLM_BASE_URL` | адрес сервера модели | `http://localhost:11434` |
 | `LLM_MODEL` | см. [local-models.md](local-models.md) | `qwen3:8b` |
 | `LLM_MODE` | `live` — вызывать модель; `cache` — только кэш, без вызова; `off` — без ИИ | `live` |
 | `LLM_TIMEOUT_S` | тайм-аут запроса | `60` |
+| `LLM_API_KEY` | ключ облачного API, уходит только в заголовок `Authorization: Bearer` | пусто |
+| `LLM_<РОЛЬ>_PROVIDER`, `_BASE_URL`, `_MODEL`, `_TIMEOUT_S`, `_API_KEY` | своя модель для роли `BPA`, `CHEM`, `PARSE` или `DETECTIVE`; не заданное берётся из общих | не заданы |
+
+Одна модель — одна роль: агент берёт клиента своей роли (`Runtime.client_for`), в журнал `runs.jsonl` пишется модель, которая реально ответила. Облачная роль и ключ — [cloud-models.md](cloud-models.md).
 
 **Для показа:** накануне прогоните весь сценарий в режиме `live`, чтобы заполнить кэш, затем выступайте в режиме `cache`. Ответы будут мгновенными и одинаковыми, а живой вызов можно показать отдельно на одной новой фразе.
 

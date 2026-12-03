@@ -28,6 +28,17 @@ class Runtime:
         settings = Settings.from_env()
         return cls(LlmClient(settings), settings.var_dir)
 
+    def client_for(self, agent: str) -> LlmClient:
+        """Клиент модели этой роли. Без своих настроек роль работает общим клиентом; транспорт тот же (в тестах — поддельный)."""
+        role = AGENT_ROLE.get(agent, agent)
+        if role not in self.client.settings.llm_roles:
+            return self.client
+        return LlmClient(self.client.settings.for_role(role), self.client.transport)
+
+
+# Имя агента в журнале → роль в настройках LLM_<РОЛЬ>_*.
+AGENT_ROLE = {"bpa": "bpa", "chem": "chem", "parser": "parse", "detective": "detective"}
+
 
 @dataclass
 class Verdict(Generic[T]):
@@ -63,16 +74,17 @@ def run_guarded(
     first_rejected = False
     last_reply: LlmReply | None = None
     verdict: Verdict[T] = Verdict(None)
+    client = rt.client_for(agent)
     for attempt in (1, 2):
         text = user if not errors else (
             user + "\n\nПредыдущий ответ отклонён проверкой. Исправь эти ошибки и ответь заново, "
             "не добавляя ничего нового:\n- " + "\n- ".join(errors[:10])
         )
         try:
-            reply = rt.client.complete(system, text, schema, prompt.version)
+            reply = client.complete(system, text, schema, prompt.version)
             verdict = validate(reply.data)
         except LlmBadOutput as e:  # модель ответила не JSON: это тоже повод для повтора
-            reply = LlmReply({}, False, rt.client.model, prompt.version, 0)
+            reply = LlmReply({}, False, client.model, prompt.version, 0)
             verdict = Verdict(None, [f"ответ не JSON: {e}"])
         last_reply = reply
         ok = verdict.value is not None and not verdict.errors
