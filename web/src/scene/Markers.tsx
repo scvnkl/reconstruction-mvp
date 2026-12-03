@@ -1,4 +1,5 @@
 // Метки улик: таблички с номерами. Наведение — обводка и подпись, клик — select(id) в общий store.
+import { memo } from "react";
 import { Html, Outlines } from "@react-three/drei";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { EvidenceMarker } from "./caseGeometry.ts";
@@ -6,7 +7,7 @@ import { C } from "./palette";
 
 const KIND: Record<EvidenceMarker["kind"], string> = { pattern: "следы крови", item: "предмет", sample: "образец" };
 
-export function Markers({ markers }: { markers: EvidenceMarker[] }) {
+function MarkersBody({ markers }: { markers: EvidenceMarker[] }) {
   const hovered = useScene((s) => s.hoveredId);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
   const { hover, select } = useScene.getState();
@@ -54,3 +55,6 @@ export function Markers({ markers }: { markers: EvidenceMarker[] }) {
     </>
   );
 }
+
+/** Не перерисовывается на каждом кадре плеера: зависит только от своих данных. */
+export const Markers = memo(MarkersBody);

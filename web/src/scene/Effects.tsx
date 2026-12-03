@@ -1,7 +1,7 @@
 // Эффект сканирования при открытии дела, нити доски в 3D, замер кадров в секунду.
 import { Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import * as THREE from "three";
 import { useScene } from "../state/scene";
 import type { Case, Thread } from "../types/generated";
@@ -34,7 +34,7 @@ export function ScanSweep({ c }: { c: Case }) {
 }
 
 /** Подтверждённые нити доски между объектами, у которых есть место в комнате. */
-export function BoardThreads3D({ c, stateThreads }: { c: Case; stateThreads: Thread[] }) {
+function BoardThreads3DBody({ c, stateThreads }: { c: Case; stateThreads: Thread[] }) {
   const on = useScene((s) => s.showBoardThreads);
   if (!on) return null;
   const lines = confirmedThreads(c, stateThreads)
@@ -75,3 +75,6 @@ export function FpsMonitor({ onFps, onLow }: { onFps: (fps: number) => void; onL
   });
   return null;
 }
+
+/** Не перерисовывается на каждом кадре плеера: зависит только от своих данных. */
+export const BoardThreads3D = memo(BoardThreads3DBody);
