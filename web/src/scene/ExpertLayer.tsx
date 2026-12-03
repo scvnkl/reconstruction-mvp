@@ -136,7 +136,8 @@ function DripArrows({ c, d }: { c: Case; d: DripResult }) {
           center
           className="scene-label"
         >
-          Дорожка капель · согласованность R = {ru(d.resultantLength, 2)}
+          Дорожка капель
+          <small>согласованность направлений R = {ru(d.resultantLength, 2)}</small>
         </Html>
       )}
     </group>

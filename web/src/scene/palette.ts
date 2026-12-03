@@ -1,22 +1,23 @@
-// Палитра сцены: холодный голубой — скан и интерфейс, красный — только нити и противоречия.
+// Палитра 3D-сцены — те же значения, что токены тёмной таблички в styles/tokens.css (three.js не читает CSS):
+// тёплая пробка и бумага, холодный голубой — скан и рабочая область, красный — только нити и противоречия.
 export const C = {
-  bg: "#070b12",
-  floor: "#0d1520",
-  grid: "#1b2a3d",
-  wall: "#132033",
-  edge: "#3d6b94",
-  furniture: "#1d2e44",
-  furnitureEdge: "#5b8fbf",
-  zone: "#2f7fd1",
-  zoneHover: "#62b6ff",
-  scan: "#7fd4ff",
-  marker: "#9fe3ff",
-  stain: "#7a1414",
-  thread: "#e0322b",
-  cloud: "#9fd8ff",
-  ellipsoid: "#4aa3e8",
-  person: "#d9f1ff",
-  ghost: "#dbe4ff",
-  text: "#e6f2ff",
-  muted: "#8aa2bb",
+  bg: "#1d1b19", // --color-stage
+  floor: "#2a2622", // --color-stage-2
+  grid: "#3a342d", // --color-stage-3
+  wall: "#2a2622",
+  edge: "#857c6f", // --color-stage-line
+  furniture: "#3a342d",
+  furnitureEdge: "#a89a83", // --color-stage-muted
+  zone: "#4f9fb8",
+  zoneHover: "#7fd0e8", // --color-scan
+  scan: "#7fd0e8",
+  marker: "#e9dcc4", // --color-stage-ink
+  stain: "#8a2418",
+  thread: "#e0402c", // --color-thread
+  cloud: "#e9dcc4",
+  ellipsoid: "#7fd0e8",
+  person: "#f5f0e5", // --color-paper
+  ghost: "#d4c6b0",
+  text: "#f5f0e5",
+  muted: "#a89a83",
 };

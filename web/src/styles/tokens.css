@@ -1,0 +1,32 @@
+/* Токены «Нити» по комплекту «Атлас улик» (docs/ascii-etudes.md): светлая бумага досье с зерном,
+ * засечный заголовок, моноширинные пометы, тёплый красный — нити и выбор, холодный голубой — рабочая область сцены.
+ * Тёмная «пробковая» табличка (stage) — для сцены и этюдов. Шрифты из npm, работают офлайн. */
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-2xs: 0.5625rem; --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.5rem; --text-2xl: 2rem; --text-3xl: 2.75rem; --text-4xl: 4.25rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms; --dur-scene: 700ms;
+  --container: 1512px; --gutter: clamp(20px, 4.7vw, 64px);
+  --z-raised: 10; --z-hud: 30; --z-card: 31;
+
+  /* бумага досье */
+  --color-paper: #f5f0e5; --color-paper-2: #ede5d6; --color-paper-3: #e3d8c4; --color-grain: #9b836824;
+  --color-ink: #26251f; --color-muted: #635e53; --color-line: #c7beb0; --color-line-2: #989083;
+  --color-red: #a63626; --color-red-ink: #fff5ea; --color-pencil: #aa8b64;
+  --color-focus: #2d7577; --color-error: #a63626; --color-success: #3f6b45;
+
+  /* тёмная табличка: сцена и этюды */
+  --color-stage: #1d1b19; --color-stage-2: #2a2622; --color-stage-3: #3a342d; --color-stage-grain: #b28a521c;
+  --color-stage-ink: #e9dcc4; --color-stage-muted: #a89a83; --color-stage-line: #857c6f;
+  --color-scan: #7fd0e8; --color-scan-ink: #102126;
+  --color-thread: #e0402c;
+  --color-scrim: rgb(29 27 25 / 0.84); --color-scrim-strong: rgb(29 27 25 / 0.95);
+
+  --font-serif: "PT Serif", Georgia, "Times New Roman", serif;
+  --font-body: "Golos Text Variable", system-ui, sans-serif;
+  --font-mono: "PT Mono", "Courier New", monospace;
+  --tracking-display: -0.055em; --tracking-label: 0.11em;
+  --radius: 0; --rule-hair: 1px;
+  --shadow-plate: 0 2px 0 #84786a;
+}
