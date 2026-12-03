@@ -39,7 +39,7 @@
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 python -m pip install -e ".[dev]"                     # сервер и тесты
 (cd web && npm install)                               # интерфейс
-cp .env.example .env                                  # настройки модели; LLM_MODE=off — без ИИ
+cp .env.example .env                                  # настройки модели; LLM_MODE=off — без ИИ; ключ облачного детектива — только сюда
 ```
 
 | Что | Команда |
