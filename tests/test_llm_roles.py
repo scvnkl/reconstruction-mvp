@@ -178,3 +178,25 @@ def test_health_lists_roles_without_key(tmp_path: Path, monkeypatch: pytest.Monk
     assert llm["model"] == "test-model" and llm["available"] is False
     assert llm["roles"] == {"detective": {"provider": "openai_compat", "model": "qwen-max-test", "available": True}}
     assert FAKE_KEY not in r.text
+
+
+def test_schemas_keep_fields_named_like_schema_keywords() -> None:
+    """Поле `title` у версии детектива не должно пропадать из схемы: иначе страж отклоняет любой ответ."""
+    from backend.agents.schemas import DetectiveModelOutput, ExpertModelOutput, ParserModelOutput, model_schema
+
+    hyp = model_schema(DetectiveModelOutput)["properties"]["hypotheses"]["items"]
+    assert "title" in hyp["properties"] and "title" in hyp["required"]
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("properties"), dict):
+                missing = set(node.get("required", [])) - set(node["properties"])
+                assert not missing, f"обязательные поля без описания в схеме: {missing}"
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    for m in (DetectiveModelOutput, ExpertModelOutput, ParserModelOutput):
+        walk(model_schema(m))
