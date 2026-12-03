@@ -1,7 +1,9 @@
 """Адаптер локальной языковой модели: `complete_json(system, user, schema) -> dict`.
 
-Провайдеры: `ollama` (родной /api/chat, `format` = JSON-схема), `openai_compat` (LM Studio, llama.cpp server)
-и `off`. Режимы (LLM_MODE): `live` — вызвать модель и записать ответ в кэш; `cache` — только ответы из кэша;
+Провайдеры: `ollama` (родной /api/chat, `format` = JSON-схема), `openai_compat` (LM Studio, llama.cpp server,
+облачные API с OpenAI-совместимым входом, например Qwen в Alibaba Cloud Model Studio) и `off`.
+Ключ облачного API приходит из настроек (переменная окружения) и уходит только в заголовок Authorization:
+его нет ни в журнале запусков, ни в кэше, ни в тексте ошибок. Режимы (LLM_MODE): `live` — вызвать модель и записать ответ в кэш; `cache` — только ответы из кэша;
 `off` — без ИИ. Недоступность и промах кэша — явная `LlmUnavailable`, а не пустой ответ.
 temperature 0 и фиксированный seed: один вход — один ответ.
 """
@@ -10,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
 import httpx
@@ -44,6 +46,7 @@ class LlmRequest:
     schema: dict[str, Any]
     timeout_s: float
     seed: int = SEED
+    api_key: str = field(default="", repr=False)
 
 
 @dataclass
@@ -78,7 +81,13 @@ def http_transport(req: LlmRequest) -> str:
                 "model": req.model, "messages": messages, "temperature": 0, "seed": req.seed,
                 "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": req.schema, "strict": True}},
             }
-            r = httpx.post(url, json=body, timeout=req.timeout_s)
+            if _is_dashscope(base):
+                body["enable_thinking"] = False  # гибридные Qwen: без «размышлений», только ответ
+            headers = _auth(req.api_key)
+            r = httpx.post(url, json=body, headers=headers, timeout=req.timeout_s)
+            if r.status_code == 400 and "response_format" in r.text:
+                # Сервер не умеет строгую JSON-схему: просим просто JSON-объект, схема уже есть в системном промпте.
+                r = httpx.post(url, json={**body, "response_format": {"type": "json_object"}}, headers=headers, timeout=req.timeout_s)
             r.raise_for_status()
             return r.json()["choices"][0]["message"]["content"]
     except httpx.TimeoutException as e:
@@ -90,6 +99,14 @@ def http_transport(req: LlmRequest) -> str:
     except (KeyError, IndexError, ValueError) as e:
         raise LlmUnavailable(f"неожиданный ответ сервера модели: {e}", "unavailable") from e
     raise LlmUnavailable(f"неизвестный провайдер {req.provider!r}", "off")
+
+
+def _is_dashscope(base_url: str) -> bool:
+    return "dashscope" in base_url or "aliyuncs.com" in base_url
+
+
+def _auth(api_key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {api_key}"} if api_key else {}
 
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -130,7 +147,8 @@ class LlmClient:
             if record is None:
                 raise LlmUnavailable("ответа нет в кэше, а режим LLM_MODE=cache не вызывает модель", "cache_miss")
             return LlmReply(record["response"], True, s.llm_model, prompt_version, 0, record.get("raw", ""))
-        raw = self.transport(LlmRequest(s.llm_provider, s.llm_base_url, s.llm_model, system, user, schema, s.llm_timeout_s))
+        raw = self.transport(LlmRequest(s.llm_provider, s.llm_base_url, s.llm_model, system, user, schema,
+                                        s.llm_timeout_s, api_key=s.llm_api_key))
         data = parse_json_reply(raw)
         self.cache.put(key, {"model": s.llm_model, "promptVersion": prompt_version, "response": data, "raw": raw})
         return LlmReply(data, False, s.llm_model, prompt_version, int((time.perf_counter() - started) * 1000), raw)
@@ -146,7 +164,7 @@ class LlmClient:
                 url = f"{base}/api/tags"
             else:
                 url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
-            return httpx.get(url, timeout=timeout_s).is_success
+            return httpx.get(url, headers=_auth(s.llm_api_key), timeout=timeout_s).is_success
         except httpx.HTTPError:
             return False
 

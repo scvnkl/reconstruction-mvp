@@ -474,7 +474,7 @@ def test_available_url_for_openai_compat(tmp_path, monkeypatch, base, expected):
 
     seen = []
 
-    def fake_get(url, timeout):
+    def fake_get(url, timeout, headers=None):
         seen.append(url)
         return httpx.Response(200, request=httpx.Request("GET", url))
 
