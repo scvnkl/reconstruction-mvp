@@ -205,6 +205,8 @@
   .report-doc { max-width: none; font-size: 10.5pt; color: #000; }
   .report-doc a { color: #000; }
   .md-table { overflow: visible; }
+  .md-table table { table-layout: fixed; font-size: 8.5pt; }
+  .md-table th, .md-table td { overflow-wrap: anywhere; padding: 2px 4px; }
   .md-table tr { break-inside: avoid; }
   .report-doc h2, .report-doc h3 { break-after: avoid; }
 }

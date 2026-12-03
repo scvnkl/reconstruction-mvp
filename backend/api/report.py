@@ -59,7 +59,7 @@ def _cell(text: Any) -> str:
 
 
 def _num(v: float, digits: int = 0) -> str:
-    s = f"{v:,.{digits}f}".replace(",", " ").replace(".", ",")
+    s = f"{v:,.{digits}f}".replace(",", "\u00a0").replace(".", ",")
     return s.replace("-", "−")
 
 
