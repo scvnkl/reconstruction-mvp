@@ -23,6 +23,9 @@ def read(path):
 
 
 LAB_TESTS = read(LAB / "fixtures/claims.json")["tests"]
+# Все учебные дела с эталонами: правила не должны быть подогнаны под первое дело (задание 11).
+CASE_DIRS = sorted(p.parents[1] for p in (ROOT / "cases").glob("*/fixtures/claims.json"))
+CASE_TESTS = [(d, t) for d in CASE_DIRS for t in read(d / "fixtures/claims.json")["tests"]]
 WORKSHOP_TESTS = read(EXAMPLES / "acceptance.json")["tests"]
 
 
@@ -59,9 +62,9 @@ def test_workshop(example):
     assert_expected(result, example["expected"])
 
 
-@pytest.mark.parametrize("example", LAB_TESTS, ids=lambda item: item["id"])
-def test_lab_claim(example):
-    result = check_claim(load_case(LAB / "case.json"), CLAIM.validate_python(example["claim"]))
+@pytest.mark.parametrize("case_dir,example", CASE_TESTS, ids=[f"{d.name}-{t['id']}" for d, t in CASE_TESTS])
+def test_lab_claim(case_dir, example):
+    result = check_claim(load_case(case_dir / "case.json"), CLAIM.validate_python(example["claim"]))
     assert_expected(result, example["expected"])
 
 
@@ -158,7 +161,8 @@ def transform(data, rename, dx):
 
 @pytest.mark.parametrize("rename,dx", [(True, 0), (False, 1000), (True, 1000)])
 def test_transformed_claims(rename, dx):
-    for path, examples in [(LAB / "case.json", LAB_TESTS), (EXAMPLES / "workshop.json", WORKSHOP_TESTS)]:
+    pairs = [(d / "case.json", read(d / "fixtures/claims.json")["tests"]) for d in CASE_DIRS]
+    for path, examples in [*pairs, (EXAMPLES / "workshop.json", WORKSHOP_TESTS)]:
         for example in examples:
             raw = read(path)
             apply_example(raw, example)

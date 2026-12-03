@@ -4,12 +4,15 @@ import pytest
 from backend.rules import ach
 from backend.rules.next_checks import rank_checks
 from contracts import Case, Check, Hypothesis, Result, load_case
-from test_verifier import LAB, ReferenceExperts, read, transform
+from test_verifier import CASE_DIRS, LAB, ReferenceExperts, read, transform
+
+HYP_DIRS = [d for d in CASE_DIRS if (d / "fixtures/hypotheses.json").is_file()]
 
 
+@pytest.mark.parametrize("case_dir", HYP_DIRS, ids=[d.name for d in HYP_DIRS])
 @pytest.mark.parametrize("rename,dx", [(False, 0), (True, 0), (False, 1000), (True, 1000)])
-def test_hypotheses_fixture(rename, dx):
-    raw, fixture = transform([read(LAB / "case.json"), read(LAB / "fixtures/hypotheses.json")], rename, dx)
+def test_hypotheses_fixture(case_dir, rename, dx):
+    raw, fixture = transform([read(case_dir / "case.json"), read(case_dir / "fixtures/hypotheses.json")], rename, dx)
     case = Case.model_validate(raw)
     hypotheses = [Hypothesis.model_validate(h) for h in fixture["hypotheses"]]
     expected = fixture["expected"]
