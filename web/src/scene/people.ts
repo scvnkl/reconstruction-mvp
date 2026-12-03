@@ -88,9 +88,9 @@ export function place(c: Case, g: NavGrid, anchor: Vec3, pose: Pose): { position
     return { positionMm: p, heading: towardCenter(c, p), onFloor: true };
   }
   if (pose === "lying") {
-    // лежит на нижнем уровне пола у точки зоны: голова в точке, тело — туда, где хватает места;
-    // при прочих равных голова у препятствия или ступени (так падают у мебели и лестниц)
-    const head = snapFree(g, anchor, 0);
+    // лежит на уровне пола точки зоны («у нижних ступеней» — на полу, «на пролёте» — на ступени):
+    // голова в точке, тело — туда, где хватает места; при прочих равных голова у препятствия или ступени
+    const head = snapFree(g, anchor, anchor[1]);
     let best = { heading: 0, score: -Infinity };
     for (let k = 0; k < 32; k++) {
       const a = (k / 32) * Math.PI * 2;
@@ -100,8 +100,11 @@ export function place(c: Case, g: NavGrid, anchor: Vec3, pose: Pose): { position
       for (let s = 0; s <= 1700; s += 100) {
         const x = head[0] - dx * s;
         const z = head[2] - dz * s;
-        if (isFree(g, x, z) && Math.abs(heightAt(g, x, z) - head[1]) < 30) free++;
+        // допуск — одна ступень: на пролёте тело ложится вдоль ступени, а не в воздух
+        if (isFree(g, x, z) && Math.abs(heightAt(g, x, z) - head[1]) < 160) free++;
       }
+      // таз должен оказаться в комнате и не в мебели
+      if (!isFree(g, head[0] - dx * 850, head[2] - dz * 850)) continue;
       const hx = head[0] + dx * 350;
       const hz = head[2] + dz * 350;
       const wall = !isFree(g, hx, hz) || heightAt(g, hx, hz) > head[1] + 30 ? 1 : 0;

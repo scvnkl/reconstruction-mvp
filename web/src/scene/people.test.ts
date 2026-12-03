@@ -123,4 +123,10 @@ test("призрак версии: поза по высоте головы на�
   assert.ok(h2.route && h2.route.length >= 2, "путь к стремянке");
   const h1 = versionFigure(lab, labNav, hyps.find((h: { id: string }) => h.id === "H1"), null)!;
   assert.equal(h1.pose, "lying");
+  // «толкнули на пролёте»: лежит на ступенях пролёта, таз в комнате и не в воздухе над полом
+  const s2 = read("stairs-02/fixtures/hypotheses.json").hypotheses.find((h: { id: string }) => h.id === "H2");
+  const g2 = versionFigure(stairs, stairsNav, s2, null)!;
+  assert.equal(g2.pose, "lying");
+  assert.ok(isFree(stairsNav, g2.positionMm[0], g2.positionMm[2]), `таз в ${g2.positionMm.map(Math.round)}`);
+  assert.ok(g2.positionMm[1] > 0, "на ступени, а не на полу");
 });
