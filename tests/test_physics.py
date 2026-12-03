@@ -100,6 +100,24 @@ def test_stairs_make_falls_longer_and_harder():
     assert fwd.head_speed > back.head_speed
     # потом съезжает на спине по мокрым ступеням: не останавливается, пока не доедет
     assert back.phases[-1].kind == "slide" and back.numbers["slideMm"] == pytest.approx(ph.SLIDE_STEPS * 300)
+    # удар, после которого кровь, — в конце съезда: скорость в конце и падение затылка с ребра ступени (150 мм);
+    # первый удар о ступени выше сильнее, его скорость остаётся в числах
+    end = back.numbers["slideEndSpeedMs"]
+    assert end > 0
+    assert back.head_speed == pytest.approx(math.hypot(end, math.sqrt(2 * ph.G * 0.15)))
+    assert back.numbers["firstHeadSpeedMs"] > back.head_speed
+    assert any("Первый удар затылком" in n for n in back.notes)
+
+
+def test_slide_end_speed():
+    # по ровному без трения скорость сохраняется; с трением на пологом спуске — падает до остановки
+    assert ph.slide(2.0, 0.0, 0.0, 1.0).v_end == pytest.approx(2.0)
+    stop = ph.slide(1.0, 0.0, 0.5, 10.0)
+    assert stop.stops and stop.v_end == 0.0
+    # по мокрым ступеням (уклон 0,46 рад, μ 0,45) тело тормозит, но доезжает: v² = v0² − 2·a·s
+    a = ph.G * (ph.WET_STAIRS_MU * math.cos(0.4636) - math.sin(0.4636))
+    run = ph.slide(1.2, 0.4636, ph.WET_STAIRS_MU, 1.0)
+    assert not run.stops and run.v_end == pytest.approx(math.sqrt(1.2**2 - 2 * a * 1.0), rel=1e-6)
 
 
 def test_slide_and_drag():

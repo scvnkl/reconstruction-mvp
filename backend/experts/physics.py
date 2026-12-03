@@ -351,9 +351,15 @@ def _misstep(body: Body, rise: float, run: float, depth: float, backward: bool, 
     length = SLIDE_STEPS * run
     sl = slide(0.3 * m.numbers["hipSpeedMs"], slope, WET_STAIRS_MU, length / math.cos(slope))
     m.phases.append(Phase("slide", "съезжает вниз по ступеням", sl.duration))
-    m.numbers.update(slideMm=length * 1000, slopeRad=slope)
+    # удар, после которого кровь, — в конце: тело останавливается, затылок падает с ребра ступени на нижнюю.
+    # Скорость головы — скорость скольжения в конце и падение на высоту ступени; первый удар (корпус упал
+    # на ступени выше) сильнее, его скорость остаётся в числах
+    first = m.head_speed
+    m.head_speed = math.hypot(sl.v_end, math.sqrt(2 * G * rise))
+    m.numbers.update(slideMm=length * 1000, slopeRad=slope, firstHeadSpeedMs=first, slideEndSpeedMs=sl.v_end)
     m.notes = ["Садится на ступень, корпус падает назад на ступени выше, тело съезжает вниз ногами вперёд; "
-               "затылок бьётся о ребро нижней ступени, когда тело останавливается."]
+               "затылок бьётся о ребро нижней ступени, когда тело останавливается.",
+               f"Первый удар затылком — о ступени выше, ~{first:.1f} м/с: там тоже могут быть следы.".replace(".", ",", 1)]
     return m, reach
 
 
@@ -400,6 +406,8 @@ class Slide:
     distance: float
     duration: float
     stops: bool
+    #: скорость в конце пути, м/с (0 — остановилось трением)
+    v_end: float = 0.0
 
 
 def slide(v0: float, slope: float, mu: float, length: float) -> Slide:
@@ -410,13 +418,13 @@ def slide(v0: float, slope: float, mu: float, length: float) -> Slide:
         stop = v0 * v0 / (2 * a)
         if stop < length:
             return Slide(stop, v0 / a if v0 > 0 else 0.0, True)
-    # доезжает до конца: s = v0·t − a·t²/2
+    # доезжает до конца: s = v0·t − a·t²/2, v = v0 − a·t
     if abs(a) < 1e-9:
         t = length / v0 if v0 > 0 else math.inf
     else:
         disc = v0 * v0 - 2 * a * length
         t = (v0 - math.sqrt(max(0.0, disc))) / a
-    return Slide(length, t, False)
+    return Slide(length, t, False, max(0.0, v0 - a * t))
 
 
 @dataclass
