@@ -1,10 +1,11 @@
-# Сквозной сценарий
+# Сквозной сценарий и отказы
 
-Playwright по сценарию демо из [docs/pitch.md](../../docs/pitch.md):
-1. дело;
-2. эксперт по крови и нити в 3D;
-3. разбор показаний и противоречие со ссылкой на СКУД;
-4. матрица версий;
-5. перемотка.
+Нужны собранный интерфейс (`cd web && npm run build`), Node 20+ и Playwright с Chromium (`npx playwright install chromium`, если его ещё нет).
 
-Запускается в режимах `LLM_MODE=cache` и `LLM_MODE=off`. Отвечает [задание 10](../../tasks/10-integration-demo.md).
+| Команда | Что проверяет |
+|---|---|
+| `python tests/e2e/run.py` | Демо из [docs/pitch.md](../../docs/pitch.md) в режимах `LLM_MODE=cache` и `off`: дело → эксперт по крови и 12 нитей в сцене → показания Белова: «противоречит» → оригинал СКУД → матрица: H2 первая → перемотка 20:05 → 20:12 и версия H2. Внешних запросов и ошибок в консоли нет |
+| `python tests/e2e/run.py --no-webgl` | То же без WebGL: сцена переходит на план |
+| `python tests/e2e/resilience.py` | Без сети, без Ollama, облачный детектив недоступен, битый файл скана, пустой `asset`, файл нулевой длины, наблюдение `t: null` |
+
+Каждый прогон поднимает `python -m backend` на свободном порту и чистой копии `var/`. Режим `cache` берёт ответы из `var/cache/llm`: прогрейте их заранее командой `python tools/warm_cache.py`. Скриншоты сохраняются в `tests/e2e/out/` (в git не попадают). Отвечает [задание 10](../../tasks/10-integration-demo.md), результаты — [docs/demo-readiness.md](../../docs/demo-readiness.md).
