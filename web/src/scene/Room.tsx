@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
+import { FurnitureModel, ItemModel } from "./models";
 import { C } from "./palette";
 
 const GRID_STEP_MM = 500;
@@ -89,6 +90,28 @@ function Stains({ c }: { c: Case }) {
   );
 }
 
+/** Плинтус по периметру: помогает глазу читать пол и стены в полупрозрачной комнате. */
+function Baseboards({ w, d }: { w: number; d: number }) {
+  const h = 80;
+  const t = 18;
+  const strips: [number, number, number, number][] = [
+    [w / 2, t / 2, w, t],
+    [w / 2, d - t / 2, w, t],
+    [t / 2, d / 2, t, d],
+    [w - t / 2, d / 2, t, d],
+  ];
+  return (
+    <>
+      {strips.map(([x, z, sx, sz], i) => (
+        <mesh key={i} position={[x, h / 2, z]}>
+          <boxGeometry args={[sx, h, sz]} />
+          <meshStandardMaterial color={C.nosing} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
 /** primitives=false — режим скана: стены, пол и мебель даёт скан, остаются зоны и пятна. */
 export function Room({ c, primitives = true }: { c: Case; primitives?: boolean }) {
   const { width: w, height: h, depth: d } = c.roomMm;
@@ -108,7 +131,9 @@ export function Room({ c, primitives = true }: { c: Case; primitives?: boolean }
           <Edges color={C.edge} />
         </mesh>
       )}
+      {primitives && <Baseboards w={w} d={d} />}
       {primitives && c.furniture.map((f) => {
+        if (f.model) return <FurnitureModel key={f.id} c={c} f={f} />;
         const size = f.maxMm.map((v, i) => v - f.minMm[i]) as [number, number, number];
         const center = f.maxMm.map((v, i) => (v + f.minMm[i]) / 2) as [number, number, number];
         // тонкие рамы (окно, дверь) — только контур, чтобы не закрывать комнату
@@ -121,6 +146,8 @@ export function Room({ c, primitives = true }: { c: Case; primitives?: boolean }
           </mesh>
         );
       })}
+      {/* предметы рисуются и в режиме скана: на скане их может не быть или они мелкие */}
+      {c.objects.map((o) => <ItemModel key={o.id} o={o} />)}
       <Zones c={c} roomArea={w * d} />
       <Stains c={c} />
     </group>

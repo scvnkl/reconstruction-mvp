@@ -21,6 +21,7 @@
   --color-stage-ink: #e9dcc4; --color-stage-muted: #a89a83; --color-stage-line: #857c6f;
   --color-scan: #7fd0e8; --color-scan-ink: #102126;
   --color-thread: #e0402c;
+  --color-stated: #d9b46a; /* люди «со слов» в сцене */
   --color-scrim: rgb(29 27 25 / 0.84); --color-scrim-strong: rgb(29 27 25 / 0.95);
 
   --font-serif: "PT Serif", Georgia, "Times New Roman", serif;
