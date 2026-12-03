@@ -222,8 +222,23 @@ export function findPath(g: NavGrid, from: readonly number[], to: readonly numbe
 export const pathLength = (p: Vec3[]) =>
   p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[2] - p[i][2]), 0);
 
-/** Точка на пути через долю длины k ∈ [0, 1] и направление движения там (угол вокруг вертикали). */
+/** Точка на пути через долю длины k ∈ [0, 1] и направление движения там (угол вокруг вертикали). Направление —
+ * по хорде между точками за TURN_MM до и после: на углах пути человек поворачивает по дуге, а не мгновенно. */
 export function along(g: NavGrid, p: Vec3[], k: number): { positionMm: Vec3; heading: number; distMm: number } {
+  const total = pathLength(p);
+  const at = pointAt(g, p, k);
+  if (total < 1) return at;
+  const d = Math.min(1, Math.max(0, k)) * total;
+  const a = pointAt(g, p, Math.max(0, d - TURN_MM) / total).positionMm;
+  const b = pointAt(g, p, Math.min(total, d + TURN_MM) / total).positionMm;
+  const chord = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  return chord > 1 ? { ...at, heading: Math.atan2(b[0] - a[0], b[2] - a[2]) } : at;
+}
+
+/** Полуширина поворота на углу пути, мм. */
+const TURN_MM = 250;
+
+function pointAt(g: NavGrid, p: Vec3[], k: number): { positionMm: Vec3; heading: number; distMm: number } {
   const total = pathLength(p);
   let left = Math.min(1, Math.max(0, k)) * total;
   const dist = left;
@@ -240,5 +255,6 @@ export function along(g: NavGrid, p: Vec3[], k: number): { positionMm: Vec3; hea
     left -= seg;
   }
   const last = p[p.length - 1];
-  return { positionMm: [last[0], heightAt(g, last[0], last[2]), last[2]], heading: 0, distMm: dist };
+  const prev = p[p.length - 2] ?? last;
+  return { positionMm: [last[0], heightAt(g, last[0], last[2]), last[2]], heading: Math.atan2(last[0] - prev[0], last[2] - prev[2]), distMm: dist };
 }
