@@ -188,6 +188,21 @@ def _edge(case: Case, x: float, z: float, lo: float, hi: float):
     return None
 
 
+def _slump_geometry(case: Case, head: list[float]):
+    """Сидит головой в точке head: наклон корпуса (как в сцене: сустав на 70 мм выше сиденья, до головы 750 мм)
+    и на сколько голова опустится, пока не ляжет на стол перед ним (центр головы — на 110 мм выше столешницы)."""
+    chair = min((f for f in case.furniture if f.model == "chair"),
+                key=lambda f: _rect_dist(_foot(f), head[0], head[2]), default=None)
+    if chair and _rect_dist(_foot(chair), head[0], head[2]) > 1500:
+        chair = None
+    seat = min(480.0, chair.maxMm[1] * 0.5) if chair else support_height(case, head[0], head[2])
+    lean0 = math.acos(min(1.0, max(0.35, (head[1] - seat - 70) / 750)))
+    desk = next((f for f in case.furniture if f.model in ("desk", "bench")
+                 and _rect_dist(_foot(f), head[0], head[2]) <= 600 and f.maxMm[1] < head[1]), None)
+    drop = (head[1] - (desk.maxMm[1] + 110)) / 1000 if desk else 0.0
+    return lean0, max(0.0, drop), desk
+
+
 def _free_near(case: Case, x: float, z: float, radius: float) -> bool:
     for i in range(24):
         a = 2 * math.pi * i / 24
@@ -563,6 +578,7 @@ def plan_event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> Even
         curves = model.curves
         notes += model.notes
         plan.update(headSpeedMs=round(model.head_speed, 2), comSpeedMs=round(model.com_speed, 2),
+                    params={k: round(v, 4) for k, v in model.numbers.items()},
                     reachMm=round(model.reach * 1000, 1),
                     reachRangeMm=[round(model.reach_range[0] * 1000, 1), round(model.reach_range[1] * 1000, 1)])
     elif mech in STRIKES:
@@ -570,16 +586,20 @@ def plan_event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> Even
         st = ph.strike(560.0 if weapon else 0.0)
         plan.update(strikeWindupS=st.windup, strikeBlowS=st.blow, strikeRecoverS=st.recover, blows=st.blows)
         notes.append("Брызги от удара появляются, когда на месте удара уже есть кровь: ударов было не меньше двух.")
-        if mech == "strike_sitting":
-            sw = ph.slump(0.35, 0.15)
-            phases = [PhysicsPhase(kind="slump", label="оседает на стол", durationS=round(sw.duration + 0.6, 3))]
+        if mech == "strike_sitting" and ev.head:
+            lean0, drop, desk = _slump_geometry(case, ev.head)
+            sw = ph.slump(lean0, drop)
+            phases = [PhysicsPhase(kind="slump", label="валится на стол" if desk else "оседает", durationS=round(sw.duration, 3))]
             curves = {"slump": sw.progress()}
+            plan["params"] = {"slumpStartRad": round(lean0, 4), "slumpEndRad": round(sw.theta_end, 4),
+                              "deskTopMm": desk.maxMm[1] if desk else 0.0}
         elif mech == "strike_standing":
             model = ph.fall_model("collapse")
             phases = [PhysicsPhase(kind=p.kind, label=p.label, durationS=round(p.duration, 3)) for p in model.phases]
             curves = model.curves
             notes += model.notes
-            plan.update(headSpeedMs=round(model.head_speed, 2), comSpeedMs=round(model.com_speed, 2))
+            plan.update(headSpeedMs=round(model.head_speed, 2), comSpeedMs=round(model.com_speed, 2),
+                        params={k: round(v, 4) for k, v in model.numbers.items()})
     checks: list[PhysicsCheck] = []
     if mech:
         for c in (_check_head(case, mech, ev, origins), _check_cause(case, mech, ev, plan),

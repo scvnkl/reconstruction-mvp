@@ -45,6 +45,11 @@
      "kind": "back_fall",
      "label": "корпус запрокидывается",
      "durationS": 0.143
+    },
+    {
+     "kind": "slide",
+     "label": "съезжает вниз по ступеням",
+     "durationS": 0.959
     }
    ],
    "curves": {
@@ -72,6 +77,14 @@
      1.0
     ]
    },
+   "params": {
+    "hipSpeedMs": 3.9618,
+    "trunkStartRad": 0.5,
+    "backFallEndRad": 1.1608,
+    "seatMm": 200.0,
+    "slideMm": 1200.0,
+    "slopeRad": 0.4636
+   },
    "headSpeedMs": 4.36,
    "comSpeedMs": 3.96,
    "reachMm": 887.9,
@@ -88,7 +101,7 @@
    "strikeRecoverS": null,
    "blows": null,
    "notes": [
-    "Садится на ступень, корпус падает назад на ступени выше, затем тело съезжает вниз ногами вперёд."
+    "Садится на ступень, корпус падает назад на ступени выше, тело съезжает вниз ногами вперёд; затылок бьётся о ребро нижней ступени, когда тело останавливается."
    ],
    "checks": [
     {
@@ -220,6 +233,12 @@
      0.9154,
      1.0
     ]
+   },
+   "params": {
+    "comSpeedAfterShoveMs": 1.0,
+    "stepMm": 600.0,
+    "toppleStartRad": 0.15,
+    "toppleEndRad": 2.0024
    },
    "headSpeedMs": 8.59,
    "comSpeedMs": 5.01,

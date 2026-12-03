@@ -913,6 +913,7 @@ class EventPlan(Model):
     runMm: float | None = None
     phases: list[PhysicsPhase] = Field(default_factory=list)
     curves: dict[str, list[float]] = Field(default_factory=dict, description="ход поворота тела по фазе (0…1) в равные доли времени")
+    params: dict[str, float] = Field(default_factory=dict, description="числа модели для сцены: углы начала и конца поворота (рад), смещения (мм)")
     headSpeedMs: float | None = None
     comSpeedMs: float | None = None
     reachMm: float | None = None

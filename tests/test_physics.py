@@ -95,8 +95,11 @@ def test_stairs_make_falls_longer_and_harder():
     fwd = ph.fall_model("misstep", rise_mm=150, run_mm=300, depth_mm=900, backward=False)
     back = ph.fall_model("misstep", rise_mm=150, run_mm=300, depth_mm=450, backward=True)
     # назад корпус встречает ступени выше раньше, чем пол: поворот короче, удар мягче, чем лицом вниз по маршу
-    assert back.phases[-1].duration < ph.fall_model("slip").phases[-1].duration
+    back_fall = {p.kind: p.duration for p in back.phases}["back_fall"]
+    assert back_fall < {p.kind: p.duration for p in ph.fall_model("slip").phases}["back_fall"]
     assert fwd.head_speed > back.head_speed
+    # потом съезжает на спине по мокрым ступеням: не останавливается, пока не доедет
+    assert back.phases[-1].kind == "slide" and back.numbers["slideMm"] == pytest.approx(ph.SLIDE_STEPS * 300)
 
 
 def test_slide_and_drag():
@@ -139,6 +142,9 @@ def test_lab_strike_at_desk_with_drag_is_consistent(lab_report):
     assert h2.mechanism == "strike_sitting" and h2.attackerId == "belov" and h2.weaponId == "stand"
     assert h2.headFromEvidence and checks(h2) == {"head_height": "supported", "reach": "supported", "transport": "supported"}
     assert h2.dragS and h2.dragForceN and h2.dragForceN < ph.DRAG_FORCE_MAX and h2.blows == 2
+    # после второго удара валится на стол: голова опускается до столешницы
+    assert [p.kind for p in h2.phases] == ["slump"] and h2.params["deskTopMm"] == 750
+    assert h2.params["slumpEndRad"] > h2.params["slumpStartRad"]
     assert h2.verdict == "consistent"
 
 
@@ -154,7 +160,7 @@ def test_stairs_accident_is_backward_slip_on_steps(stairs_report):
     h1 = stairs_report["H1"]
     assert h1.mechanism == "misstep" and h1.backward is True and h1.headFromEvidence
     assert h1.riseMm == 150 and h1.runMm == 300
-    assert [p.kind for p in h1.phases] == ["slip", "sit_drop", "back_fall"]
+    assert [p.kind for p in h1.phases] == ["slip", "sit_drop", "back_fall", "slide"]
     assert h1.verdict == "consistent"
 
 

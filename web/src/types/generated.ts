@@ -1101,6 +1101,12 @@ export interface EventPlan {
   curves: {
     [k: string]: number[];
   };
+  /**
+   * числа модели для сцены: углы начала и конца поворота (рад), смещения (мм)
+   */
+  params: {
+    [k: string]: number;
+  };
   headSpeedMs: number | null;
   comSpeedMs: number | null;
   reachMm: number | null;

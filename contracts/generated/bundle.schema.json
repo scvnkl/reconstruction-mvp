@@ -1879,6 +1879,13 @@
           "description": "ход поворота тела по фазе (0…1) в равные доли времени",
           "type": "object"
         },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "числа модели для сцены: углы начала и конца поворота (рад), смещения (мм)",
+          "type": "object"
+        },
         "headSpeedMs": {
           "anyOf": [
             {
@@ -2063,6 +2070,7 @@
         "runMm",
         "phases",
         "curves",
+        "params",
         "headSpeedMs",
         "comSpeedMs",
         "reachMm",

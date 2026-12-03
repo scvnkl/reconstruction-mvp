@@ -35,6 +35,9 @@ STAIRS_MU = 0.55
 # Сила, которую взрослый долго держит, волоча тело спиной вперёд, Н.
 DRAG_FORCE_MAX = 400.0
 STATURES = (1.60, 1.75, 1.90)
+# Оступился назад на лестнице: тело съезжает на спине на столько ступеней; мокрые ступени скользят сильнее.
+SLIDE_STEPS = 4
+WET_STAIRS_MU = 0.45
 
 Ground = Callable[[float], float]
 
@@ -216,6 +219,7 @@ def _trip(body: Body, walk: float, ground: Ground) -> tuple[FallModel, float]:
         reach_range=(reach, reach),
         head_drop=body.head - body.head * math.cos(sw.theta_end),
         notes=[f"Руки успевают выставиться через {REACTION_S:.2f} с; если голова всё же ударилась — руки не смягчили удар."],
+        numbers={"toppleStartRad": sw.theta0, "toppleEndRad": sw.theta_end},
     )
     return m, reach
 
@@ -241,7 +245,7 @@ def _slip(body: Body, omega_a: float, ground_back: Ground) -> tuple[FallModel, f
         reach_range=(reach, reach),
         head_drop=body.head - SEAT_LIFT,
         notes=["Таз ударяется о пол первым; затылок — следом, «хлыстом»: скорость головы больше, чем при простом наклоне."],
-        numbers={"hipSpeedMs": v_hip},
+        numbers={"hipSpeedMs": v_hip, "trunkStartRad": trunk_a, "backFallEndRad": sw.theta_end, "seatMm": seat * 1000},
     )
     return m, reach
 
@@ -278,7 +282,8 @@ def _ladder(body: Body, support: float, omega0: float) -> tuple[FallModel, float
         reach_range=(reach, reach),
         head_drop=support + body.head - SEAT_LIFT,
         notes=["Падает назад вместе со стремянкой: сначала ягодицы и спина, затем затылок."],
-        numbers={"hipLandMm": hip_x * 1000, "landSpeedMs": math.hypot(vx, v_land), "flightS": flight},
+        numbers={"hipLandMm": hip_x * 1000, "landSpeedMs": math.hypot(vx, v_land), "flightS": flight,
+                 "releaseRad": th, "landTrunkRad": min(trunk, math.pi / 2), "whipEndRad": max(trunk, whip.theta_end)},
     )
     return m, reach
 
@@ -302,7 +307,7 @@ def _push(body: Body, impulse: float, ground: Ground) -> tuple[FallModel, float]
         reach_range=(reach, reach),
         head_drop=body.head - body.head * math.cos(sw.theta_end),
         notes=["На ровном полу шаг вперёд обычно гасит толчок; падение — при сильном толчке или если шаг пришёлся на край ступени."],
-        numbers={"comSpeedAfterShoveMs": v},
+        numbers={"comSpeedAfterShoveMs": v, "stepMm": step * 1000, "toppleStartRad": sw.theta0, "toppleEndRad": sw.theta_end},
     )
     return m, reach
 
@@ -324,6 +329,7 @@ def _collapse(body: Body) -> tuple[FallModel, float]:
         reach_range=(reach, reach),
         head_drop=body.head,
         notes=["Без сознания руки не выставляются: лицо и голова встречают пол без защиты."],
+        numbers={"kneeMm": knee_h * 1000, "toppleStartRad": sw.theta0, "toppleEndRad": sw.theta_end},
     )
     return m, reach
 
@@ -340,7 +346,14 @@ def _misstep(body: Body, rise: float, run: float, depth: float, backward: bool, 
     m, reach = _slip(body, 1.6, stairs_up(rise, run, -SEAT_LIFT))
     m.mechanism = "misstep"
     m.phases[0] = Phase("slip", "нога соскальзывает с края ступени", 0.12)
-    m.notes = ["Садится на ступень, корпус падает назад на ступени выше, затем тело съезжает вниз ногами вперёд."]
+    # съезжает на спине ногами вперёд на SLIDE_STEPS ступеней: мокрые ступени, трение меньше, чем у сухого марша
+    slope = math.atan2(rise, run)
+    length = SLIDE_STEPS * run
+    sl = slide(0.3 * m.numbers["hipSpeedMs"], slope, WET_STAIRS_MU, length / math.cos(slope))
+    m.phases.append(Phase("slide", "съезжает вниз по ступеням", sl.duration))
+    m.numbers.update(slideMm=length * 1000, slopeRad=slope)
+    m.notes = ["Садится на ступень, корпус падает назад на ступени выше, тело съезжает вниз ногами вперёд; "
+               "затылок бьётся о ребро нижней ступени, когда тело останавливается."]
     return m, reach
 
 
