@@ -86,11 +86,23 @@ class Scene(Model):
         return self
 
 
+# Как рисовать мебель и предметы в сцене из примитивов. Только внешний вид: проверки и агенты это поле не читают.
+# Без model — серый ящик по габаритам.
+FurnitureModel = Literal[
+    "desk", "chair", "shelf", "ladder", "sink", "bench", "device", "fume_hood",
+    "window", "door", "step", "landing", "rail", "cabinet",
+]
+ItemModel = Literal["mug", "stand", "box", "briefcase", "glasses", "ladder", "bag", "phone"]
+# Поза человека в наблюдении, если источник её фиксирует («лежит у стремянки»). Только для сцены.
+Pose = Literal["standing", "sitting", "lying"]
+
+
 class Furniture(Model):
     id: Id
     label: str
     minMm: Vec3
     maxMm: Vec3
+    model: FurnitureModel | None = None
 
     @model_validator(mode="after")
     def _box(self) -> "Furniture":
@@ -104,6 +116,7 @@ class CaseObject(Model):
     label: str
     kind: Literal["person", "item"] = "item"
     pointMm: Vec3 | None = None
+    model: ItemModel | None = None
 
 
 class Place(Model):
@@ -185,6 +198,7 @@ class Observation(Model):
     checkpointId: Id | None = None
     direction: Literal["in", "out"] | None = None
     note: str | None = None
+    pose: Pose | None = None
 
     @model_validator(mode="after")
     def _checkpoint(self) -> "Observation":
