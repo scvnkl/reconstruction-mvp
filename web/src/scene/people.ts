@@ -7,13 +7,14 @@
 // Только данные дела и состояния: смена case.json меняет людей без правки кода.
 
 import type { Case, Clarification, Hypothesis, Observation } from "../types/generated";
-import { placeCenter } from "./caseGeometry.ts";
+import { placeCenter, placeRect } from "./caseGeometry.ts";
 import { type NavGrid, along, findPath, heightAt, isFree, pathLength, snapFree } from "./navigation.ts";
 import { clockAt, type Vec3 } from "./units.ts";
 import { versionWaypoints, type Waypoint } from "./versions.ts";
 
 export type Pose = "standing" | "sitting" | "lying";
 export type FigureKind = "observed" | "assumed" | "stated" | "version";
+export type ActionKind = "strike" | "push" | "fall_back" | "fall_forward" | "slump" | "drag" | "dragged" | "reach";
 
 export interface Figure {
   key: string;
@@ -32,6 +33,15 @@ export interface Figure {
   note: string;
   /** Сидит на полу (стула рядом нет): ноги вытянуты вперёд. */
   onFloor?: boolean;
+  /** Действие с ходом k ∈ [0, 1] (реконструкция версии): удар, толчок, падение, оседание, волочение. */
+  action?: { kind: ActionKind; k: number };
+  /** Лежит: наклон тела, рад (голова выше таза — плюс). Сидит: наклон корпуса вперёд, рад. */
+  pitch?: number;
+  lean?: number;
+  /** Лежит лицом вниз (упал вперёд). */
+  prone?: boolean;
+  /** В руке предмет (по версии — орудие). */
+  weapon?: boolean;
   /** Путь, который стоит нарисовать пунктиром (переход или версия). */
   route?: Vec3[];
 }
@@ -87,40 +97,45 @@ export function place(c: Case, g: NavGrid, anchor: Vec3, pose: Pose): { position
     const p = snapFree(g, anchor, anchor[1]);
     return { positionMm: p, heading: towardCenter(c, p), onFloor: true };
   }
-  if (pose === "lying") {
-    // лежит на уровне пола точки зоны («у нижних ступеней» — на полу, «на пролёте» — на ступени):
-    // голова в точке, тело — туда, где хватает места; при прочих равных голова у препятствия или ступени
-    const head = snapFree(g, anchor, anchor[1]);
-    let best = { heading: 0, score: -Infinity };
-    for (let k = 0; k < 32; k++) {
-      const a = (k / 32) * Math.PI * 2;
-      const dx = Math.sin(a);
-      const dz = Math.cos(a);
-      let free = 0;
-      for (let s = 0; s <= 1700; s += 100) {
-        const x = head[0] - dx * s;
-        const z = head[2] - dz * s;
-        // допуск — одна ступень: на пролёте тело ложится вдоль ступени, а не в воздух
-        if (isFree(g, x, z) && Math.abs(heightAt(g, x, z) - head[1]) < 160) free++;
-      }
-      // таз должен оказаться в комнате и не в мебели
-      if (!isFree(g, head[0] - dx * 850, head[2] - dz * 850)) continue;
-      const hx = head[0] + dx * 350;
-      const hz = head[2] + dz * 350;
-      const wall = !isFree(g, hx, hz) || heightAt(g, hx, hz) > head[1] + 30 ? 1 : 0;
-      const score = free * 10 + wall * 5;
-      if (score > best.score) best = { heading: a, score };
-    }
-    const dx = Math.sin(best.heading);
-    const dz = Math.cos(best.heading);
-    // опора лежащей фигуры — таз, в 850 мм от головы
-    return { positionMm: [head[0] - dx * 850, head[1], head[2] - dz * 850], heading: best.heading };
-  }
+  if (pose === "lying") return lieWithHead(g, snapFree(g, anchor, anchor[1]));
   const p = snapFree(g, anchor, anchor[1]);
   // стоит лицом к ближайшему предмету обстановки в зоне, иначе — к середине комнаты
   const thing = nearestFurniture(c, p, ["desk", "bench", "sink", "shelf", "fume_hood", "cabinet", "device"], 1100);
   const q = thing ? center(thing) : null;
   return { positionMm: p, heading: q ? Math.atan2(q[0] - p[0], q[2] - p[2]) : towardCenter(c, p) };
+}
+
+/** Лежит головой в точке head: тело туда, где хватает места (допуск — одна ступень), таз в свободной клетке;
+ * при прочих равных голова у препятствия или ступени — так падают у мебели и лестниц. Наклон — по высоте пола под тазом. */
+export function lieWithHead(g: NavGrid, head: Vec3): { positionMm: Vec3; heading: number; pitch: number } {
+  const floorHead = heightAt(g, head[0], head[2]);
+  let best = { heading: 0, score: -Infinity };
+  for (let k = 0; k < 32; k++) {
+    const a = (k / 32) * Math.PI * 2;
+    const dx = Math.sin(a);
+    const dz = Math.cos(a);
+    if (!isFree(g, head[0] - dx * 850, head[2] - dz * 850)) continue;
+    let free = 0;
+    for (let s = 0; s <= 1700; s += 100) {
+      const x = head[0] - dx * s;
+      const z = head[2] - dz * s;
+      if (isFree(g, x, z) && Math.abs(heightAt(g, x, z) - floorHead) < 160) free++;
+    }
+    const hx = head[0] + dx * 350;
+    const hz = head[2] + dz * 350;
+    const wall = !isFree(g, hx, hz) || heightAt(g, hx, hz) > floorHead + 30 ? 1 : 0;
+    const score = free * 10 + wall * 5;
+    if (score > best.score) best = { heading: a, score };
+  }
+  const dx = Math.sin(best.heading);
+  const dz = Math.cos(best.heading);
+  const hip: Vec3 = [head[0] - dx * 850, 0, head[2] - dz * 850];
+  hip[1] = heightAt(g, hip[0], hip[2]);
+  // голова над полом на 110 мм (полтолщины тела); если точка задана выше — приподнята, но не больше чем на 80 мм
+  // (лежит на краю ступени или у стены), в воздухе не висит
+  const headY = floorHead + 110 + Math.min(80, Math.max(0, head[1] - floorHead - 110));
+  const pitch = Math.atan2(headY - (hip[1] + 110), 850);
+  return { positionMm: hip, heading: best.heading, pitch };
 }
 
 const posePhrase: Record<Pose, string> = { standing: "", sitting: ", сидит", lying: ", лежит" };
@@ -141,10 +156,83 @@ interface Timed {
 }
 
 /** Все люди в момент t. clarifications — принятые уточнения показаний (состояние дела). */
-export function figuresAt(c: Case, g: NavGrid, t: number | null, clarifications: Clarification[] = []): Figure[] {
+/** Скорость шага, мм/с: по ровному полу и по лестнице. */
+export const WALK_MM_S = 1300;
+export const STAIRS_MM_S = 650;
+
+/** Сколько секунд идти по пути: на перепадах высоты — медленнее. */
+export function walkSeconds(g: NavGrid, route: Vec3[]): number {
+  let s = 0;
+  for (let i = 1; i < route.length; i++) {
+    const [a, b] = [route[i - 1], route[i]];
+    const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const climb = Math.abs(heightAt(g, b[0], b[2]) - heightAt(g, a[0], a[2]));
+    s += len / (climb > 100 ? STAIRS_MM_S : WALK_MM_S);
+  }
+  return Math.max(1, s);
+}
+
+export interface AssumedWalk {
+  objectId: string;
+  from: number;
+  to: number;
+  route: Vec3[];
+}
+
+/** Переходы между наблюдениями одного человека в сцене: идёт со скоростью шага и приходит к началу второго наблюдения. */
+export function assumedWalks(c: Case, g: NavGrid): AssumedWalk[] {
+  const out: AssumedWalk[] = [];
+  for (const person of c.objects.filter((o) => o.kind === "person")) {
+    const obs = c.observations
+      .filter((o) => o.objectId === person.id && o.reviewed && o.t !== null)
+      .sort((a, b) => (a.t as number) - (b.t as number));
+    for (let i = 0; i + 1 < obs.length; i++) {
+      const [a, b] = [obs[i], obs[i + 1]];
+      if (a.placeId === b.placeId) continue;
+      const pa = placeCenter(c, a.placeId);
+      const pb = placeCenter(c, b.placeId);
+      if (!pa || !pb) continue;
+      const route = findPath(g, place(c, g, pa, "standing").positionMm, place(c, g, pb, "standing").positionMm);
+      if (!route || pathLength(route) < 1) continue;
+      const to = (b.t as number) - OBS_WINDOW_S;
+      const from = Math.max((a.t as number) + OBS_WINDOW_S, to - walkSeconds(g, route));
+      if (to > from) out.push({ objectId: person.id, from, to, route });
+    }
+  }
+  return out;
+}
+
+/** Точка происхождения брызг внутри зоны: голова лежащего — там (если брызги низко и расчёт эксперта уже есть). */
+export function originInPlace(c: Case, placeId: string, origins: Record<string, Vec3>, maxHeadMm = 600): Vec3 | null {
+  const r = placeRect(c, placeId);
+  if (!r || r.coarse) return null;
+  const [x0, z0, x1, z1] = r.rect;
+  for (const o of Object.values(origins)) {
+    if (o[0] >= x0 && o[0] <= x1 && o[2] >= z0 && o[2] <= z1 && o[1] < maxHeadMm + 1500) return o;
+  }
+  return null;
+}
+
+/** Как лежит человек, найденный в зоне: голова в точке происхождения брызг, если она в зоне и низко, иначе — в середине зоны. */
+export function lyingIn(c: Case, g: NavGrid, placeId: string, origins: Record<string, Vec3> = {}) {
+  const anchor = placeCenter(c, placeId);
+  if (!anchor) return null;
+  const origin = originInPlace(c, placeId, origins);
+  const low = origin && origin[1] - heightAt(g, origin[0], origin[2]) < 600 ? origin : null;
+  return lieWithHead(g, low ?? snapFree(g, anchor, anchor[1]));
+}
+
+export function figuresAt(
+  c: Case,
+  g: NavGrid,
+  t: number | null,
+  clarifications: Clarification[] = [],
+  origins: Record<string, Vec3> = {},
+): Figure[] {
   if (t === null) return [];
   const out: Figure[] = [];
   const clock = (s: number) => clockAt(c.startClock, s);
+  const walks = assumedWalks(c, g);
   for (const person of c.objects.filter((o) => o.kind === "person")) {
     const name = shortName(person.label);
     const timed: Timed[] = c.observations
@@ -159,13 +247,15 @@ export function figuresAt(c: Case, g: NavGrid, t: number | null, clarifications:
     if (near) {
       if (near.anchor) {
         const pose = (near.obs.pose ?? "standing") as Pose;
+        // лежит там, где брызги низко: голова — в точке происхождения из расчёта эксперта
+        const lying = pose === "lying" ? lyingIn(c, g, near.obs.placeId, origins) : null;
         out.push({
           key: `obs-${near.obs.id}`,
           objectId: person.id,
           name,
           kind: "observed",
           pose,
-          ...place(c, g, near.anchor, pose),
+          ...(lying ?? place(c, g, near.anchor, pose)),
           walking: false,
           strideMm: 0,
           title: `${name}, ${clock(near.obs.t as number)}`,
@@ -175,47 +265,21 @@ export function figuresAt(c: Case, g: NavGrid, t: number | null, clarifications:
       continue; // вне сцены (проходная, улица) — человек в списке «Вне сцены», не в комнате
     }
 
-    // 2. Между двумя наблюдениями в сцене — предполагаемый переход
+    // 2. Между двумя наблюдениями в сцене — предполагаемый переход со скоростью шага, в конце пропуска
     const i = timed.findIndex((x, k) => k + 1 < timed.length && (x.obs.t as number) < t && t < (timed[k + 1].obs.t as number));
     if (i >= 0) {
       const a = timed[i];
       const b = timed[i + 1];
       if (a.anchor && b.anchor) {
-        const ta = (a.obs.t as number) + OBS_WINDOW_S;
-        const tb = (b.obs.t as number) - OBS_WINDOW_S;
-        const pa = place(c, g, a.anchor, "standing").positionMm;
-        const pb = place(c, g, b.anchor, "standing").positionMm;
-        const route = a.obs.placeId === b.obs.placeId ? null : findPath(g, pa, pb);
-        const note = `между наблюдениями ${clock(a.obs.t as number)} и ${clock(b.obs.t as number)}`;
-        if (route && pathLength(route) > 1 && tb > ta) {
-          const at = along(g, route, (t - ta) / (tb - ta));
-          out.push({
-            key: `between-${a.obs.id}`,
-            objectId: person.id,
-            name,
-            kind: "assumed",
-            pose: "standing",
-            positionMm: at.positionMm,
-            heading: at.heading,
-            walking: true,
-            strideMm: at.distMm,
-            title: name,
-            note: `переход ${clock(a.obs.t as number)} → ${clock(b.obs.t as number)}: путь и время неизвестны`,
-            route,
-          });
+        const ca = clock(a.obs.t as number);
+        const cb = clock(b.obs.t as number);
+        const walk = walks.find((w) => w.objectId === person.id && w.to === (b.obs.t as number) - OBS_WINDOW_S);
+        const base = { key: `between-${a.obs.id}`, objectId: person.id, name, kind: "assumed" as const, pose: "standing" as const, title: name };
+        if (walk && t >= walk.from) {
+          const at = along(g, walk.route, (t - walk.from) / (walk.to - walk.from));
+          out.push({ ...base, positionMm: at.positionMm, heading: at.heading, walking: true, strideMm: at.distMm, note: `переход ${ca} → ${cb}: путь и время неизвестны`, route: walk.route });
         } else {
-          out.push({
-            key: `between-${a.obs.id}`,
-            objectId: person.id,
-            name,
-            kind: "assumed",
-            pose: "standing",
-            ...place(c, g, a.anchor, "standing"),
-            walking: false,
-            strideMm: 0,
-            title: name,
-            note,
-          });
+          out.push({ ...base, ...place(c, g, a.anchor, "standing"), walking: false, strideMm: 0, note: `после ${ca} место неизвестно, показано последнее известное` });
         }
         continue;
       }
