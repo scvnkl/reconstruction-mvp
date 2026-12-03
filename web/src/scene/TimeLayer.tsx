@@ -33,7 +33,7 @@ function People({ c }: { c: Case }) {
             </mesh>
             <Html position={[0, 0, 0]}>
               <div className="scene-label person">
-                {label.split(",")[0]} · {clockAt(c.startClock, obs.t as number)}
+                {label.split(",")[0]}, {clockAt(c.startClock, obs.t as number)}
                 <small>наблюдение {obs.id}</small>
               </div>
             </Html>
@@ -122,7 +122,7 @@ function Ghost({ c, h }: { c: Case; h: Hypothesis }) {
             <small>
               {at.note}
               {at.heightMm
-                ? ` · голова на ${ru(at.heightMm[0] / 1000, 1)}–${ru(at.heightMm[1] / 1000, 1)} м`
+                ? `; голова на высоте ${ru(at.heightMm[0] / 1000, 1)}–${ru(at.heightMm[1] / 1000, 1)} м`
                 : ""}
             </small>
           </div>

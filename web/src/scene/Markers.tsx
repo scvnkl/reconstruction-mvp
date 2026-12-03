@@ -43,7 +43,8 @@ export function Markers({ markers }: { markers: EvidenceMarker[] }) {
               </button>
               {on && (
                 <span className="scene-tag-text">
-                  {m.label} · {KIND[m.kind]}
+                  {m.label}
+                  <small>{KIND[m.kind]}</small>
                 </span>
               )}
             </Html>

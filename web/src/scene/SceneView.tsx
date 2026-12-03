@@ -22,6 +22,7 @@ import { Markers } from "./Markers";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
+import { C } from "./palette";
 import { ScanMesh, ScanSplat, type Pick } from "./ScanAsset";
 import { sourcesFor } from "./sources";
 import { TimeLayer } from "./TimeLayer";
@@ -56,6 +57,19 @@ class SceneBoundary extends Component<
   }
 }
 
+const SOURCE_TYPE: Record<string, string> = {
+  photo: "фото",
+  video: "видео",
+  log: "журнал",
+  document: "документ",
+  measurement: "замер",
+  reference: "справка",
+  lab: "лаборатория",
+  statement: "показания",
+  scan: "скан",
+  other: "материал",
+};
+
 function SelectedCard({ view }: { view: CaseView }) {
   const c = view.case;
   const id = useScene((s) => s.selectedId);
@@ -63,39 +77,29 @@ function SelectedCard({ view }: { view: CaseView }) {
   if (!id) return null;
   const sources = sourcesFor(c, id);
   return (
-    <aside className="scene-card" aria-label="Выбранный объект">
+    <aside className="scene-card" aria-label="Выбранный объект" key={id}>
       <header>
-        <strong>{labelOf(c, id)}</strong>
-        <button
-          type="button"
-          className="ghost-btn"
-          onClick={() => select(null)}
-          aria-label="Закрыть"
-        >
+        <h3>{labelOf(c, id)}</h3>
+        <button type="button" className="icon-btn" onClick={() => select(null)} aria-label="Закрыть карточку">
           ×
         </button>
       </header>
-      <div className="muted">{id}</div>
-      {sources.length === 0 && (
-        <p className="muted">Материалов к этому объекту нет.</p>
-      )}
+      <p className="scene-card-id">{id}</p>
+      {sources.length === 0 && <p className="scene-note">Материалов к этому объекту нет.</p>}
       <ul>
         {sources.map((s) => (
           <li key={s.id}>
-            <span>{s.label}</span>
-            {s.caveat && <em> — {s.caveat}</em>}
-            <div className="muted">надёжность {ru(s.reliabilityWeight, 1)}</div>
+            <span className="scene-card-source">{s.label}</span>
+            <span className="scene-card-meta">
+              {SOURCE_TYPE[s.type] ?? s.type}, надёжность <span className="num">{ru(s.reliabilityWeight, 1)}</span>
+            </span>
+            {s.caveat && <span className="scene-card-caveat">{s.caveat}</span>}
             {s.asset ? (
-              <a
-                href={mediaUrl(c.id, s.asset)}
-                target="_blank"
-                rel="noreferrer"
-                data-source-link={s.id}
-              >
+              <a href={mediaUrl(c.id, s.asset)} target="_blank" rel="noreferrer" data-source-link={s.id}>
                 Открыть оригинал
               </a>
             ) : (
-              <span className="muted">оригинал не приложен</span>
+              <span className="scene-card-meta">оригинал не приложен</span>
             )}
           </li>
         ))}
@@ -108,8 +112,8 @@ function AlignmentReport({ a }: { a: Alignment }) {
   return (
     <details className="scene-align">
       <summary>
-        Совмещение скана: СКО {ru(a.rmsMm, 1)} мм
-        {a.maxMm > ALIGN_TARGET_MM ? " — больше 20 мм, проверьте замеры" : ""}
+        Совмещение скана: СКО <span className="num">{ru(a.rmsMm, 1)}</span> мм
+        {a.maxMm > ALIGN_TARGET_MM ? ", больше 20 мм: проверьте замеры" : ""}
       </summary>
       <ul>
         {a.residualsMm.map((r) => (
@@ -215,7 +219,7 @@ export function SceneView({ view }: { view: CaseView }) {
     : null;
 
   return (
-    <div className="scene-root" ref={rootRef} data-mode={mode}>
+    <div className="scene-root" ref={rootRef} data-mode={mode} data-card={store.selectedId ? "open" : undefined}>
       {mode === "plan" ? (
         <Plan2D c={c} markers={markers} />
       ) : (
@@ -233,7 +237,7 @@ export function SceneView({ view }: { view: CaseView }) {
             );
           }}
         >
-          <color attach="background" args={["#070b12"]} />
+          <color attach="background" args={[C.bg]} />
           <ambientLight intensity={0.55} />
           <directionalLight position={[4, 6, 5]} intensity={1.1} />
           <CameraRig c={c} resetKey={resetKey} />
@@ -273,103 +277,88 @@ export function SceneView({ view }: { view: CaseView }) {
         </Canvas>
       )}
 
-      <div className="scene-hud top-left">
-        <span
-          className="scene-mode"
-          title={store.modeReason ?? ""}
-          data-testid="scene-mode"
-        >
-          {MODE_LABEL[mode]}
-          {fps !== null && mode !== "plan" && (
-            <span className="muted"> · {Math.round(fps)} кадров/с</span>
-          )}
-        </span>
-        {store.modeReason && (
-          <span className="muted small">{store.modeReason}</span>
-        )}
-        {alignment && mode !== "primitives" && mode !== "plan" && (
-          <AlignmentReport a={alignment} />
-        )}
+      <div className="letterbox" data-on={store.cinema && mode !== "plan"} aria-hidden="true">
+        <i />
+        <i />
       </div>
 
-      <div className="scene-hud top-right">
+      <div className="scene-hud top-left">
+        <span className="scene-mode" title={store.modeReason ?? ""} data-testid="scene-mode">
+          <span>{MODE_LABEL[mode]}</span>
+          {fps !== null && mode !== "plan" && <span className="num muted">{Math.round(fps)} кадров/с</span>}
+        </span>
+        {store.modeReason && <span className="scene-note">{store.modeReason}</span>}
+        {alignment && mode !== "primitives" && mode !== "plan" && <AlignmentReport a={alignment} />}
+      </div>
+
+      <div className="scene-hud top-right" role="toolbar" aria-label="Сцена">
         {c.patterns.length > 0 && (
-          <button
-            type="button"
-            onClick={loadBpa}
-            disabled={busy}
-            data-testid="load-bpa"
-          >
+          <button type="button" className="btn btn--primary" onClick={loadBpa} disabled={busy} aria-busy={busy} data-testid="load-bpa">
             {busy ? "Считаю…" : "Нити брызг"}
           </button>
         )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={store.showBoardThreads}
-            onChange={store.toggleBoardThreads}
-          />{" "}
-          Нити доски в 3D
+        <label className="toggle">
+          <input type="checkbox" checked={store.showBoardThreads} onChange={store.toggleBoardThreads} />
+          <span>Нити доски в 3D</span>
         </label>
-        <button type="button" onClick={() => setResetKey((k) => k + 1)}>
+        <button type="button" className="btn" onClick={() => setResetKey((k) => k + 1)}>
           Обзор
         </button>
-        <button type="button" onClick={fullscreen} data-testid="fullscreen">
-          Сцена на весь экран
+        <button type="button" className="btn btn--icon" onClick={fullscreen} data-testid="fullscreen" aria-label="На весь экран" title="На весь экран">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4">
+            <path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4" />
+          </svg>
         </button>
-        {expertError && <span className="error">Эксперт: {expertError}</span>}
+        {expertError && (
+          <span className="scene-error" role="alert">
+            Эксперт не ответил: {expertError}
+          </span>
+        )}
       </div>
 
-      <div className="scene-hud bottom-left">
-        <label>
-          Момент{" "}
-          <input
-            type="range"
-            min={0}
-            max={maxT}
-            step={30}
-            value={store.t ?? 0}
-            onChange={(e) => store.setT(Number(e.target.value))}
-            aria-label="Момент времени"
-          />{" "}
-          <strong>
-            {store.t === null ? "не выбран" : clockAt(c.startClock, store.t)}
+      <div className="scene-hud bottom">
+        <div className="scene-time">
+          <label className="scene-time-slider">
+            <span>Момент</span>
+            <input
+              type="range"
+              min={0}
+              max={maxT}
+              step={30}
+              value={store.t ?? 0}
+              onChange={(e) => store.setT(Number(e.target.value))}
+              aria-label="Момент времени"
+            />
+          </label>
+          <strong className="scene-clock num" aria-live="polite">
+            {store.t === null ? "--:--" : clockAt(c.startClock, store.t)}
           </strong>
-        </label>
-        <label>
-          Версия{" "}
-          <select
-            value={store.selectedHypothesisId ?? ""}
-            onChange={(e) => store.selectHypothesis(e.target.value || null)}
-          >
-            <option value="">— не показывать</option>
-            {hypotheses.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.id}: {h.title}
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className="scene-version">
+            <span>Версия</span>
+            <select value={store.selectedHypothesisId ?? ""} onChange={(e) => store.selectHypothesis(e.target.value || null)}>
+              <option value="">не показывать</option>
+              {hypotheses.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.id}: {h.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {offscene.length > 0 && (
           <div className="offscene" data-testid="offscene">
-            Вне сцены:{" "}
+            <span>Вне сцены:</span>
             {offscene.map((o) => (
-              <button
-                key={o.obs.id}
-                type="button"
-                className="link"
-                onClick={() => store.select(o.obs.objectId)}
-              >
-                {o.label.split(",")[0]} — {o.placeLabel},{" "}
-                {clockAt(c.startClock, o.obs.t as number)}
+              <button key={o.obs.id} type="button" className="link" onClick={() => store.select(o.obs.objectId)}>
+                {o.label.split(",")[0]} — {o.placeLabel}, {clockAt(c.startClock, o.obs.t as number)}
               </button>
             ))}
           </div>
         )}
         {pick && (
-          <div className="muted small" data-testid="pick">
-            Точка: дело ({pick.roomMm.map((v) => Math.round(v)).join(", ")}) мм
-            · скан ({pick.scan.map((v) => ru(v, 3)).join("; ")})
+          <div className="scene-note num" data-testid="pick">
+            Точка в координатах дела: ({pick.roomMm.map((v) => Math.round(v)).join(", ")}) мм; в координатах скана: (
+            {pick.scan.map((v) => ru(v, 3)).join("; ")})
           </div>
         )}
       </div>
