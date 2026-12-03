@@ -31,7 +31,8 @@
         700,
         750,
         2300
-      ]
+      ],
+      "model": "desk"
     },
     {
       "id": "chair",
@@ -45,7 +46,8 @@
         1250,
         950,
         2250
-      ]
+      ],
+      "model": "chair"
     },
     {
       "id": "shelf",
@@ -59,7 +61,8 @@
         5000,
         2400,
         450
-      ]
+      ],
+      "model": "shelf"
     },
     {
       "id": "ladder_lying",
@@ -73,7 +76,8 @@
         4600,
         300,
         1150
-      ]
+      ],
+      "model": "ladder"
     },
     {
       "id": "sink",
@@ -87,7 +91,8 @@
         6000,
         900,
         1600
-      ]
+      ],
+      "model": "sink"
     },
     {
       "id": "lab_bench",
@@ -101,7 +106,8 @@
         2700,
         900,
         4000
-      ]
+      ],
+      "model": "bench"
     },
     {
       "id": "bench_device",
@@ -115,7 +121,8 @@
         2200,
         1400,
         3950
-      ]
+      ],
+      "model": "device"
     },
     {
       "id": "fume_hood",
@@ -129,7 +136,8 @@
         6000,
         2300,
         3000
-      ]
+      ],
+      "model": "fume_hood"
     },
     {
       "id": "window_frame",
@@ -143,7 +151,8 @@
         3200,
         2300,
         80
-      ]
+      ],
+      "model": "window"
     },
     {
       "id": "door_frame",
@@ -157,7 +166,8 @@
         5700,
         2100,
         4000
-      ]
+      ],
+      "model": "door"
     }
   ],
   "objects": [
@@ -194,7 +204,8 @@
         5700,
         900,
         1200
-      ]
+      ],
+      "model": "mug"
     },
     {
       "id": "stand",
@@ -204,7 +215,8 @@
         400,
         750,
         1500
-      ]
+      ],
+      "model": "stand"
     },
     {
       "id": "ladder",
@@ -224,7 +236,8 @@
         3600,
         0,
         1300
-      ]
+      ],
+      "model": "box"
     }
   ],
   "places": [
@@ -542,7 +555,8 @@
       "placeId": "lab_ladder",
       "t": 12000,
       "sourceId": "src_ambulance",
-      "reviewed": true
+      "reviewed": true,
+      "pose": "lying"
     }
   ],
   "surfaces": [
