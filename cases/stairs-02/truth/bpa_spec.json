@@ -1,0 +1,30 @@
+{
+  "_comment": "ИСТИНА ДЛЯ КОМАНДЫ. Приложение и агенты этот файл не читают. По нему сгенерированы пятна в case.json: python tools/bpa_reference.py generate cases/stairs-02/truth/bpa_spec.json",
+  "noiseSeed": 11,
+  "surfaces": [
+    {"id": "wall_stairs", "originMm": [0, 0, 0], "normal": [1, 0, 0], "up": [0, 1, 0], "right": [0, 0, -1]}
+  ],
+  "patterns": [
+    {
+      "id": "pat_step_wall",
+      "kind": "impact",
+      "surfaceId": "wall_stairs",
+      "sourceId": "src_photo_stairwall",
+      "trueOriginMm": [450, 220, 1650],
+      "_truth": "голова Громова у края первой ступени после падения: он оступился сам",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "stains": [
+        {"id": "sw01", "positionMm": [0, 420, 1500], "widthMm": 3.5},
+        {"id": "sw02", "positionMm": [0, 560, 1900], "widthMm": 3.0},
+        {"id": "sw03", "positionMm": [0, 700, 1350], "widthMm": 2.5},
+        {"id": "sw04", "positionMm": [0, 380, 2150], "widthMm": 4.0},
+        {"id": "sw05", "positionMm": [0, 820, 1750], "widthMm": 2.5},
+        {"id": "sw06", "positionMm": [0, 500, 1100], "widthMm": 3.5},
+        {"id": "sw07", "positionMm": [0, 650, 2400], "widthMm": 3.0},
+        {"id": "sw08", "positionMm": [0, 950, 1450], "widthMm": 2.0},
+        {"id": "sw09", "positionMm": [0, 460, 2600], "widthMm": 4.0}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,615 @@
+{
+  "schemaVersion": 2,
+  "id": "stairs-02",
+  "title": "Лестница",
+  "summary": "После последней пары у нижних ступеней лестницы корпуса Б найден доцент с травмой головы. Он жив, но момент падения не помнит. Нужно проверить версии и показания по материалам дела.",
+  "disclaimer": "Учебное дело. Все лица, организации и события вымышлены. Не является экспертным заключением.",
+  "startClock": "16:00:00",
+  "durationS": 7200,
+  "roomMm": {
+    "width": 2800,
+    "height": 4200,
+    "depth": 6000
+  },
+  "scene": {
+    "mode": "primitives",
+    "splatAsset": null,
+    "meshAsset": null,
+    "controlPoints": []
+  },
+  "furniture": [
+    {
+      "id": "step01",
+      "label": "ступень 1",
+      "minMm": [
+        0,
+        0,
+        1500
+      ],
+      "maxMm": [
+        1400,
+        150,
+        1800
+      ]
+    },
+    {
+      "id": "step02",
+      "label": "ступень 2",
+      "minMm": [
+        0,
+        0,
+        1800
+      ],
+      "maxMm": [
+        1400,
+        300,
+        2100
+      ]
+    },
+    {
+      "id": "step03",
+      "label": "ступень 3",
+      "minMm": [
+        0,
+        0,
+        2100
+      ],
+      "maxMm": [
+        1400,
+        450,
+        2400
+      ]
+    },
+    {
+      "id": "step04",
+      "label": "ступень 4",
+      "minMm": [
+        0,
+        0,
+        2400
+      ],
+      "maxMm": [
+        1400,
+        600,
+        2700
+      ]
+    },
+    {
+      "id": "step05",
+      "label": "ступень 5",
+      "minMm": [
+        0,
+        0,
+        2700
+      ],
+      "maxMm": [
+        1400,
+        750,
+        3000
+      ]
+    },
+    {
+      "id": "step06",
+      "label": "ступень 6",
+      "minMm": [
+        0,
+        0,
+        3000
+      ],
+      "maxMm": [
+        1400,
+        900,
+        3300
+      ]
+    },
+    {
+      "id": "step07",
+      "label": "ступень 7",
+      "minMm": [
+        0,
+        0,
+        3300
+      ],
+      "maxMm": [
+        1400,
+        1050,
+        3600
+      ]
+    },
+    {
+      "id": "step08",
+      "label": "ступень 8",
+      "minMm": [
+        0,
+        0,
+        3600
+      ],
+      "maxMm": [
+        1400,
+        1200,
+        3900
+      ]
+    },
+    {
+      "id": "step09",
+      "label": "ступень 9",
+      "minMm": [
+        0,
+        0,
+        3900
+      ],
+      "maxMm": [
+        1400,
+        1350,
+        4200
+      ]
+    },
+    {
+      "id": "step10",
+      "label": "ступень 10",
+      "minMm": [
+        0,
+        0,
+        4200
+      ],
+      "maxMm": [
+        1400,
+        1500,
+        4500
+      ]
+    },
+    {
+      "id": "landing_top",
+      "label": "верхняя площадка",
+      "minMm": [
+        0,
+        0,
+        4500
+      ],
+      "maxMm": [
+        2800,
+        1500,
+        6000
+      ]
+    },
+    {
+      "id": "rail",
+      "label": "перила",
+      "minMm": [
+        1400,
+        0,
+        1500
+      ],
+      "maxMm": [
+        1460,
+        2400,
+        4500
+      ]
+    },
+    {
+      "id": "door_cloak",
+      "label": "дверь в вестибюль и гардероб",
+      "minMm": [
+        2700,
+        0,
+        300
+      ],
+      "maxMm": [
+        2800,
+        2100,
+        1300
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "gromov",
+      "label": "Громов П. А., доцент (пострадавший)",
+      "kind": "person"
+    },
+    {
+      "id": "kim",
+      "label": "Ким Д. С., студентка",
+      "kind": "person"
+    },
+    {
+      "id": "lapteva",
+      "label": "Лаптева Е. В., гардеробщица",
+      "kind": "person"
+    },
+    {
+      "id": "briefcase",
+      "label": "портфель пострадавшего",
+      "kind": "item",
+      "pointMm": [
+        900,
+        0,
+        900
+      ]
+    },
+    {
+      "id": "glasses",
+      "label": "очки пострадавшего",
+      "kind": "item",
+      "pointMm": [
+        600,
+        150,
+        1700
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "corpus_b",
+      "label": "учебный корпус Б"
+    },
+    {
+      "id": "stairwell",
+      "label": "лестничная клетка",
+      "parentId": "corpus_b",
+      "rectMm": [
+        0,
+        0,
+        2800,
+        6000
+      ]
+    },
+    {
+      "id": "st_bottom",
+      "label": "у нижних ступеней",
+      "parentId": "stairwell",
+      "rectMm": [
+        0,
+        700,
+        1400,
+        2400
+      ],
+      "pointMm": [
+        700,
+        0,
+        1600
+      ]
+    },
+    {
+      "id": "st_flight",
+      "label": "на пролёте",
+      "parentId": "stairwell",
+      "rectMm": [
+        0,
+        2400,
+        1400,
+        4500
+      ],
+      "pointMm": [
+        700,
+        750,
+        3450
+      ]
+    },
+    {
+      "id": "st_top",
+      "label": "на верхней площадке",
+      "parentId": "stairwell",
+      "rectMm": [
+        0,
+        4500,
+        2800,
+        6000
+      ],
+      "pointMm": [
+        1400,
+        1500,
+        5250
+      ]
+    },
+    {
+      "id": "cloakroom",
+      "label": "гардероб",
+      "parentId": "corpus_b"
+    }
+  ],
+  "checkpoints": [],
+  "configs": [],
+  "openings": [],
+  "measures": [],
+  "sources": [
+    {
+      "id": "src_cam_landing",
+      "type": "video",
+      "label": "Запись камеры над верхней площадкой",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0,
+      "caveat": "Видна только верхняя площадка, пролёт и нижние ступени в кадр не попадают"
+    },
+    {
+      "id": "src_call_log",
+      "type": "log",
+      "label": "Журнал поста охраны: вызов скорой в 16:55",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0,
+      "caveat": "Время звонка, а не падения"
+    },
+    {
+      "id": "src_photo_stairwall",
+      "type": "photo",
+      "label": "Фото брызг на стене у нижних ступеней с масштабной линейкой",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_stairs_photos",
+      "type": "photo",
+      "label": "Обзорные фото лестницы, 17:30",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 1.0
+    },
+    {
+      "id": "src_stmt_kim",
+      "type": "statement",
+      "label": "Объяснение Ким Д. С.",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.3
+    },
+    {
+      "id": "src_stmt_lapteva",
+      "type": "statement",
+      "label": "Объяснение Лаптевой Е. В.",
+      "asset": null,
+      "capturedAt": null,
+      "reliabilityWeight": 0.3
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs_gromov_1648",
+      "objectId": "gromov",
+      "placeId": "st_top",
+      "t": 2880,
+      "sourceId": "src_cam_landing",
+      "reviewed": true,
+      "note": "Громов с портфелем проходит верхнюю площадку к лестнице"
+    },
+    {
+      "id": "obs_kim_1652",
+      "objectId": "kim",
+      "placeId": "st_top",
+      "t": 3120,
+      "sourceId": "src_cam_landing",
+      "reviewed": true,
+      "note": "Ким выходит на верхнюю площадку"
+    },
+    {
+      "id": "obs_gromov_1655",
+      "objectId": "gromov",
+      "placeId": "st_bottom",
+      "t": 3300,
+      "sourceId": "src_call_log",
+      "reviewed": true,
+      "note": "Звонящая сообщает: мужчина лежит у нижних ступеней"
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "wall_stairs",
+      "label": "западная стена вдоль пролёта",
+      "originMm": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "right": [
+        0,
+        0,
+        -1
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "id": "pat_step_wall",
+      "label": "брызги на стене у нижних ступеней",
+      "kind": "impact",
+      "surfaceId": "wall_stairs",
+      "sourceId": "src_photo_stairwall"
+    }
+  ],
+  "stains": [
+    {
+      "id": "sw01",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        420.0,
+        1500.0
+      ],
+      "widthMm": 3.4,
+      "lengthMm": 4.0,
+      "directionDeg": 37.2,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw02",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        560.0,
+        1900.0
+      ],
+      "widthMm": 2.9,
+      "lengthMm": 4.0,
+      "directionDeg": 325.0,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw03",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        700.0,
+        1350.0
+      ],
+      "widthMm": 2.4,
+      "lengthMm": 3.9,
+      "directionDeg": 33.4,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw04",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        380.0,
+        2150.0
+      ],
+      "widthMm": 4.0,
+      "lengthMm": 6.1,
+      "directionDeg": 287.8,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw05",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        820.0,
+        1750.0
+      ],
+      "widthMm": 2.5,
+      "lengthMm": 4.2,
+      "directionDeg": 349.5,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw06",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        500.0,
+        1100.0
+      ],
+      "widthMm": 3.6,
+      "lengthMm": 6.0,
+      "directionDeg": 63.1,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw07",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        650.0,
+        2400.0
+      ],
+      "widthMm": 3.1,
+      "lengthMm": 6.5,
+      "directionDeg": 301.3,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw08",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        950.0,
+        1450.0
+      ],
+      "widthMm": 1.9,
+      "lengthMm": 3.9,
+      "directionDeg": 15.3,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    },
+    {
+      "id": "sw09",
+      "surfaceId": "wall_stairs",
+      "positionMm": [
+        0.0,
+        460.0,
+        2600.0
+      ],
+      "widthMm": 4.0,
+      "lengthMm": 9.6,
+      "directionDeg": 283.4,
+      "patternId": "pat_step_wall",
+      "measureErrorMm": 0.2,
+      "directionErrorDeg": 3.0,
+      "sourceId": "src_photo_stairwall",
+      "reviewed": true
+    }
+  ],
+  "samples": [],
+  "labResults": [],
+  "statements": [
+    {
+      "id": "stmt_kim",
+      "speakerId": "kim",
+      "sourceId": "src_stmt_kim",
+      "text": "После пары я пошла к выходу следом за Павлом Андреевичем. Около 16:50 я вышла на площадку второго этажа, он уже спускался внизу с портфелем в руке и за перила не держался. На нижних ступенях он поскользнулся и упал. Кроме нас, на лестнице никого не было."
+    },
+    {
+      "id": "stmt_lapteva",
+      "speakerId": "lapteva",
+      "sourceId": "src_stmt_lapteva",
+      "text": "Я весь вечер была в гардеробе. Около 16:55 услышала грохот, выглянула и увидела его у нижних ступеней. Сразу позвонила на пост, чтобы вызвали скорую. Лестницу мыли незадолго до конца пары."
+    }
+  ],
+  "board": {
+    "threads": [
+      {
+        "id": "th_glasses_wall",
+        "from": "glasses",
+        "to": "pat_step_wall",
+        "kind": "relates",
+        "origin": "human",
+        "status": "confirmed",
+        "note": "Очки лежали на первой ступени под брызгами"
+      }
+    ]
+  }
+}
