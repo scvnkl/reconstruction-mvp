@@ -13,6 +13,7 @@
   },
   "scene": {
     "mode": "primitives",
+    "floor": "tile",
     "splatAsset": null,
     "meshAsset": null,
     "controlPoints": []

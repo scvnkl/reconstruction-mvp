@@ -13,6 +13,7 @@
   },
   "scene": {
     "mode": "primitives",
+    "floor": "parquet",
     "splatAsset": null,
     "meshAsset": null,
     "controlPoints": [],
@@ -38,14 +39,14 @@
       "id": "chair",
       "label": "стул",
       "minMm": [
-        800,
+        750,
         0,
-        1850
+        1450
       ],
       "maxMm": [
-        1250,
+        1200,
         950,
-        2250
+        1850
       ],
       "model": "chair"
     },
