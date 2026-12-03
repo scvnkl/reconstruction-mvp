@@ -301,3 +301,20 @@ def test_exported_schema_is_fresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         assert (committed / f.name).read_text(encoding="utf-8") == f.read_text(encoding="utf-8"), (
             f"{f.name} устарел: выполните python -m contracts.export && (cd web && npm run gen:types)"
         )
+
+
+@pytest.mark.parametrize("case_dir", sorted(p.parent for p in (ROOT / "cases").glob("*/case.json")), ids=lambda d: d.name)
+def test_every_case_and_fixtures_validate(case_dir: Path) -> None:
+    """Каждое учебное дело читается контрактом, а ссылки эталонов указывают на его записи (задание 11)."""
+    from contracts.models import claim_ref_errors
+
+    case = load_case(case_dir / "case.json")
+    claims = case_dir / "fixtures" / "claims.json"
+    if claims.is_file():
+        for t in raw(claims)["tests"]:
+            assert claim_ref_errors(case, CLAIM.validate_python(t["claim"])) == [], t["id"]
+    hyps = case_dir / "fixtures" / "hypotheses.json"
+    if hyps.is_file():
+        for h in raw(hyps)["hypotheses"]:
+            for p in h["predictions"]:
+                assert claim_ref_errors(case, CLAIM.validate_python(p["claim"])) == [], p["id"]

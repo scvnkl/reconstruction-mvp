@@ -1,0 +1,42 @@
+{
+  "_comment": "Эталонные версии и проверки для ACH второго дела (задание 11). Настоящий несчастный случай: версия «несчастный случай» должна оказаться наименее опровергнутой. expect=true: версия предсказывает, что утверждение верно.",
+  "hypotheses": [
+    {
+      "id": "H1",
+      "title": "Несчастный случай: оступился на нижних ступенях",
+      "origin": "human",
+      "predictions": [
+        {"id": "H1p1", "claim": {"kind": "blood_origin", "patternId": "pat_step_wall", "placeId": "st_bottom", "heightMm": [0, 400]}, "expect": true},
+        {"id": "H1p2", "claim": {"kind": "sometime", "objectId": "gromov", "placeId": "st_top", "from": 2700, "to": 3000}, "expect": true},
+        {"id": "H1p3", "claim": {"kind": "at", "objectId": "kim", "placeId": "st_flight", "t": 3120}, "expect": false}
+      ]
+    },
+    {
+      "id": "H2",
+      "title": "Толкнули на пролёте",
+      "origin": "human",
+      "predictions": [
+        {"id": "H2p1", "claim": {"kind": "blood_origin", "patternId": "pat_step_wall", "placeId": "st_flight", "heightMm": [900, 1800]}, "expect": true},
+        {"id": "H2p2", "claim": {"kind": "at", "objectId": "kim", "placeId": "st_flight", "t": 3120}, "expect": true},
+        {"id": "H2p3", "claim": {"kind": "sometime", "objectId": "gromov", "placeId": "st_top", "from": 2700, "to": 3000}, "expect": true}
+      ]
+    }
+  ],
+  "checks": [
+    {"id": "K1", "label": "Камера вестибюля: кто был у нижних ступеней", "options": ["рядом никого", "второй человек рядом"],
+     "outcomes": {"H1": 0, "H2": 1}},
+    {"id": "K2", "label": "Осмотр пола и подошв обуви на нижних ступенях", "options": ["пол мокрый, подошва скользит", "пол сухой"],
+     "outcomes": {"H1": 0, "H2": null}},
+    {"id": "K3", "label": "Судебно-медицинская экспертиза травм", "options": ["одна травма от удара о ступень", "следы толчка или удара"],
+     "outcomes": {"H1": 0, "H2": 1}}
+  ],
+  "expected": {
+    "ach": {
+      "H1": {"inconsistent": 0, "score": 0.0, "cells": {"H1p1": "C", "H1p2": "C", "H1p3": "C"}},
+      "H2": {"inconsistent": 2, "score": 2.0, "cells": {"H2p1": "I", "H2p2": "I", "H2p3": "C"}}
+    },
+    "ranking": ["H1", "H2"],
+    "checksOrder": ["K1", "K3", "K2"],
+    "checksDiagnosticity": {"K1": 1, "K3": 1, "K2": 0}
+  }
+}

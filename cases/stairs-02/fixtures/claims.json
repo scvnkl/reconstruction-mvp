@@ -1,0 +1,37 @@
+{
+  "_comment": "Приёмочные примеры проверки утверждений из показаний для второго дела (задание 11). Противоречий в показаниях нет: это настоящий несчастный случай. Ссылки сравниваются как множества.",
+  "case": "cases/stairs-02/case.json",
+  "tests": [
+    {"id": "S01", "statementId": "stmt_kim", "quote": "Около 16:50 я вышла на площадку второго этажа",
+     "clarified": "«около 16:50» уточнено пользователем как интервал 16:48–16:53",
+     "claim": {"kind": "sometime", "objectId": "kim", "placeId": "st_top", "from": 2880, "to": 3180},
+     "expected": {"status": "supported", "sourceIds": ["src_cam_landing"]}},
+    {"id": "S02", "statementId": "stmt_kim", "quote": "он уже спускался внизу с портфелем в руке",
+     "clarified": "интервал 16:48–16:53, как у S01",
+     "claim": {"kind": "sometime", "objectId": "gromov", "placeId": "stairwell", "from": 2880, "to": 3180},
+     "expected": {"status": "supported", "sourceIds": ["src_cam_landing"]}},
+    {"id": "S03", "statementId": "stmt_lapteva", "quote": "Около 16:55 услышала грохот, выглянула и увидела его у нижних ступеней",
+     "clarified": "«около 16:55» уточнено пользователем как интервал 16:53–16:57",
+     "claim": {"kind": "sometime", "objectId": "gromov", "placeId": "st_bottom", "from": 3180, "to": 3420},
+     "expected": {"status": "supported", "sourceIds": ["src_call_log"]}},
+    {"id": "S04", "statementId": "stmt_lapteva", "quote": "Я весь вечер была в гардеробе",
+     "clarified": "«весь вечер» уточнено пользователем как 16:00–16:55",
+     "claim": {"kind": "throughout", "objectId": "lapteva", "placeId": "cloakroom", "from": 0, "to": 3300},
+     "expected": {"status": "unknown", "sourceIds": []}},
+    {"id": "S05", "statementId": null, "quote": "(проверка иерархии мест) Громов был в корпусе Б в 16:55",
+     "claim": {"kind": "at", "objectId": "gromov", "placeId": "corpus_b", "t": 3300},
+     "expected": {"status": "supported", "sourceIds": ["src_call_log"]}},
+    {"id": "S06", "statementId": null, "quote": "(проверка исключающих зон) Ким была на пролёте в 16:52",
+     "claim": {"kind": "at", "objectId": "kim", "placeId": "st_flight", "t": 3120},
+     "expected": {"status": "contradicted", "sourceIds": ["src_cam_landing"]}},
+    {"id": "S07", "statementId": null, "quote": "(проверка брызг) Источник крови у нижних ступеней на высоте до 40 см",
+     "claim": {"kind": "blood_origin", "patternId": "pat_step_wall", "placeId": "st_bottom", "heightMm": [0, 400]},
+     "expected": {"status": "supported", "sourceIds": ["src_photo_stairwall"]}}
+  ],
+  "expectedUnresolved": [
+    {"statementId": "stmt_kim", "quote": "за перила не держался", "reason": "поза и действие человека схемой не поддерживаются"},
+    {"statementId": "stmt_kim", "quote": "На нижних ступенях он поскользнулся и упал", "reason": "причину падения материалы напрямую не фиксируют; проверяется через брызги и осмотр пола"},
+    {"statementId": "stmt_kim", "quote": "Кроме нас, на лестнице никого не было", "reason": "отсутствие людей на пролёте не проверяется: камера видит только верхнюю площадку"},
+    {"statementId": "stmt_lapteva", "quote": "Лестницу мыли незадолго до конца пары", "reason": "состояние пола схемой не поддерживается; можно назначить осмотр"}
+  ]
+}
