@@ -82,3 +82,15 @@ def test_report_links_lead_to_originals(tmp_path):
     for url in links:
         assert c.get(url).status_code == 200, url
     assert "Сформирован 2026-12-06 00:00 UTC" in md
+
+
+def test_examples_without_answers(tmp_path):
+    c = client(tmp_path)
+    hyp = c.get(f"/api/cases/{LAB}/examples/hypotheses").json()
+    assert [h["id"] for h in hyp["hypotheses"]] == ["H1", "H2", "H3"] and "expected" not in hyp
+    cl = c.get(f"/api/cases/{LAB}/examples/clarifications").json()
+    assert cl and all(x["statementId"] for x in cl) and all("expected" not in x for x in cl)
+    # пример проходит обычные проверки сохранения
+    assert c.put(f"/api/cases/{LAB}/hypotheses", json=hyp).status_code == 200
+    assert c.put(f"/api/cases/{LAB}/clarifications", json=cl).status_code == 200
+    assert c.get("/api/cases/nope/examples/hypotheses").status_code == 404
