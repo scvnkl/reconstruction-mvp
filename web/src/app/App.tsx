@@ -1,9 +1,9 @@
-// Оболочка: вход в дело (список и атлас) и рабочий экран (опись слева, сцена справа).
+// Оболочка: вход в дело (список и атлас) и рабочий экран (доска и опись слева, сцена справа).
 // Дело в адресе (?case=…), назад и вперёд в браузере работают. Переход между экранами — затемнение и наезд.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { SceneView } from "../scene/SceneView";
-import type { CaseSummary, CaseView, Health } from "../types/generated";
+import type { CaseState, CaseSummary, CaseView, Health } from "../types/generated";
 import { CaseBrief } from "./CaseBrief";
 import { StartScreen } from "./StartScreen";
 import { TopBar } from "./TopBar";
@@ -23,6 +23,15 @@ export function App() {
     setViews((all) => ({ ...all, [id]: v }));
     return v;
   }, []);
+
+  /** Решение на доске (нить, раскладка) уже записано сервером: обновляем копию дела, её видят доска и сцена. */
+  const patchState = useCallback(
+    (fn: (s: CaseState) => CaseState) => {
+      if (!current) return;
+      setViews((all) => (all[current] ? { ...all, [current]: { ...all[current], state: fn(all[current].state) } } : all));
+    },
+    [current],
+  );
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth(null));
@@ -62,7 +71,7 @@ export function App() {
       {current ? (
         view ? (
           <div className="workbench">
-            <CaseBrief view={view} />
+            <CaseBrief view={view} onState={patchState} />
             <section className="workbench-scene" aria-label="Сцена">
               <SceneView view={view} />
             </section>

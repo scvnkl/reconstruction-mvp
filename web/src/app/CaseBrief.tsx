@@ -1,7 +1,9 @@
-// Левая колонка рабочего экрана до доски (задание 08): суть дела и опись материалов.
+// Левая колонка рабочего экрана: шапка дела и две вкладки — пробковая доска (задание 08) и опись материалов.
+import { useState } from "react";
 import { mediaUrl } from "../api/client";
+import { Board } from "../board/Board";
 import { ru } from "../scene/units.ts";
-import type { CaseView } from "../types/generated";
+import type { CaseState, CaseView } from "../types/generated";
 
 const TYPE: Record<string, string> = {
   photo: "фото",
@@ -16,7 +18,66 @@ const TYPE: Record<string, string> = {
   other: "материал",
 };
 
-export function CaseBrief({ view }: { view: CaseView }) {
+type Tab = "board" | "inventory";
+
+export function CaseBrief({ view, onState }: { view: CaseView; onState: (fn: (s: CaseState) => CaseState) => void }) {
+  const c = view.case;
+  const [tab, setTab] = useState<Tab>("board");
+  const tabs: [Tab, string][] = [
+    ["board", "Доска"],
+    ["inventory", "Опись"],
+  ];
+  return (
+    <aside className="brief" aria-labelledby="brief-title">
+      <header className="brief-head">
+        <div>
+          <p className="eyebrow label">
+            <span className="rule" aria-hidden="true" /> Дело {c.id}
+          </p>
+          <h1 id="brief-title">
+            {c.title}
+            <span className="brand-dot">.</span>
+          </h1>
+        </div>
+        <div className="brief-tabs" role="tablist" aria-label="Левая панель">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`panel-${id}`}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                  const next = tab === "board" ? "inventory" : "board";
+                  setTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }
+              }}
+              data-testid={`tab-${id}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </header>
+      {tab === "board" ? (
+        <div className="brief-board" role="tabpanel" id="panel-board" aria-labelledby="tab-board">
+          <Board view={view} onState={onState} />
+        </div>
+      ) : (
+        <div className="brief-inventory" role="tabpanel" id="panel-inventory" aria-labelledby="tab-inventory">
+          <Inventory view={view} />
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function Inventory({ view }: { view: CaseView }) {
   const c = view.case;
   const facts: [string, number][] = [
     ["Материалы", c.sources.length],
@@ -26,14 +87,7 @@ export function CaseBrief({ view }: { view: CaseView }) {
     ["Наблюдения", c.observations.length],
   ];
   return (
-    <aside className="brief" aria-labelledby="brief-title">
-      <p className="eyebrow label">
-        <span className="rule" aria-hidden="true" /> Дело {c.id}
-      </p>
-      <h1 id="brief-title">
-        {c.title}
-        <span className="brand-dot">.</span>
-      </h1>
+    <>
       <p className="brief-summary">{c.summary}</p>
       <dl className="brief-facts">
         {facts.map(([k, v]) => (
@@ -78,8 +132,7 @@ export function CaseBrief({ view }: { view: CaseView }) {
           ))}
         </tbody>
       </table>
-      <p className="brief-note">Доска связей появится здесь в задании 08.</p>
       <p className="disclaimer">{c.disclaimer}</p>
-    </aside>
+    </>
   );
 }
