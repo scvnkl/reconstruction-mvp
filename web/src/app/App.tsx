@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { SceneView } from "../scene/SceneView";
 import type { CaseState, CaseSummary, CaseView, Health } from "../types/generated";
+import { Desk } from "../panels/Desk";
+import { useDesk } from "../panels/desk";
 import { CaseBrief } from "./CaseBrief";
 import { StartScreen } from "./StartScreen";
 import { TopBar } from "./TopBar";
@@ -55,7 +57,10 @@ export function App() {
       if (id === current) return;
       if (id && !views[id]) await load(id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
       history.pushState(null, "", id ? `?case=${encodeURIComponent(id)}` : location.pathname);
-      await sceneTransition(() => setCurrent(id));
+      await sceneTransition(() => {
+        setCurrent(id);
+        useDesk.getState().setTab(null);
+      });
     },
     [current, views, load],
   );
@@ -70,12 +75,15 @@ export function App() {
       <TopBar cases={cases} caseId={current} title={view?.case.title ?? null} health={health} onHome={() => go(null)} onOpen={go} />
       {current ? (
         view ? (
-          <div className="workbench">
-            <CaseBrief view={view} onState={patchState} />
-            <section className="workbench-scene" aria-label="Сцена">
-              <SceneView view={view} />
-            </section>
-          </div>
+          <>
+            <div className="workbench">
+              <CaseBrief view={view} onState={patchState} />
+              <section className="workbench-scene" aria-label="Сцена">
+                <SceneView view={view} />
+              </section>
+            </div>
+            <Desk view={view} onState={patchState} />
+          </>
         ) : (
           <main className="workbench-loading" aria-busy="true">
             {error ? `Не удалось открыть дело: ${error}` : "Открываю дело…"}

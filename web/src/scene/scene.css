@@ -62,10 +62,6 @@
 .toggle input { accent-color: var(--color-scan); margin: 0; }
 
 /* Нижняя полоса: момент, часы, версия. */
-.scene-time { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.9fr); gap: var(--space-sm); align-items: center; background: var(--color-scrim); padding: var(--space-xs) var(--space-sm); }
-.scene-time label { display: flex; gap: var(--space-xs); align-items: center; min-width: 0; color: var(--color-stage-muted); }
-.scene-time label > span { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; }
-.scene-time input[type="range"] { flex: 1; min-width: 0; accent-color: var(--color-scan); }
 .scene-clock { font-family: var(--font-serif); font-weight: 400; font-size: var(--text-xl); letter-spacing: -0.03em; color: var(--color-stage-ink); min-width: 4.5ch; text-align: center; }
 .scene-version select {
   flex: 1; min-width: 0; min-height: 32px; padding: 0 var(--space-xs);

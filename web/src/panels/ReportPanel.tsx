@@ -1,0 +1,61 @@
+// Отчёт: собирает сервер (GET /report). Здесь — предпросмотр, «Скачать .md» и «Печать» (PDF из браузера).
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api/client";
+import type { CaseState } from "../types/generated";
+import { Markdown } from "../ui/Markdown";
+
+export function ReportPanel({ caseId, state }: { caseId: string; state: CaseState }) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setText(await api.report(caseId));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [caseId]);
+
+  // Решения эксперта меняют отчёт: пересобираем при каждом изменении состояния дела.
+  useEffect(() => {
+    load();
+  }, [load, state]);
+
+  function download() {
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${caseId}-report.md` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <div className="report">
+      <div className="panel-bar">
+        <button type="button" className="btn btn--primary" onClick={download} disabled={!text} data-testid="report-download">
+          Скачать .md
+        </button>
+        <button type="button" className="btn" onClick={() => print()} disabled={!text} data-testid="report-print">
+          Печать
+        </button>
+        <button type="button" className="btn btn--quiet" onClick={load} disabled={busy}>
+          {busy ? "Собираю…" : "Обновить"}
+        </button>
+        <span className="muted">Для PDF выберите в окне печати «Сохранить как PDF».</span>
+        {error && (
+          <span className="panel-error" role="alert">
+            Отчёт не собран: {error}
+          </span>
+        )}
+      </div>
+      <article className="report-doc" data-testid="report-doc">
+        {text ? <Markdown text={text} /> : <p className="muted">Собираю отчёт…</p>}
+      </article>
+    </div>
+  );
+}

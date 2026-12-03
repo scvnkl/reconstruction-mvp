@@ -53,6 +53,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+const reportPath = (id: string) => `/cases/${encodeURIComponent(id)}/report`;
+/** Адрес отчёта для ссылки «Открыть .md». */
+export const reportUrl = (id: string) => BASE + reportPath(id);
+
 const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
@@ -88,7 +92,15 @@ export const api = {
     put<Record<string, CardPosition>>(`${c(id)}/card-positions`, positions),
   saveClarifications: (id: string, items: Clarification[]) => put<Clarification[]>(`${c(id)}/clarifications`, items),
   runs: (id: string) => request<RunsResponse>(`${c(id)}/runs`),
-  // timeline и report добавляет задание 09
+  /** Учебный пример для показа без модели (fixtures/ дела, без ожидаемых ответов). */
+  exampleHypotheses: (id: string) => request<HypothesesUpdate>(`${c(id)}/examples/hypotheses`),
+  exampleClarifications: (id: string) => request<Clarification[]>(`${c(id)}/examples/clarifications`),
+  /** Отчёт Markdown: собирает сервер из результатов алгоритмов, состояния и журнала. */
+  report: async (id: string): Promise<string> => {
+    const res = await fetch(BASE + reportPath(id));
+    if (!res.ok) throw new ApiError(res.status, res.statusText);
+    return res.text();
+  },
   request,
 };
 

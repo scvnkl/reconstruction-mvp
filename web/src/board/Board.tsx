@@ -8,7 +8,9 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useNodesState,
+  useOnViewportChange,
   useReactFlow,
+  type Viewport,
   ViewportPortal,
   type Connection,
   type NodeMouseHandler,
@@ -38,6 +40,8 @@ import {
 } from "./model.ts";
 
 const nodeTypes = { card: CardNode };
+/** Сторона плитки пробки (web/public/textures/cork.svg) при масштабе 1. */
+const CORK_TILE = 260;
 const edgeTypes = { thread: ThreadEdge };
 
 type PatchState = (fn: (s: CaseState) => CaseState) => void;
@@ -216,6 +220,16 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
       }),
     [threads, visible, b.threadId, pickThread],
   );
+
+  // --- пробка приколота к доске, а не к экрану: фон едет и масштабируется вместе с карточками -----
+  const moveCork = useCallback((vp: Viewport) => {
+    const el = wrapRef.current;
+    if (!el) return;
+    el.style.backgroundPosition = `${vp.x}px ${vp.y}px`;
+    el.style.backgroundSize = `${CORK_TILE * vp.zoom}px ${CORK_TILE * vp.zoom}px`;
+  }, []);
+  useOnViewportChange({ onChange: moveCork });
+  useEffect(() => moveCork(rf.getViewport()), [moveCork, rf, nodes.length]);
 
   // --- первый вид: люди, показания и первая колонка улик в читаемом масштабе -------------------
   const placed = useRef<string | null>(null);

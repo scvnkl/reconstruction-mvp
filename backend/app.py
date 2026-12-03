@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from backend.agents.llm import LlmClient
-from backend.api import analysis, cases, experts, threads
+from backend.api import analysis, cases, examples, experts, report, threads
 from backend.api.deps import get_settings
 from backend.config import Settings
 from backend.storage import Storage
@@ -32,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "available": LlmClient(s).available() if s.llm_enabled else False,
         })
 
-    for module in (cases, threads, experts, analysis):
+    for module in (cases, threads, experts, analysis, report, examples):
         app.include_router(module.router)
 
     _mount_web(app, settings)

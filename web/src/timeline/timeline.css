@@ -1,0 +1,111 @@
+/* Плеер момента под сценой. Статусы различимы без цвета: заливка, штриховка, пустая дорожка с пунктиром. */
+.tl { display: grid; gap: var(--space-2xs); background: var(--color-scrim); padding: var(--space-xs) var(--space-sm) var(--space-2xs); color: var(--color-stage-muted); }
+.tl-row { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.tl-row .scene-version { flex: 1; display: flex; gap: var(--space-xs); align-items: center; min-width: 0; justify-content: flex-end; }
+.tl-row .scene-version > span { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.tl-row .scene-version select { max-width: 260px; }
+
+.tl-controls { display: flex; align-items: center; gap: var(--space-3xs); }
+.tl-btn {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  background: var(--color-stage-2); color: var(--color-stage-ink);
+  border: var(--rule-hair) solid var(--color-stage-line); border-radius: var(--radius); cursor: pointer;
+  transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.tl-btn svg { width: 12px; height: 12px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.tl-btn:hover { border-color: var(--color-scan); }
+.tl-btn--play { width: 36px; background: var(--color-scan); color: var(--color-scan-ink); border-color: var(--color-scan); }
+.tl-btn--play:hover { background: #a6e0f0; }
+.tl-btn:focus-visible, .tl-speed:focus-visible, .tl-anchor:focus-visible { outline: 2px solid var(--color-scan); outline-offset: 2px; }
+.tl-speed {
+  height: 30px; margin-left: var(--space-2xs); padding: 0 var(--space-2xs);
+  background: var(--color-stage-2); color: var(--color-stage-ink);
+  border: var(--rule-hair) solid var(--color-stage-line); border-radius: var(--radius);
+  font: 400 var(--text-xs)/1 var(--font-mono);
+}
+
+/* Дорожка: метки наблюдений сверху, полоса статусов, ползунок поверх полосы, часы снизу. */
+.tl-track { position: relative; display: grid; grid-template-rows: 12px 14px 14px; margin: 0 6px; }
+.tl-anchors { position: relative; }
+.tl-anchor {
+  position: absolute; bottom: 1px; width: 10px; height: 10px; margin-left: -5px; padding: 0;
+  background: var(--color-stage-ink); border: 0; cursor: pointer;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+.tl-anchor[data-reliable="false"] { background: var(--color-stage-muted); }
+.tl-anchor:hover { background: var(--color-scan); }
+
+.tl-band { position: relative; overflow: hidden; border-bottom: var(--rule-hair) dashed var(--color-stage-line); }
+.tl-seg { position: absolute; top: 0; bottom: 0; }
+.tl-seg--known { background: var(--color-scan); }
+.tl-seg--partial {
+  background: repeating-linear-gradient(-45deg, rgb(127 208 232 / 0.75) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1px rgb(127 208 232 / 0.55);
+}
+.tl-seg--unknown { background: transparent; }
+.tl-cursor { position: absolute; top: 4px; height: 24px; width: 2px; margin-left: -1px; background: var(--color-thread); box-shadow: 0 0 0 1px var(--color-stage); pointer-events: none; }
+
+.tl-range {
+  position: absolute; left: 0; right: 0; top: 12px; height: 14px; width: 100%; margin: 0;
+  opacity: 0; cursor: pointer;
+}
+.tl-range:focus-visible + .tl-hours { color: var(--color-scan); }
+.tl-track:has(.tl-range:focus-visible) .tl-band { outline: 2px solid var(--color-scan); outline-offset: 2px; }
+
+.tl-hours { position: relative; }
+.tl-hours span { position: absolute; top: 2px; transform: translateX(-50%); font: 400 var(--text-2xs)/1 var(--font-mono); white-space: nowrap; }
+.tl-hours span:first-child { transform: none; }
+.tl-hours span:last-child { transform: translateX(-100%); }
+
+.tl-row--status { justify-content: space-between; gap: var(--space-xs) var(--space-md); flex-wrap: wrap; }
+.tl-status { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; margin: 0; flex: 1 1 260px; color: var(--color-stage-ink); font-size: var(--text-xs); }
+.tl-status b { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; white-space: nowrap; }
+.tl-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-legend { display: flex; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; font: 400 var(--text-2xs)/1.5 var(--font-mono); white-space: nowrap; }
+.tl-legend li { display: flex; align-items: center; gap: var(--space-2xs); }
+.tl-swatch { position: relative; display: inline-block; flex: none; width: 18px; height: 9px; }
+.tl-swatch.tl-seg--unknown { border-bottom: var(--rule-hair) dashed var(--color-stage-line); box-shadow: inset 0 0 0 1px rgb(133 124 111 / 0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-btn { transition: none; }
+}
+
+/* Шкала времени в нижней панели (бумага). Пропуск — серая штриховка, наблюдение — значок материала, версия — пунктирная полоса. */
+.tracks { display: grid; gap: var(--space-xs); }
+.tracks-legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); color: var(--color-muted); font-size: var(--text-xs); }
+.tracks-legend span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.tracks-key { display: inline-block; width: 22px; height: 12px; }
+.tracks-key--point { width: 12px; border-radius: 50%; background: var(--color-ink); }
+.tracks-key--gap { background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); border: 1px solid var(--color-line); }
+.tracks-key--version { background: color-mix(in oklab, var(--color-red) 16%, transparent); border: 1px dashed var(--color-red); }
+.tracks-grid { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: var(--space-sm); }
+.tracks-names, .tracks-lanes { display: grid; grid-auto-rows: 28px; row-gap: 4px; }
+.tracks-lanes { position: relative; margin-right: 18px; }
+.tracks-names > :first-child, .tracks-lanes > :first-child { height: 14px; align-self: center; }
+.tracks-name { display: block; overflow: hidden; padding: 0; background: none; border: 0; color: var(--color-ink); font-size: var(--text-sm); line-height: 28px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tracks-name[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--color-red); padding-left: 6px; }
+.tracks-name--sum { font: 400 var(--text-2xs)/14px var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-muted); }
+.tracks-lane { position: relative; border-bottom: 1px solid var(--color-line); cursor: crosshair; }
+.tracks-lane--sum { border: 1px solid var(--color-line); }
+.tracks-lane--sum .tl-seg--known { background: var(--color-ink); }
+.tracks-lane--sum .tl-seg--partial { background: repeating-linear-gradient(-45deg, var(--color-ink) 0 1.5px, transparent 1.5px 5px); box-shadow: none; }
+.tracks-gap { position: absolute; top: 9px; height: 10px; background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); }
+.tracks-version {
+  position: absolute; top: 2px; height: 24px; min-width: 10px; overflow: hidden; padding: 0 6px;
+  background: color-mix(in oklab, var(--color-red) 14%, transparent); border: 1px dashed var(--color-red); color: var(--color-red);
+  font: 400 var(--text-2xs)/22px var(--font-mono); letter-spacing: 0.04em; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto;
+}
+.tracks-version[data-how="at"] { width: 10px; padding: 0; margin-left: -5px; font-size: 0; }
+.tracks-point {
+  position: absolute; top: 3px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; padding: 0;
+  background: var(--color-ink); color: var(--color-paper); border: 2px solid var(--color-paper); border-radius: 50%;
+}
+.tracks-point svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.tracks-point[data-reviewed="false"] { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-ink); border-style: dashed; }
+.tracks-point:hover, .tracks-point:focus-visible { background: var(--color-red); }
+.tracks-axis { position: relative; height: 16px; }
+.tracks-axis span { position: absolute; top: 0; transform: translateX(-50%); color: var(--color-muted); font: 400 var(--text-2xs)/16px var(--font-mono); white-space: nowrap; }
+.tracks-axis span:first-child { transform: none; }
+.tracks-axis span:last-child { transform: translateX(-100%); }
+.tracks-cursor { position: absolute; top: 0; bottom: 16px; z-index: 3; width: 2px; margin-left: -1px; background: var(--color-red); pointer-events: none; }
+.tracks-cursor span { position: absolute; bottom: -16px; left: -18px; padding: 0 3px; background: var(--color-red); color: var(--color-red-ink); font: 400 var(--text-2xs)/14px var(--font-mono); }

@@ -26,6 +26,7 @@ import { C } from "./palette";
 import { ScanMesh, ScanSplat, type Pick } from "./ScanAsset";
 import { sourcesFor } from "./sources";
 import { TimeLayer } from "./TimeLayer";
+import { TimelineBar } from "../timeline/TimelineBar";
 import { ALIGN_TARGET_MM, align, type Alignment } from "./umeyama.ts";
 import { MM, clockAt, ru } from "./units.ts";
 import "./scene.css";
@@ -187,9 +188,6 @@ export function SceneView({ view }: { view: CaseView }) {
   const markers = useMemo(() => evidenceMarkers(c), [c]);
   const offscene = observationsNear(c, store.t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
-  const maxT =
-    c.durationS ??
-    Math.max(3600, ...c.observations.map((o) => (o.t ?? 0) + 600));
 
   async function loadBpa() {
     setBusy(true);
@@ -321,22 +319,7 @@ export function SceneView({ view }: { view: CaseView }) {
       </div>
 
       <div className="scene-hud bottom">
-        <div className="scene-time">
-          <label className="scene-time-slider">
-            <span>Момент</span>
-            <input
-              type="range"
-              min={0}
-              max={maxT}
-              step={30}
-              value={store.t ?? 0}
-              onChange={(e) => store.setT(Number(e.target.value))}
-              aria-label="Момент времени"
-            />
-          </label>
-          <strong className="scene-clock num" aria-live="polite">
-            {store.t === null ? "--:--" : clockAt(c.startClock, store.t)}
-          </strong>
+        <TimelineBar c={c}>
           <label className="scene-version">
             <span>Версия</span>
             <select value={store.selectedHypothesisId ?? ""} onChange={(e) => store.selectHypothesis(e.target.value || null)}>
@@ -348,7 +331,7 @@ export function SceneView({ view }: { view: CaseView }) {
               ))}
             </select>
           </label>
-        </div>
+        </TimelineBar>
         {offscene.length > 0 && (
           <div className="offscene" data-testid="offscene">
             <span>Вне сцены:</span>
