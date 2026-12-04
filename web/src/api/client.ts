@@ -1,6 +1,9 @@
 // Единый API-клиент. Все запросы интерфейса идут только через него.
 // Типы — из src/types/generated.ts (npm run gen:types), руками их не дублируем.
 import type {
+  AgentEvent,
+  ClientErrorAck,
+  ClientErrorReport,
   AchMatrix,
   PhysicsReport,
   BpaRequest,
@@ -24,6 +27,7 @@ import type {
   ThreadUpdate,
   VersionReview,
 } from "../types/generated";
+import { parseSse } from "./sse.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -55,6 +59,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/**
+ * Потоковый вызов агента: события (этапы, текст модели, решение стража) уходят в onEvent по мере прихода,
+ * итог — как у обычного метода. Сервер без потокового метода (старый) — обычный запрос, текст придёт разом.
+ */
+async function stream<T>(path: string, body: unknown, onEvent: (e: AgentEvent) => void, fallback: () => Promise<T>): Promise<T> {
+  const res = await fetch(BASE + path + "/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 404 || res.status === 405 || !res.body) return fallback();
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const parsed = parseSse(buffer + value);
+    buffer = parsed.rest;
+    for (const ev of parsed.events) {
+      if (ev.type === "result") return ev.data as T;
+      if (ev.type === "error") throw new ApiError(ev.status ?? 500, ev.detail ?? "ошибка сервера");
+      onEvent(ev);
+    }
+  }
+  throw new ApiError(502, "поток оборвался до итога");
+}
+
 const reportPath = (id: string) => `/cases/${encodeURIComponent(id)}/report`;
 /** Адрес отчёта для ссылки «Открыть .md». */
 export const reportUrl = (id: string) => BASE + reportPath(id);
@@ -75,8 +107,18 @@ export const api = {
   parseStatement: (id: string, statementId: string) =>
     post<ParseResponse>(`${c(id)}/statements/${encodeURIComponent(statementId)}/parse`),
   proposeHypotheses: (id: string) => post<DetectiveResponse>(`${c(id)}/detective/propose`),
+  /** То же потоком: текст модели виден по мере генерации. */
+  proposeHypothesesLive: (id: string, onEvent: (e: AgentEvent) => void) =>
+    stream<DetectiveResponse>(`${c(id)}/detective/propose`, undefined, onEvent, () => api.proposeHypotheses(id)),
   // Сверка версии с уликами: вывод алгоритма есть всегда, мнение ИИ — отдельно и только если модель доступна
   reviewVersion: (id: string, hypothesisId: string) => post<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }),
+  reviewVersionLive: (id: string, hypothesisId: string, onEvent: (e: AgentEvent) => void) =>
+    stream<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }, onEvent, () => api.reviewVersion(id, hypothesisId)),
+  /** Ошибка интерфейса — в журнал сервера (var/logs/nit.log). Сама отправка ошибок не порождает. */
+  reportError: (r: ClientErrorReport) =>
+    fetch(BASE + "/logs/client", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r), keepalive: true })
+      .then((res) => (res.ok ? (res.json() as Promise<ClientErrorAck>) : null))
+      .catch(() => null),
 
   // Проверка утверждений: Claim с секундами или ClaimDraft со временем «ЧЧ:ММ» (переводит сервер)
   checkClaims: (id: string, claims: unknown[]) => post<ClaimCheckResponse>(`${c(id)}/claims/check`, { claims }),

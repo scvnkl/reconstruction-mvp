@@ -1,0 +1,21 @@
+/* Телетайп агента: лента пишущей машинки на тёмном стекле сцены — моноширинный текст, каретка, рамка из ASCII. */
+.tty {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 260px; min-height: 140px;
+  background: var(--color-stage); color: var(--color-stage-ink);
+  border: var(--rule-hair, 1px) solid var(--color-stage-line); border-radius: var(--radius, 2px);
+  font: 400 var(--text-xs)/1.45 var(--font-mono);
+}
+.tty-head { display: flex; align-items: center; gap: 0; padding: 6px 10px 2px; color: var(--color-stage-muted); white-space: nowrap; overflow: hidden; }
+.tty-rule { flex: 1; min-width: 1ch; height: 1px; margin: 0 2px; border-top: 1px dashed var(--color-stage-line); }
+.tty-body { overflow-y: auto; padding: 4px 10px 8px; scrollbar-width: thin; }
+.tty-line { margin: 0; color: var(--color-stage-muted); }
+.tty-line--ok { color: var(--color-scan); }
+.tty-line--bad { color: #f0a08a; }
+.tty-think { margin: 6px 0 0; color: var(--color-stage-muted); opacity: .75; font-style: italic; white-space: pre-wrap; word-break: break-word; }
+.tty-answer { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; }
+.tty-caret { margin-left: 1px; animation: tty-blink 1s steps(1) infinite; color: var(--color-scan); }
+@keyframes tty-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tty-caret { animation: none; } }
+.tty-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border-top: 1px dashed var(--color-stage-line); color: var(--color-stage-ink); }
+.tty-foot b { color: var(--color-scan); font-weight: 500; }
+.tty[data-running="false"] .tty-head { color: var(--color-stage-ink); }
