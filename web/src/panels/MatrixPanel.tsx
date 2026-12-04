@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { useScene } from "../state/scene";
-import type { AchCell, AchMatrix, Case, CaseState, Hypothesis, Prediction, RankedCheck } from "../types/generated";
-import { describeClaim, MARK, num, RESULT } from "../ui/labels";
+import type { AchCell, AchMatrix, Case, CaseState, EventPlan, Hypothesis, PhysicsReport, Prediction, RankedCheck } from "../types/generated";
+import { describeClaim, MARK, num, PHYS_BASIS, PHYS_VERDICT, RESULT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
 
@@ -17,6 +17,7 @@ interface Line {
 
 export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; onState: (fn: (s: CaseState) => CaseState) => void }) {
   const [ach, setAch] = useState<AchMatrix | null>(null);
+  const [phys, setPhys] = useState<PhysicsReport | null>(null);
   const [pick, setPick] = useState<{ line: string; h: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -27,6 +28,8 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   useEffect(() => {
     if (!state.hypotheses.length) return setAch(null);
     api.ach(c.id).then(setAch, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    // физика — отдельный расчёт сервера: без неё матрица работает как раньше
+    api.physics(c.id).then(setPhys, () => setPhys(null));
   }, [c.id, state.hypotheses]);
 
   const hyp = useMemo(() => new Map(state.hypotheses.map((h) => [h.id, h])), [state.hypotheses]);
@@ -100,6 +103,8 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     );
 
   const picked = pick && lines.find((l) => l.key === pick.line)?.by[pick.h];
+  const plan = (id: string) => phys?.plans.find((p) => p.hypothesisId === id);
+  const pickedPlan = pick?.line === PHYS ? plan(pick.h) : undefined;
   return (
     <div className="ach" data-testid="ach">
       {bar}
@@ -153,6 +158,34 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
                 })}
               </tr>
             ))}
+            {phys && (
+              <tr className="ach-phys">
+                <th scope="row">
+                  Физика события <span className="muted">— алгоритм: можно ли так физически</span>
+                </th>
+                {order.map((id) => {
+                  const p = plan(id);
+                  if (!p) return <td key={id} className="ach-none">—</td>;
+                  const v = PHYS_VERDICT[p.verdict];
+                  const on = pick?.line === PHYS && pick.h === id;
+                  return (
+                    <td key={id}>
+                      <button
+                        type="button"
+                        className={`ach-cell ach-cell--phys ach-cell--${p.verdict}`}
+                        aria-pressed={on}
+                        onClick={() => setPick(on ? null : { line: PHYS, h: id })}
+                        aria-label={`${id}: физика — ${v.text}. Подробнее`}
+                        data-phys={id}
+                      >
+                        <Status tone={v.tone} text={v.text} />
+                        <small>{p.mechanism ? p.mechanismLabel : "механизм не определён"}</small>
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr>
@@ -174,7 +207,16 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
         </table>
         {ach?.tie && <p className="muted">Первые места делят несколько версий: наименее опровергнутую выделить нельзя.</p>}
         <p className="muted ach-hint">Счёт — сумма весов опровергающих улик: чем меньше, тем меньше версию опровергают материалы. Это не вероятность.</p>
+        {!!phys?.facts.length && (
+          <div className="ach-facts" data-testid="physics-facts">
+            <b>По уликам, без версий:</b>
+            {phys.facts.map((f) => (
+              <p key={f.patternId}>{f.text}</p>
+            ))}
+          </div>
+        )}
       </div>
+      {pickedPlan && <PhysicsDetail c={c} p={pickedPlan} title={hyp.get(pickedPlan.hypothesisId)?.title} />}
       {picked && pick && (
         <aside className="ach-detail" aria-live="polite" data-testid="cell-detail">
           <h3>
@@ -194,6 +236,50 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
         </aside>
       )}
     </div>
+  );
+}
+
+/** Строка физики в матрице: ключ, не совпадающий ни с одним утверждением. */
+const PHYS = "physics";
+
+/** Физика события версии: механизм, итог и каждая проверка — с основанием и материалами. */
+function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string }) {
+  const v = PHYS_VERDICT[p.verdict];
+  return (
+    <aside className="ach-detail" aria-live="polite" data-testid="physics-detail">
+      <h3>{p.hypothesisId} · физика события</h3>
+      {title && <p className="muted">{title}</p>}
+      <p>
+        <Status tone={v.tone} text={v.text} />{" "}
+        {p.mechanism ? (
+          <>
+            механизм: {p.mechanismLabel}
+            {!p.explicit && <span className="muted"> (версия его не назвала — выведен по месту и позе)</span>}
+          </>
+        ) : (
+          "механизм не определён: в версии нет места удара"
+        )}
+      </p>
+      <ul className="phys-checks">
+        {p.checks.map((k) => (
+          <li key={k.id} data-check={k.id}>
+            <div className="phys-head">
+              <b>{k.label}</b> <Status {...RESULT[k.status]} /> <span className="phys-basis">{PHYS_BASIS[k.basis]}</span>
+            </div>
+            <p>{k.reason}</p>
+            {!!k.sourceIds.length && <SourceChips c={c} ids={k.sourceIds} />}
+          </li>
+        ))}
+      </ul>
+      {!!p.notes.length && (
+        <ul className="muted phys-notes">
+          {p.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      <p className="muted">«По уликам» — проверено расчётом брызг и наблюдениями; «по словам версии» — версия так утверждает, физика говорит лишь, возможно ли это.</p>
+    </aside>
   );
 }
 
