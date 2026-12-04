@@ -4,6 +4,7 @@
     {
       "id": "H1",
       "title": "Несчастный случай: падение со стремянки",
+      "narrative": "Лебедев полез на стремянку за коробкой с верхней полки, стремянка пошатнулась, он упал назад и ударился головой.",
       "origin": "human",
       "predictions": [
         {"id": "H1p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_ladder", "heightMm": [0, 500]}, "expect": true},
@@ -14,6 +15,7 @@
     {
       "id": "H2",
       "title": "Нападение у стола и инсценировка падения",
+      "narrative": "Лебедева ударили, когда он сидел за рабочим столом, а потом опрокинули стремянку, чтобы было похоже на падение.",
       "origin": "human",
       "predictions": [
         {"id": "H2p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_desk", "heightMm": [900, 1400]}, "expect": true},
@@ -25,6 +27,7 @@
     {
       "id": "H3",
       "title": "Нападение постороннего, проникшего через окно",
+      "narrative": "Посторонний залез через окно, открытое на проветривание, ударил Лебедева у стола и ушёл тем же путём.",
       "origin": "human",
       "predictions": [
         {"id": "H3p1", "claim": {"kind": "blood_origin", "patternId": "pat_wall_impact", "placeId": "lab_desk", "heightMm": [900, 1400]}, "expect": true},
@@ -51,6 +54,7 @@
     },
     "ranking": ["H2", "H3", "H1"],
     "checksOrder": ["K1", "K2", "K3", "K4"],
-    "checksDiagnosticity": {"K1": 3, "K2": 2, "K3": 1, "K4": 0}
+    "checksDiagnosticity": {"K1": 3, "K2": 2, "K3": 1, "K4": 0},
+    "review": {"H1": "inconsistent", "H2": "consistent", "H3": "inconsistent"}
   }
 }

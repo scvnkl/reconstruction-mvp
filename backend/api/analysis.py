@@ -1,4 +1,5 @@
-"""Проверка утверждений, принятые версии, матрица ACH, физика событий и «что проверить дальше». Только алгоритм, без модели."""
+"""Проверка утверждений, принятые версии, матрица ACH, физика событий, сверка версий с уликами и «что проверить дальше».
+Только алгоритм, без модели."""
 from __future__ import annotations
 
 from typing import Any
@@ -7,14 +8,16 @@ from fastapi import APIRouter, Depends
 from pydantic import TypeAdapter, ValidationError
 
 from backend.api.deps import case_or_404, get_storage, unprocessable
+from backend.api.names import Names
 from backend.rules.ach import build_matrix
 from backend.rules.events import build_report
 from backend.rules.next_checks import rank_checks
+from backend.rules.review import server_reviews
 from backend.rules.verifier import RuleContext, check_claim
 from backend.storage import Storage
 from contracts import (
-    AchMatrix, Case, Claim, ClaimCheckItem, ClaimCheckRequest, ClaimCheckResponse, ClaimDraft, HypothesesUpdate,
-    PhysicsReport, RankedCheck, claim_from_draft, claim_ref_errors,
+    AchMatrix, Case, Claim, ClaimCheckItem, ClaimCheckRequest, ClaimCheckResponse, ClaimDraft, Hypothesis,
+    HypothesesUpdate, PhysicsReport, RankedCheck, VersionReview, claim_from_draft, claim_ref_errors,
 )
 from contracts.timeutil import NeedsClarification, TimeOutOfScene
 
@@ -122,6 +125,19 @@ def get_physics(case_id: str, storage: Storage = Depends(get_storage)) -> Physic
     case = case_or_404(storage, case_id)
     state = storage.load_state(case_id)
     return build_report(case, state.hypotheses)
+
+
+def version_reviews(case: Case, hypotheses: list[Hypothesis]) -> list[VersionReview]:
+    """Вывод алгоритма по каждой версии: матрица ACH и физика события вместе. Без модели, детерминированно."""
+    return server_reviews(hypotheses, build_matrix(case, hypotheses, RuleContext()), build_report(case, hypotheses),
+                          Names(case).claim)
+
+
+@router.get("/reviews", response_model=list[VersionReview], response_model_by_alias=True)
+def get_reviews(case_id: str, storage: Storage = Depends(get_storage)) -> list[VersionReview]:
+    """Сверка каждой принятой версии с уликами — только алгоритм. Мнение ИИ — POST detective/review."""
+    case = case_or_404(storage, case_id)
+    return version_reviews(case, storage.load_state(case_id).hypotheses)
 
 
 @router.get("/next-checks", response_model=list[RankedCheck], response_model_by_alias=True)
