@@ -1,6 +1,7 @@
-/* Токены «Нити» по комплекту «Атлас улик» (docs/ascii-etudes.md): светлая бумага досье с зерном,
- * засечный заголовок, моноширинные пометы, тёплый красный — нити и выбор, холодный голубой — рабочая область сцены.
- * Тёмная «пробковая» табличка (stage) — для сцены и этюдов. Шрифты из npm, работают офлайн. */
+/* Токены «Нити», версия «Протокол»: интерфейс как лабораторный прибор и протокол осмотра.
+ * Опора — реальная практика: схема места происшествия на миллиметровке, жёлтые нумерованные метки улик,
+ * масштабная линейка на каждом снимке. Цвет несёт смысл: графит — действие, жёлтый — улика и её номер,
+ * синие чернила — подтверждено человеком, красный — только кровь, нити брызг и «против». Шрифты из npm, офлайн. */
 :root {
   color-scheme: light;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
@@ -10,24 +11,34 @@
   --container: 1512px; --gutter: clamp(20px, 4.7vw, 64px);
   --z-raised: 10; --z-hud: 30; --z-card: 31;
 
-  /* бумага досье */
-  --color-paper: #f5f0e5; --color-paper-2: #ede5d6; --color-paper-3: #e3d8c4; --color-grain: #9b836824;
-  --color-ink: #26251f; --color-muted: #635e53; --color-line: #c7beb0; --color-line-2: #989083;
-  --color-red: #a63626; --color-red-ink: #fff5ea; --color-pencil: #aa8b64;
-  --color-focus: #2d7577; --color-error: #a63626; --color-success: #3f6b45;
+  /* бланк протокола: холодный лабораторный белый, графит, стальные риски */
+  --color-paper: #f3f4f1; --color-paper-2: #e7e9e5; --color-paper-3: #d9ddd8; --color-grain: transparent;
+  --color-sheet: #ffffff;
+  --color-ink: #1c2126; --color-muted: #56606a; --color-line: #cfd4d2; --color-line-2: #97a0a6;
+  /* действие и выбор — графит; «против» (опровергает, противоречит, ошибка) — сигнальный красный */
+  --color-accent: #1c2126; --color-accent-ink: #ffffff;
+  --color-red: #b3261e; --color-red-ink: #ffffff; --color-pencil: #6f7a82;
+  /* жёлтая метка улики (как нумерованные таблички на месте происшествия) и синие чернила подтверждения */
+  --color-marker: #f2c200; --color-marker-ink: #1c2126;
+  --color-confirm: #1f4fa3;
+  --color-focus: #1f4fa3; --color-error: #b3261e; --color-success: #2b6a4e;
+  /* миллиметровка: тонкая сетка 1 мм и жирная 10 мм (масштаб — 4 px на мм бумаги) */
+  --color-mm: #d6e2dc; --color-mm-major: #b9ccc2;
 
-  /* тёмная табличка: сцена и этюды */
-  --color-stage: #1d1b19; --color-stage-2: #2a2622; --color-stage-3: #3a342d; --color-stage-grain: #b28a521c;
-  --color-stage-ink: #e9dcc4; --color-stage-muted: #a89a83; --color-stage-line: #857c6f;
-  --color-scan: #7fd0e8; --color-scan-ink: #102126;
-  --color-thread: #e0402c;
-  --color-stated: #d9b46a; /* люди «со слов» в сцене */
-  --color-scrim: rgb(29 27 25 / 0.84); --color-scrim-strong: rgb(29 27 25 / 0.95);
+  /* графитовое стекло прибора: сцена и лента */
+  --color-stage: #1b2025; --color-stage-2: #232a30; --color-stage-3: #313a42; --color-stage-grain: transparent;
+  --color-stage-ink: #e6eaec; --color-stage-muted: #9aa6ae; --color-stage-line: #56626b;
+  --color-scan: #9cc7db; --color-scan-ink: #12202a;
+  --color-thread: #d23a2a;
+  --color-stated: #c9a54a; /* люди «со слов» в сцене */
+  --color-scrim: rgb(27 32 37 / 0.86); --color-scrim-strong: rgb(27 32 37 / 0.96);
 
+  /* интерфейс — Golos (шрифт госуслуг: официальный, ровный), номера и измерения — PT Mono,
+     засечки PT Serif — только в отчёте: он оформлен как документ */
   --font-serif: "PT Serif", Georgia, "Times New Roman", serif;
   --font-body: "Golos Text Variable", system-ui, sans-serif;
   --font-mono: "PT Mono", "Courier New", monospace;
-  --tracking-display: -0.055em; --tracking-label: 0.11em;
+  --tracking-display: -0.02em; --tracking-label: 0;
   --radius: 0; --rule-hair: 1px;
-  --shadow-plate: 0 2px 0 #84786a;
+  --shadow-plate: 0 1px 0 #97a0a6;
 }

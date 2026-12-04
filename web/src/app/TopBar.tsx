@@ -1,4 +1,4 @@
-// Шапка досье: марка «нить.» ведёт к списку дел, переключатель дела, состояние модели ИИ.
+// Шапка: марка «Нить» ведёт к реестру дел, переключатель дела, состояние модели ИИ.
 import type { CaseSummary, Health } from "../types/generated";
 
 type RoleState = { provider?: string; model?: string; available?: boolean };
@@ -34,12 +34,10 @@ export function TopBar({
   return (
     <header className="mast">
       <button type="button" className="brand" onClick={onHome} aria-label="Нить: к списку дел">
-        <span className="knot" aria-hidden="true">
-          ⌁
-        </span>
-        нить<span className="brand-dot">.</span>
+        <span className="brand-mark" aria-hidden="true" />
+        Нить
       </button>
-      <span className="mast-label label">Бюро реконструкции</span>
+      <span className="mast-label label">Реконструкция событий по материалам дела</span>
       {caseId && (
         <label className="case-switch">
           <span className="visually-hidden">Дело</span>

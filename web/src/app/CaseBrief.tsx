@@ -24,7 +24,7 @@ export function CaseBrief({ view, onState }: { view: CaseView; onState: (fn: (s:
   const c = view.case;
   const [tab, setTab] = useState<Tab>("board");
   const tabs: [Tab, string][] = [
-    ["board", "Доска"],
+    ["board", "Схема связей"],
     ["inventory", "Опись"],
   ];
   return (
@@ -32,12 +32,9 @@ export function CaseBrief({ view, onState }: { view: CaseView; onState: (fn: (s:
       <header className="brief-head">
         <div>
           <p className="eyebrow label">
-            <span className="rule" aria-hidden="true" /> Дело {c.id}
+            Дело <span className="code">{c.id.toUpperCase()}</span>
           </p>
-          <h1 id="brief-title">
-            {c.title}
-            <span className="brand-dot">.</span>
-          </h1>
+          <h1 id="brief-title">{c.title}</h1>
         </div>
         <div className="brief-tabs" role="tablist" aria-label="Левая панель">
           {tabs.map(([id, label]) => (
