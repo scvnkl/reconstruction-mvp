@@ -114,3 +114,18 @@ def test_report_has_physics_of_each_version(tmp_path):
     h1 = next(x for x in phys.splitlines() if x.startswith("| H1: "))
     assert "Высота головы при ударе" in h1 and "Досягаемость" in h1
     assert "по уликам" in phys and "по словам версии" in phys
+
+
+def test_report_has_review_of_each_version(tmp_path):
+    """Сверка версий с уликами в отчёте: слова криминалиста, итог алгоритма и где именно версия расходится с уликами."""
+    c = client(tmp_path)
+    load_fixtures(c)
+    md = c.get(f"/api/cases/{LAB}/report").text
+    rev = md.split("### Сверка версий с уликами (алгоритм)")[1].split("## 5.")[0]
+    words = {"consistent": "согласуется с уликами", "gaps": "не хватает данных", "inconsistent": "не согласуется с уликами"}
+    for r in c.get(f"/api/cases/{LAB}/reviews").json():
+        row = next(x for x in rev.splitlines() if x.startswith(f"| {r['hypothesisId']}: "))
+        assert f"**{words[r['server']['verdict']]}**" in row and f"| {len(r['server']['wrong'])} |" in row
+    assert "полез на стремянку" in rev and "Где версия H1 расходится с уликами:" in rev
+    assert "Где версия H2" not in rev     # у согласующейся версии расхождений нет
+

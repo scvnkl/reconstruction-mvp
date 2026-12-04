@@ -14,6 +14,7 @@ from fastapi.responses import PlainTextResponse
 from backend.agents import audit
 from backend.agents.prompts import PROMPTS_DIR, load_prompt
 from backend.api.deps import case_or_404, get_settings, get_storage
+from backend.api.analysis import version_reviews
 from backend.api.experts import _chem_results
 from backend.api.names import TEST, Names, _num
 from backend.config import Settings
@@ -246,6 +247,27 @@ def _physics_section(case: Case, state: CaseState, n: Names) -> list[str]:
     return out
 
 
+REVIEW_VERDICT = {"consistent": "согласуется с уликами", "gaps": "не хватает данных", "inconsistent": "не согласуется с уликами"}
+
+
+def _review_section(case: Case, state: CaseState) -> list[str]:
+    """Итог сверки каждой версии с уликами — алгоритм: матрица и физика вместе. Мнение ИИ сюда не входит: это подсказка."""
+    out = ["### Сверка версий с уликами (алгоритм)", "", "| Версия | Слова криминалиста | Итог | Расхождений |", "|---|---|---|---|"]
+    hyp = {h.id: h for h in state.hypotheses}
+    reviews = version_reviews(case, state.hypotheses)
+    for r in reviews:
+        out.append(f"| {r.hypothesisId}: {_cell(r.title)} | {_cell(hyp[r.hypothesisId].narrative or '—')} "
+                   f"| **{REVIEW_VERDICT[r.server.verdict]}** | {len(r.server.wrong)} |")
+    out.append("")
+    for r in reviews:
+        if r.server.wrong:
+            out += [f"Где версия {r.hypothesisId} расходится с уликами:", ""]
+            out += [f"- {w.text}" for w in r.server.wrong]
+            out.append("")
+    return out + ["«Согласуется» ставится, только если что-то подтверждено материалами, а не словами версии. "
+                  "Мнение ИИ-детектива — в интерфейсе, по кнопке «Спросить ИИ»; в отчёт оно не входит.", ""]
+
+
 def _checks_section(state: CaseState) -> list[str]:
     out = ["## 5. Что проверить дальше", ""]
     ranked = rank_checks(state.hypotheses, state.checks)
@@ -319,6 +341,7 @@ def build_report(case: Case, state: CaseState, settings: Settings, runs: list[di
         *_claims_section(case, state, n, rules),
         *_ach_section(case, state, n, rules),
         *(_physics_section(case, state, n) if state.hypotheses else []),
+        *(_review_section(case, state) if state.hypotheses else []),
         *_checks_section(state),
         *_limits_section(case, limits),
         *_journal_section(settings, runs, events),
