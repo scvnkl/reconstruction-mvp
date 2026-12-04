@@ -752,6 +752,7 @@ function figureOf(r: Reenactment, g: NavGrid, a: Actor, seg: Segment, at: number
       strideMm: 0,
       title: `${a.name} · ${r.hypothesisId}`,
       note: `${seg.note} — по версии «${hTitle}»`,
+      doing: seg.note,
       weapon: a.weapon,
     };
     const act = (kind: ActionKind) => ({ kind, k });

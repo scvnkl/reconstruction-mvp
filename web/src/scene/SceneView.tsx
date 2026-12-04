@@ -16,10 +16,13 @@ import { mediaUrl } from "../api/client";
 import { useScene } from "../state/scene";
 import type { CaseView } from "../types/generated";
 import { evidenceMarkers } from "./caseGeometry.ts";
+import { AfterFirstFrame } from "./AfterFirstFrame";
 import { CameraRig } from "./CameraRig";
 import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
 import { ExpertLayer } from "./ExpertLayer";
+import { showOnPlan } from "../workspace/placeSwitch";
 import { Markers } from "./Markers";
+import { PersonLabels } from "./PersonLabels";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
@@ -30,17 +33,6 @@ import { ALIGN_TARGET_MM, align, type Alignment } from "./umeyama.ts";
 import { MM, ru } from "./units.ts";
 import type { Reconstruction } from "./useReconstruction";
 import "./scene.css";
-
-/** Слои с подписями (drei Html) монтируются после первого кадра: до этого холст ещё не в документе,
- * и первая подпись теряла родителя. */
-function AfterFirstFrame({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return ready ? <>{children}</> : null;
-}
 
 /** Ошибка загрузчика скана по-человечески: без байтов файла и текста парсера. */
 function scanError(message: string): string {
@@ -142,8 +134,8 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
   }, [mode, current, failures]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markers = useMemo(() => evidenceMarkers(c), [c]);
-  const { figures, reen, nav } = rec;
-  const hypotheses = view.state.hypotheses;
+  const { figures, actors, ghost, reen, nav } = rec;
+  const everyone = useMemo(() => [...figures, ...actors, ...(ghost ? [ghost] : [])], [figures, actors, ghost]);
 
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -165,12 +157,12 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
       data-threads={Object.values(store.bpa).reduce((n, r) => n + r.threads.length, 0)}
       data-drips={Object.keys(store.drips).length}
       // кто сейчас в сцене: «объект:вид:поза» через пробел — для сквозных тестов
-      data-people={figures.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
+      data-people={everyone.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
       // событие выбранной версии: «вид:момент удара, с» (падение, толчок, удар)
       data-event={reen ? `${reen.kind}:${reen.impactT.toFixed(2)}` : undefined}
     >
       {mode === "plan" ? (
-        <Plan2D c={c} markers={markers} figures={figures} />
+        <Plan2D c={c} markers={markers} figures={store.layers.people ? everyone : []} />
       ) : (
         <Canvas
           key={mode}
@@ -189,7 +181,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
           <color attach="background" args={[C.bg]} />
           <ambientLight intensity={0.55} />
           <directionalLight position={[4, 6, 5]} intensity={1.1} />
-          <CameraRig c={c} resetKey={resetKey} />
+          <CameraRig c={c} resetKey={resetKey} live={live} />
           {/* частоту меряем только у видимой сцены: скрытая не рисует кадры, и её «медленность» ложная */}
           {active && live && (
             <FpsMonitor
@@ -220,9 +212,10 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
               </SceneBoundary>
             )}
             <AfterFirstFrame>
-              <Markers markers={markers} active={active} />
+              <Markers markers={markers} active={active} onPlan={showOnPlan} />
               {store.layers.bpa && <ExpertLayer c={c} />}
-              {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} hypotheses={hypotheses} reen={reen} />}
+              {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} actors={actors} ghost={ghost} reen={reen} />}
+              {store.layers.people && <PersonLabels />}
             </AfterFirstFrame>
             <BoardThreads3D c={c} stateThreads={view.state.threads} />
             <ScanSweep c={c} />

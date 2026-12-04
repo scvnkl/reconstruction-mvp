@@ -18,15 +18,16 @@ const FLOOR_MM = 60;
 
 const KIND: Record<EvidenceMarker["kind"], string> = { pattern: "следы крови", item: "предмет", sample: "образец" };
 
-function MarkersBody({ markers, active = true }: { markers: EvidenceMarker[]; active?: boolean }) {
+function MarkersBody({ markers, active = true, onPlan }: { markers: EvidenceMarker[]; active?: boolean; onPlan?: (id: string) => void }) {
   const hovered = useScene((s) => s.hoveredId);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
   const { hover } = useScene.getState();
   return (
     <>
       {markers.map((m, i) => {
-        // метки в одной точке (предмет и образец с него) раздвигаются, чтобы номера не накладывались
-        const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[1] - m.positionMm[1], o.positionMm[2] - m.positionMm[2]) < 50).length;
+        // метки в одной точке на полу (предмет и проба с него) встают рядом по горизонтали — как на плане:
+        // в кадре сверху при переходе «План → 3D» номера стоят там же и не закрывают друг друга
+        const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[2] - m.positionMm[2]) < 60).length;
         const on = hovered === m.id || selected === m.id;
         // табличка стоит над точкой: у предмета на полу — на 250 мм выше
         const [x, y, z] = m.positionMm;
@@ -46,7 +47,13 @@ function MarkersBody({ markers, active = true }: { markers: EvidenceMarker[]; ac
               <meshStandardMaterial color={C.marker} emissive={C.marker} emissiveIntensity={on ? 0.45 : 0.18} roughness={0.55} />
               {on && <Outlines screenspace thickness={3} color={C.text} />}
             </mesh>
-            <Html position={[0, (floor ? TENT_R * 1.5 : PLATE) + 90 + twins * 230, 0]} center className={on ? "scene-tag on" : "scene-tag"} zIndexRange={on ? [40, 21] : [20, 0]}>
+            <Html
+              position={[0, (floor ? TENT_R * 1.5 : PLATE) + 90, 0]}
+              center
+              className={on ? "scene-tag on" : "scene-tag"}
+              style={twins ? { marginLeft: twins * 28 } : undefined}
+              zIndexRange={on ? [40, 21] : [20, 0]}
+            >
               <button
                 type="button"
                 data-marker={m.id}
@@ -64,6 +71,11 @@ function MarkersBody({ markers, active = true }: { markers: EvidenceMarker[]; ac
                 <span className="scene-tag-text">
                   {m.label}
                   <small>{KIND[m.kind]}</small>
+                  {onPlan && selected === m.id && (
+                    <button type="button" className="scene-tag-act" onClick={() => onPlan(m.id)} data-testid="tag-show-plan">
+                      Показать на плане
+                    </button>
+                  )}
                 </span>
               )}
             </Html>

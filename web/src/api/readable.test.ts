@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectiveText, reviewText, scanJson } from "./readable.ts";
+import { detectiveAnswer, detectiveText, expertAnswer, expertText, reviewText, scanJson } from "./readable.ts";
 
 const answer = JSON.stringify({
   hypotheses: [
@@ -50,4 +50,38 @@ test("лента сверки: вердикт, вывод, ошибки верс
     ["yes", "время"],
     ["ask", "Не хватает: проба с перил"],
   ]);
+});
+
+test("лента эксперта: выводы со статусом, ограничения, нити — без JSON и служебных полей", () => {
+  const answer = JSON.stringify({
+    findings: [
+      { text: "Источник брызг на высоте 1,13–1,17 м", status: "computed", citations: ["pat_wall_impact"] },
+      { text: "Удар нанесён сидящему", status: "hypothesis", citations: [] },
+    ],
+    limitations: ["Прямые траектории без гравитации."],
+    proposedThreads: [{ from: "pat_wall_impact", to: "lab_desk", kind: "relates", note: "брызги у стола" }],
+  });
+  assert.deepEqual(expertText(answer), [
+    { tone: "text", text: "Источник брызг на высоте 1,13–1,17 м", tag: "вычислено" },
+    { tone: "text", text: "Удар нанесён сидящему", tag: "гипотеза" },
+    { tone: "head", text: "Чего это не доказывает" },
+    { tone: "no", text: "Прямые траектории без гравитации." },
+    { tone: "ask", text: "Нить на проверку: брызги у стола" },
+  ]);
+  // оборвано посреди строки: недописанный вывод виден, citations и pat_* — нет
+  const cut = expertText(answer.slice(0, answer.indexOf("1,17") + 2));
+  assert.deepEqual(cut, [{ tone: "text", text: "Источник брызг на высоте 1,13–1," }]);
+  for (const l of expertText(answer)) assert.ok(!/[{}"]|pat_|citations/.test(l.text), l.text);
+});
+
+test("итог без потока печатается теми же строками, что поток", () => {
+  const h = { id: "H1", title: "Падение", category: "accident", predictions: [{ id: "p1", claim: {}, expect: false, rationale: "капли у стола", citations: [] }] };
+  const lines = detectiveText(detectiveAnswer([h as never], [{ id: "c1", label: "Отпечатки на кружке", options: ["есть", "нет"], expected: {} } as never]));
+  assert.deepEqual(lines, [
+    { tone: "head", text: "H1. Падение — несчастный случай" },
+    { tone: "no", text: "капли у стола" },
+    { tone: "ask", text: "Проверить: Отпечатки на кружке (есть / нет)" },
+  ]);
+  const ex = expertText(expertAnswer({ findings: [{ text: "Высота 1,1 м", status: "computed", citations: ["x"] }], limitations: [] }));
+  assert.deepEqual(ex, [{ tone: "text", text: "Высота 1,1 м", tag: "вычислено" }]);
 });

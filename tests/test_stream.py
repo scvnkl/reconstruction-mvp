@@ -62,6 +62,38 @@ def test_cached_answer_is_replayed_as_stream(tmp_path):
     assert evs[-1]["data"]["llmStatus"] == "ok"
 
 
+def test_expert_stream_sends_text_guard_and_the_same_result(tmp_path, bpa_result):
+    from test_agents_mock import bpa_ok
+    from test_api import build
+
+    reply = bpa_ok(bpa_result)
+    client = build(tmp_path, ScriptedTransport(reply))
+    r = client.post("/api/cases/lab-305/experts/bpa/stream", json={"patternId": "pat_wall_impact"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    evs = events(r.text)
+    kinds = [e["type"] for e in evs]
+    assert kinds[0] == "stage" and "delta" in kinds and "guard" in kinds and kinds[-1] == "result"
+    assert json.loads("".join(e["text"] for e in evs if e["type"] == "delta")) == reply
+    plain = build(tmp_path / "b", ScriptedTransport(reply)).post("/api/cases/lab-305/experts/bpa", json={"patternId": "pat_wall_impact"}).json()
+    assert evs[-1]["data"]["findings"] == plain["findings"] and evs[-1]["data"]["computed"] == plain["computed"]
+    assert evs[-1]["data"]["llmStatus"] == "ok"
+
+
+def test_expert_stream_without_model_gives_numbers_only(tmp_path):
+    from test_api import build
+
+    evs = events(build(tmp_path, mode="off").post("/api/cases/lab-305/experts/chem/stream", json={"sampleId": "smp_mug"}).text)
+    assert not [e for e in evs if e["type"] in ("delta", "guard")]   # модели нет — нет и текста модели
+    assert evs[-1]["type"] == "result" and evs[-1]["data"]["llmStatus"] == "off" and evs[-1]["data"]["computed"]["match"]["hits"]
+
+
+def test_expert_stream_reports_404_as_error_event(tmp_path):
+    from test_api import build
+
+    evs = events(build(tmp_path).post("/api/cases/lab-305/experts/bpa/stream", json={"patternId": "pat_none"}).text)
+    assert evs == [{"type": "error", "status": 404, "detail": "узор pat_none не найден"}]
+
+
 # --- потоковый режим адаптера ---------------------------------------------------------------------------
 
 
