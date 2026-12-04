@@ -21,6 +21,7 @@ import { api } from "../api/client";
 import { AUTHOR, useBoard } from "../state/board";
 import { useScene } from "../state/scene";
 import { ru } from "../scene/units.ts";
+import { evidenceMarkers } from "../scene/caseGeometry.ts";
 import type { AchMatrix, BpaResult, CaseState, CaseView, DripResult, Thread } from "../types/generated";
 import { CardNode, type CardData, type CardNodeType, type ResultLine } from "./CardNode";
 import { ThreadEdge, type ThreadEdgeType } from "./ThreadEdge";
@@ -177,6 +178,8 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
   }, [focusId, b.focusDepth, threads, cardById]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<CardNodeType>([]);
+  // номер жёлтой метки улики — тот же, что у таблички в сцене (caseGeometry.evidenceMarkers)
+  const markerNo = useMemo(() => new Map(evidenceMarkers(c).map((m) => [m.id, m.number])), [c]);
   useEffect(() => {
     setNodes((prev) => {
       const old = new Map(prev.map((n) => [n.id, n]));
@@ -199,13 +202,14 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
             computing: computing[card.id] ?? false,
             onCompute: () => void compute(card),
             score: card.type === "hypothesis" ? scoreOf(card.id) : null,
+            marker: markerNo.get(card.id) ?? null,
           },
         };
       });
     });
     // state.cardPositions нужен только для первой раскладки: дальше положение живёт в узлах.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards, initial, visible, focusId, b.linkFrom, marks, resultOf, computing, compute, scoreOf, setNodes]);
+  }, [cards, initial, visible, focusId, b.linkFrom, marks, resultOf, computing, compute, scoreOf, markerNo, setNodes]);
 
   const pickThread = useCallback((id: string) => useBoard.getState().selectThread(id), []);
   const edges = useMemo<ThreadEdgeType[]>(
