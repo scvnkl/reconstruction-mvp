@@ -75,6 +75,8 @@ export interface NitContracts {
   AgentEvent: AgentEvent;
   ClientErrorReport: ClientErrorReport;
   ClientErrorAck: ClientErrorAck;
+  ScanReport: ScanReport;
+  ScanImportResponse: ScanImportResponse;
   Claim: Claim;
   ClaimDraft: ClaimDraft;
 }
@@ -1497,4 +1499,33 @@ export interface ClientErrorReport {
  */
 export interface ClientErrorAck {
   errorId: string;
+}
+/**
+ * Что получилось из скана помещения и что проверить человеку (задание 21).
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ScanReport".
+ */
+export interface ScanReport {
+  walls: number;
+  doors: number;
+  windows: number;
+  openings: number;
+  objects: number;
+  furniture: number;
+  rectangular: boolean;
+  frames: number;
+  colored: number;
+  /**
+   * что проверить в комнате, по-русски
+   */
+  check: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ScanImportResponse".
+ */
+export interface ScanImportResponse {
+  case: CaseSummary;
+  report: ScanReport;
 }

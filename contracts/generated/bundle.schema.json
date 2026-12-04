@@ -130,6 +130,12 @@
     "ClientErrorAck": {
       "$ref": "#/$defs/ClientErrorAck"
     },
+    "ScanReport": {
+      "$ref": "#/$defs/ScanReport"
+    },
+    "ScanImportResponse": {
+      "$ref": "#/$defs/ScanImportResponse"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -180,6 +186,8 @@
     "AgentEvent",
     "ClientErrorReport",
     "ClientErrorAck",
+    "ScanReport",
+    "ScanImportResponse",
     "Claim",
     "ClaimDraft"
   ],
@@ -4038,6 +4046,23 @@
       "title": "Sample",
       "type": "object"
     },
+    "ScanImportResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "$ref": "#/$defs/CaseSummary"
+        },
+        "report": {
+          "$ref": "#/$defs/ScanReport"
+        }
+      },
+      "required": [
+        "case",
+        "report"
+      ],
+      "title": "ScanImportResponse",
+      "type": "object"
+    },
     "ScanInfo": {
       "additionalProperties": false,
       "description": "Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.",
@@ -4061,6 +4086,60 @@
         "confidence"
       ],
       "title": "ScanInfo",
+      "type": "object"
+    },
+    "ScanReport": {
+      "additionalProperties": false,
+      "description": "Что получилось из скана помещения и что проверить человеку (задание 21).",
+      "properties": {
+        "walls": {
+          "type": "integer"
+        },
+        "doors": {
+          "type": "integer"
+        },
+        "windows": {
+          "type": "integer"
+        },
+        "openings": {
+          "type": "integer"
+        },
+        "objects": {
+          "type": "integer"
+        },
+        "furniture": {
+          "type": "integer"
+        },
+        "rectangular": {
+          "type": "boolean"
+        },
+        "frames": {
+          "type": "integer"
+        },
+        "colored": {
+          "type": "integer"
+        },
+        "check": {
+          "description": "что проверить в комнате, по-русски",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "walls",
+        "doors",
+        "windows",
+        "openings",
+        "objects",
+        "furniture",
+        "rectangular",
+        "frames",
+        "colored",
+        "check"
+      ],
+      "title": "ScanReport",
       "type": "object"
     },
     "Scene": {

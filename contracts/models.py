@@ -1053,6 +1053,26 @@ class CaseSummary(Model):
     own: bool = Field(default=False, description="своё дело (создано в сервисе), а не показательное")
 
 
+class ScanReport(Model):
+    """Что получилось из скана помещения и что проверить человеку (задание 21)."""
+
+    walls: int
+    doors: int
+    windows: int
+    openings: int
+    objects: int
+    furniture: int
+    rectangular: bool
+    frames: int
+    colored: int
+    check: list[str] = Field(default_factory=list, description="что проверить в комнате, по-русски")
+
+
+class ScanImportResponse(Model):
+    case: CaseSummary
+    report: ScanReport
+
+
 class CaseView(Model):
     case: Case
     state: CaseState = Field(default_factory=CaseState)

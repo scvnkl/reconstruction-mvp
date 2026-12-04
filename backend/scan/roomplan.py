@@ -19,11 +19,10 @@ from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
-from pydantic import BaseModel, Field
-
 from backend.scan.categories import kind_of
 from backend.scan.colors import object_colors
 from backend.scan.package import ScanPackage, ScanSurface
+from contracts.models import ScanReport
 
 SNAP_DEG = 10.0  # поворот предмета ближе к стенам — считается ровным
 FLOOR_SNAP_MM = 40  # предмет, чей низ ближе к полу, стоит на полу
@@ -35,19 +34,7 @@ WINDOW_MM = 80
 STEP_RISE_MM = 175
 
 
-class ImportReport(BaseModel):
-    """Что получилось из скана и что проверить человеку."""
-
-    walls: int
-    doors: int
-    windows: int
-    openings: int
-    objects: int
-    furniture: int
-    rectangular: bool
-    frames: int
-    colored: int
-    check: list[str] = Field(default_factory=list, description="что проверить в комнате, по-русски")
+ImportReport = ScanReport
 
 
 def mat(t: list[float]) -> np.ndarray:
