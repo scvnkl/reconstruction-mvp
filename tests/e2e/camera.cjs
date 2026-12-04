@@ -2,7 +2,8 @@
 // Вручную: NIT_E2E_BASE=http://127.0.0.1:8000 node tests/e2e/camera.cjs
 //
 // 1. lab-305: первый кадр 3D — вид сверху, углы пола там же, где стены плана; выбранная метка там же; потом наклон
-//    к обзору, объектив обычный; выбор, версия и момент на месте.
+//    к обзору, объектив обычный; выбор, версия и момент на месте. Обратно — облёт и подъём в тот же кадр сверху,
+//    затем план; передумали посреди выхода — камера возвращается.
 // 2. stairs-02: «Показать в 3D» у метки на плане — камера подходит к улике; «Показать на плане» в 3D — метка пульсирует.
 // 3. lab-305: «Показать в 3D» из карточки у брызг на стене; повторный выбор и мышь прерывают подвод камеры.
 // 4. Быстрые повторные переключения и уход из раздела посреди перехода — ничего не залипает.
@@ -144,6 +145,42 @@ const releaseTop = (page) =>
     ok(["sel", "h", "t"].every((k) => after.get(k) === before.get(k)), `выбор, версия и момент на месте (${after.toString()})`);
     ok(Date.now() - t0 < 8000, `переход занял ${((Date.now() - t0) / 1000).toFixed(1)} с`);
     await shot(page, "4-obzor");
+
+    // «3D → План» — в обратном порядке: облёт и подъём в кадр сверху, совпадающий с планом, затем план проявляется
+    await page.click("[data-testid=view-plan]");
+    await page.waitForFunction(() => window.nitCamera?.kind() === "untilt", null, { timeout: 4000 }).catch(() => {});
+    const during = await page.evaluate(() => {
+      const plan = document.querySelector("[data-testid=place-plan]");
+      return { blend: document.querySelector("[data-testid=place-stage]").dataset.blend ?? null, opacity: getComputedStyle(plan).opacity, kind: window.nitCamera?.kind() };
+    });
+    ok(during.kind === "untilt" && during.blend === "prePlan" && during.opacity === "0", `обратно: камера выравнивается под план, план пока прозрачен (${JSON.stringify(during)})`);
+    await page.waitForTimeout(700);
+    await shot(page, "4b-obratno");
+    await page.waitForFunction(() => new URLSearchParams(location.search).get("v") !== "3d", null, { timeout: 8000 });
+    await settled(page);
+    const plan2 = await wallsFrame(page);
+    const a2 = await onStage(page, [0, 0, 0]);
+    const b2 = await onStage(page, [w, 0, d]);
+    const err2 = Math.max(Math.abs(a2[0] - plan2.x), Math.abs(a2[1] - plan2.y), Math.abs(b2[0] - plan2.x - plan2.w), Math.abs(b2[1] - plan2.y - plan2.h));
+    ok(err2 < 0.006, `обратно: последний кадр 3D сверху совпадает с планом (расхождение ${(err2 * 100).toFixed(2)} % поля)`);
+    const shownBack = await page.evaluate(() => ({ plan: !document.querySelector("[data-testid=place-plan]").hidden, three: !!document.querySelector(".place-3d[data-shown]") }));
+    ok(shownBack.plan && !shownBack.three, "обратно: на экране план, сцена скрыта");
+    const back = url(page);
+    ok(["sel", "h", "t"].every((k) => back.get(k) === before.get(k)), `обратно: выбор, версия и момент на месте (${back.toString()})`);
+
+    // передумали посреди выхода — камера возвращается туда, где была
+    await page.click("[data-testid=view-3d]");
+    await settled(page);
+    const probe2 = await onStage(page, [3, 0, 2]);
+    await page.click("[data-testid=view-plan]");
+    await page.waitForFunction(() => window.nitCamera?.kind() === "untilt", null, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.click("[data-testid=view-3d]");
+    await settled(page);
+    const probe3 = await onStage(page, [3, 0, 2]);
+    const drift = Math.hypot(probe3[0] - probe2[0], probe3[1] - probe2[1]);
+    ok(url(page).get("v") === "3d" && Math.abs((await cam(page, "fov")) - 45) < 0.01 && drift < 0.01, `передумали посреди выхода: камера вернулась на место (сдвиг ${(drift * 100).toFixed(2)} % поля)`);
+    ok(await page.evaluate(() => document.querySelector("[data-testid=place-plan]").hidden), "передумали: план снова скрыт");
     ok(page.errors.length === 0, `нет ошибок в консоли${page.errors.length ? ": " + page.errors.join(" | ") : ""}`);
     await page.context().close();
   }

@@ -2,6 +2,7 @@
 // Перелёты кинематографичные (дуга, разгон и торможение, кашетирование кадра); при сокращении движения —
 // мгновенная смена кадра. Любое действие пользователя мышью прерывает перелёт, уход из вида — тоже.
 // Вход с плана (scene/entry.ts): первый кадр — вид сверху, совпадающий с планом, затем наклон к обзору или к улике.
+// Выход в план — обратно: облёт к южной стороне и подъём в тот же кадр сверху, затем раздел проявляет план.
 import { CameraControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
@@ -9,8 +10,8 @@ import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import { positionOf } from "./caseGeometry.ts";
-import { easeInOutCubic, establishing, flightMs, FOV, nearZenith, planTop, shotAt, type Shot, tiltAt, tiltMs } from "./cinema.ts";
-import { entryPending, entryPhase, useEntry } from "./entry.ts";
+import { easeInOutCubic, establishing, flightMs, FOV, nearZenith, planTop, shotAt, type Shot, tiltAt, tiltMs, untiltAt } from "./cinema.ts";
+import { entryPending, entryPhase, exiting, useEntry } from "./entry.ts";
 import { toM } from "./units.ts";
 
 export function overview(c: Case): Shot {
@@ -75,8 +76,10 @@ interface Flight {
   to: Shot;
   start: number | null;
   ms: number | null;
-  /** arc — дуга между кадрами; tilt — наклон от вида сверху (вход с плана). */
-  kind: "arc" | "tilt";
+  /** arc — дуга между кадрами; tilt — наклон от вида сверху (вход с плана); untilt — обратно в вид сверху (выход в план). */
+  kind: "arc" | "tilt" | "untilt";
+  /** Ключ выхода в план: по прилёту камера отвечает top. */
+  exit?: number;
 }
 
 /** Куда смотреть на выбранный объект: кадр объекта или, если места у него нет, обзор. */
@@ -136,6 +139,8 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
 
   const fly = useCallback(
     (to: Shot, opts: { ms?: number; kind?: Flight["kind"] } = {}) => {
+      // идёт выход в план: камера летит в кадр сверху, свои перелёты (выбор, обзор) его не перебивают
+      if (exiting()) return;
       if (reducedMotion()) return cut(to);
       flight.current = { from: null, to, start: null, ms: opts.ms ?? null, kind: opts.kind ?? "arc" };
     },
@@ -147,7 +152,8 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
     const cc = ref.current;
     if (!cc) return;
     const stop = () => {
-      if (!flight.current) return;
+      // выход в план мышью не прерывается: «План» уже нажат, камера выравнивается под него
+      if (!flight.current || flight.current.kind === "untilt") return;
       flight.current = null;
       setCinema(false);
     };
@@ -163,13 +169,29 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
   }, [live, setCinema]);
 
   // вход с плана: в кадре сцены, после эффектов выбора — вход перекрывает их перелёты
-  const seen = useRef({ key: 0, frames: 0, went: false });
+  const seen = useRef({ key: 0, frames: 0, went: false, exit: false });
+  // где камера была до выхода в план: если человек передумает, она вернётся сюда
+  const before = useRef<Shot | null>(null);
   const entryStep = (aspect: number) => {
     const e = useEntry.getState().entry;
     if (!e || e.phase === "done") return;
     const s = seen.current;
     if (e.key !== s.key) {
-      seen.current = { key: e.key, frames: 0, went: false };
+      seen.current = { key: e.key, frames: 0, went: false, exit: e.phase === "back" };
+      if (e.phase === "back" && e.frame) {
+        const top = planTop(c.roomMm, e.frame, aspect);
+        // камера ещё летела (наклон входа, перелёт к улике) — возвращаться туда, куда она летела, а не в середину пути
+        const was = flight.current;
+        before.current = was && was.kind !== "untilt" ? was.to : before.current && was?.kind === "untilt" ? before.current : current();
+        if (reducedMotion()) {
+          cut(top);
+          entryPhase(e.key, "top");
+        } else {
+          setCinema(false);
+          flight.current = { from: null, to: top, start: null, ms: null, kind: "untilt", exit: e.key };
+        }
+        return;
+      }
       if (e.phase === "jump" || !e.frame) {
         cut(targetShot(c, e.then, useScene.getState().bpa));
         entryPhase(e.key, "done");
@@ -180,7 +202,9 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
     if (e.phase === "cut" && ++s.frames >= 2) entryPhase(e.key, "ready");
     if (e.phase === "go" && !s.went) {
       s.went = true;
-      fly(targetShot(c, e.then, useScene.getState().bpa), { kind: "tilt" });
+      // передумали выходить в план — назад, где камера была; иначе — к обзору или к улике
+      const back = s.exit && before.current;
+      fly(back ? before.current! : targetShot(c, e.then, useScene.getState().bpa), { kind: "tilt" });
       entryPhase(e.key, "done");
     }
   };
@@ -189,7 +213,7 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
     entryStep(state.size.width / Math.max(1, state.size.height));
     // пока план лежит поверх кадра сверху, камера стоит: иначе план и сцена разъедутся
     const ph = useEntry.getState().entry?.phase;
-    if (ph === "cut" || ph === "ready") return;
+    if (ph === "cut" || ph === "ready" || ph === "top") return;
     const f = flight.current;
     if (!f || !ref.current) return;
     const now = performance.now();
@@ -199,14 +223,15 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
       f.from = from;
       f.start = now;
       // из зенита — только наклоном: прямой перелёт провернул бы кадр рывком
-      if (nearZenith(from)) f.kind = "tilt";
-      f.ms ??= f.kind === "tilt" ? tiltMs(from, f.to) : flightMs(from, f.to);
+      if (f.kind === "arc" && nearZenith(from)) f.kind = "tilt";
+      f.ms ??= f.kind === "untilt" ? tiltMs(f.to, from) : f.kind === "tilt" ? tiltMs(from, f.to) : flightMs(from, f.to);
       // кашетирование — у перелётов; наклон с плана идёт без полос: план спокойно ложится в перспективу
       setCinema(f.kind === "arc");
     }
     const k = (now - f.start) / f.ms!;
     let s: Shot;
     if (f.kind === "tilt") s = tiltAt(f.from, f.to, k);
+    else if (f.kind === "untilt") s = untiltAt(f.from, f.to, k);
     else {
       s = shotAt(f.from, f.to, k);
       const f0 = f.from.fov ?? FOV;
@@ -216,6 +241,8 @@ export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: num
     if (k >= 1) {
       flight.current = null;
       setCinema(false);
+      // кадр сверху нарисован — раздел может проявлять план
+      if (f.exit) entryPhase(f.exit, "top");
     }
   });
 

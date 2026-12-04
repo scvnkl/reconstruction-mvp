@@ -168,6 +168,8 @@
 .place-stage[data-blend] .place-3d { visibility: visible; }
 .place-stage[data-blend="to3d"] .place-plan { animation: place-out var(--blend-ms, 320ms) var(--ease-in-out) both; }
 .place-stage[data-blend="toPlan"] .place-plan { animation: place-in var(--blend-ms, 320ms) var(--ease-out) both; }
+/* план разложен и измерен, но не виден, пока камера выравнивается под него */
+.place-stage[data-blend="prePlan"] .place-plan { opacity: 0; }
 @keyframes place-out { to { opacity: 0; } }
 @keyframes place-in { from { opacity: 0; } }
 
