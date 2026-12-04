@@ -5,7 +5,7 @@
 // и фрагмент в контекстной панели (crop — только окрестность выбранного, с той же линейкой).
 // Метки — кнопки HTML поверх чертежа: их видно с клавиатуры, а выбранная метка переезжает между планом
 // реестра, планом дела и 3D (view-transition-name «nit-picked»).
-import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
 import { type Figure, personColor } from "../scene/people.ts";
 import type { Case } from "../types/generated";
@@ -44,9 +44,13 @@ export interface SitePlanProps {
   /** Прорисовка стен при появлении (реестр). */
   draw?: boolean;
   label?: string;
+  /** Метка, которую только что показали на плане: коротко пульсирует (n — чтобы повтор тоже пульсировал). */
+  ping?: { id: string; n: number } | null;
+  /** Действие у выбранной метки («Показать в 3D»). */
+  action?: { label: string; run: (id: string) => void; testid: string };
 }
 
-export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label }: SitePlanProps) {
+export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
   const focusIds = new Set(focus?.ids ?? []);
@@ -238,8 +242,8 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
             const hit = focusIds.has(m.id);
             // метки в одной точке (предмет и проба с него) встают рядом, как в 3D: номера не закрывают друг друга
             const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[2] - m.positionMm[2]) < 60).length;
-            const style: CSSProperties = { ...at(m.positionMm[0], m.positionMm[2]), "--i": i, "--twin": twins } as CSSProperties;
-            if (travel && on) style.viewTransitionName = "nit-picked";
+            const pos = { ...at(m.positionMm[0], m.positionMm[2]), "--i": i, "--twin": twins } as CSSProperties;
+            const style: CSSProperties = travel && on ? { ...pos, viewTransitionName: "nit-picked" } : pos;
             const props = {
               className: "plan-tag",
               style,
@@ -249,9 +253,24 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               "data-focus": hit || undefined,
             };
             return onPick ? (
-              <button key={m.id} type="button" {...props} aria-pressed={on} aria-label={`${m.number}. ${m.label}`} onClick={() => onPick(m.id)}>
-                {m.number}
-              </button>
+              <Fragment key={m.id}>
+                <button
+                  key={on && ping?.id === m.id ? `ping-${ping.n}` : "tag"}
+                  type="button"
+                  {...props}
+                  data-ping={(on && ping?.id === m.id) || undefined}
+                  aria-pressed={on}
+                  aria-label={`${m.number}. ${m.label}`}
+                  onClick={() => onPick(m.id)}
+                >
+                  {m.number}
+                </button>
+                {on && action && (
+                  <button type="button" className="plan-tag-act" style={pos} onClick={() => action.run(m.id)} data-testid={action.testid}>
+                    {action.label}
+                  </button>
+                )}
+              </Fragment>
             ) : (
               <span key={m.id} {...props} title={`${m.number}. ${m.label}`}>
                 {m.number}

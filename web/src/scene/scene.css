@@ -98,8 +98,19 @@
 }
 .scene-tag button:hover, .scene-tag.on button { background: #ffd21f; box-shadow: 0 0 0 2px var(--color-stage-ink); }
 .scene-scale { font: 500 var(--text-xs)/1 var(--font-mono); color: var(--color-stage-muted); white-space: nowrap; pointer-events: none; }
-.scene-tag-text { background: var(--color-scrim-strong); padding: var(--space-3xs) var(--space-xs); white-space: nowrap; animation: label-in var(--dur-short) var(--ease-out) both; }
+/* подпись — справа от номера и вне его рамки: номер стоит точно над уликой (и там же, где на плане), когда подпись появляется */
+.scene-tag-text {
+  position: absolute; left: calc(100% + var(--space-xs)); top: 50%; transform: translateY(-50%);
+  background: var(--color-scrim-strong); padding: var(--space-3xs) var(--space-xs); white-space: nowrap; animation: label-in var(--dur-short) var(--ease-out) both;
+}
 .scene-tag-text small { display: block; color: var(--color-stage-muted); font-weight: 400; }
+/* «Показать на плане» у выбранной метки: тихая кнопка-строка под подписью, не жёлтая — это не метка */
+.scene-tag .scene-tag-act, .scene-tag.on .scene-tag-act {
+  display: block; height: auto; min-width: 0; margin-top: 4px; padding: 2px 6px;
+  background: transparent; color: var(--color-stage-ink); border: 1px solid currentColor; border-radius: 2px; box-shadow: none;
+  font: 600 var(--text-xs)/1.3 var(--font-body);
+}
+.scene-tag.on .scene-tag-act:hover { background: var(--color-stage-ink); color: var(--color-stage); }
 
 /* Карточка выбранного объекта: выезжает справа, путь к оригиналу — второй клик. */
 .scene-card {
