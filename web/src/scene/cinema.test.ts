@@ -31,7 +31,7 @@ test("общий план выше и дальше обзорного", () => {
 });
 
 // --- «План → 3D» ---------------------------------------------------------------------------------------
-import { FOV, nearZenith, planTop, tiltAt, tiltMs, type PlanFrame } from "./cinema.ts";
+import { FOV, nearZenith, planTop, tiltAt, tiltMs, untiltAt, type PlanFrame } from "./cinema.ts";
 
 /** Куда точка пола (м) попадёт на экране вида сверху: доли поля (x — по ширине, y — по высоте). */
 function project(s: Shot, aspect: number, p: [number, number]): [number, number] {
@@ -92,4 +92,29 @@ test("наклон начинается в кадре сверху и конча
   assert.ok(Math.abs(Math.atan2(third.eye[0] - third.target[0], third.eye[2] - third.target[2])) < 0.05);
   const ms = tiltMs(top, to);
   assert.ok(ms >= 1600 && ms <= 2800, `${ms}`);
+});
+
+test("обратный наклон «3D → План»: от обзора к кадру сверху, сначала облёт, потом подъём", () => {
+  const top = planTop(lab, { x: 0.2, y: 0.12, w: 0.6, h: 0.72 }, 2.4);
+  const from: Shot = { eye: [9.6, 5.4, 4.6], target: [3, 0.56, 2] };
+  const start = untiltAt(from, top, 0);
+  start.eye.forEach((v, i) => assert.ok(Math.abs(v - from.eye[i]) < 1e-6));
+  assert.ok(Math.abs((start.fov as number) - FOV) < 1e-6);
+  // в конце — ровно кадр сверху, совпадающий с планом
+  const end = untiltAt(from, top, 1);
+  end.eye.forEach((v, i) => assert.ok(Math.abs(v - top.eye[i]) < 1e-6));
+  end.target.forEach((v, i) => assert.ok(Math.abs(v - top.target[i]) < 1e-6));
+  assert.ok(Math.abs((end.fov as number) - (top.fov as number)) < 1e-6);
+  // обратный порядок: на 70 % пути камера уже с южной стороны, но ещё наклонена
+  const late = untiltAt(from, top, 0.7);
+  const v = [late.eye[0] - late.target[0], late.eye[1] - late.target[1], late.eye[2] - late.target[2]];
+  const polar = Math.acos(v[1] / Math.hypot(...v));
+  assert.ok(Math.abs(Math.atan2(v[0], v[2])) < 0.05, "сторона уже южная");
+  assert.ok(polar > 0.25, `ещё наклонена: ${polar}`);
+  // путь — тот же, что у входа, только в обратную сторону
+  for (const k of [0.1, 0.4, 0.8]) {
+    const a = untiltAt(from, top, k);
+    const b = tiltAt(top, from, 1 - k);
+    a.eye.forEach((x, i) => assert.ok(Math.abs(x - b.eye[i]) < 1e-9));
+  }
 });

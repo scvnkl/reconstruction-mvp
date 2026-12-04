@@ -134,3 +134,9 @@ export function tiltMs(from: Shot, to: Shot): number {
   const b = sph(to);
   return Math.round(clamp(1500 + 520 * Math.abs(wrap(b.az - a.az)) + 380 * Math.abs(b.polar - a.polar), 1600, 2800));
 }
+
+/**
+ * Обратный наклон «3D → План»: от кадра from к виду сверху top, тот же путь, что у tiltAt, в обратном порядке.
+ * Сначала камера облетает к южной стороне, потом поднимается в зенит; объектив к концу становится длинным, как у плана.
+ */
+export const untiltAt = (from: Shot, top: Shot, k: number): Shot => tiltAt(top, from, 1 - clamp(k, 0, 1));
