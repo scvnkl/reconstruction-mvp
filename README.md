@@ -31,6 +31,7 @@
 | Тесты моделей на отказы | [eval/refusal_prompts.md](eval/refusal_prompts.md) | Выбор локальной модели в первый день |
 | Старые приёмочные примеры правил | [examples/](examples) | Обратная совместимость правил `at`, `throughout`, `clearance` |
 | Рабочее место: разделы дела, контекстная панель, возврат к проверке | [docs/workplace.md](docs/workplace.md) | `python tests/e2e/run.py`, `cd web && npm test` |
+| Лента агентов, событие версии на плане, «План → 3D» и «Показать в 3D» | [docs/tape-and-camera.md](docs/tape-and-camera.md) | `python tests/e2e/teletype.py`, `python tests/e2e/camera.py` |
 
 ## Команды
 
@@ -53,6 +54,8 @@ cp .env.example .env                                  # настройки мо�
 | Проверка перед выходом, чек-лист | `python tools/demo_check.py --mode cache` |
 | Сквозной тест по демо в режимах cache и off | `python tests/e2e/run.py` |
 | Проверка отказов: без сети, без Ollama, битый скан, пустой файл, `t: null` | `python tests/e2e/resilience.py` |
+| Лента ИИ на управляемом тестовом потоке (пауза, ошибка, обрыв, повтор) | `python tests/e2e/teletype.py` |
+| Камера: «План → 3D», подвод к улике, прерывания, без WebGL | `python tests/e2e/camera.py` |
 
 Что проверено и как вести показ — [docs/demo-readiness.md](docs/demo-readiness.md). Облачная модель для детектива — [docs/cloud-models.md](docs/cloud-models.md).
 
