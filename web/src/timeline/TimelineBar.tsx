@@ -29,6 +29,7 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
   const playing = useScene((s) => s.playing);
   const setPlaying = useScene((s) => s.setPlaying);
   const [rate, setRate] = useState(300);
+  const ev = useScene((s) => s.versionEvent);
 
   // Воспроизведение: время дела идёт от кадра к кадру; в конце — пауза.
   // Там, где кто-то идёт, падает или его тащат, — реальное время: иначе движение проскакивает за кадр.
@@ -135,6 +136,14 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
             <i key={s.from} className={`tl-seg tl-seg--${s.status}`} style={{ left: pct(s.from, end), width: pct(s.to - s.from, end) }} />
           ))}
         </div>
+        {ev && (
+          <i
+            className="tl-event"
+            style={{ left: pct(ev.from, end), width: `max(4px, ${pct(ev.to - ev.from, end)})` }}
+            title={`Событие версии ${ev.hypothesisId}: ${clockAt(c.startClock, ev.from)}`}
+            aria-hidden="true"
+          />
+        )}
         {t !== null && <b className="tl-cursor" style={{ left: pct(t, end) }} aria-hidden="true" />}
         <input
           className="tl-range"
@@ -159,6 +168,8 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
           ))}
         </div>
       </div>
+
+      {ev && <EventLoupe ev={ev} t={t} onT={(v) => { setPlaying(false); setT(v); }} />}
 
       <div className="tl-row tl-row--status">
         <p className="tl-status" aria-live="polite" data-testid="tl-status" data-status={now?.status ?? "none"}>
@@ -187,4 +198,47 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
 
 function Swatch({ status }: { status: Certainty }) {
   return <i className={`tl-swatch tl-seg--${status}`} aria-hidden="true" />;
+}
+
+/** Секунды до и после удара: «−1,24 с», «удар», «+0,40 с». */
+export function fromImpact(t: number, impactT: number): string {
+  const d = Math.round((t - impactT) * 100) / 100;
+  if (Math.abs(d) < 0.005) return "удар";
+  return `${d < 0 ? "−" : "+"}${Math.abs(d).toFixed(2).replace(".", ",")} с`;
+}
+
+/**
+ * Лупа события версии: на общей дорожке вечер идёт часами, и несколько секунд падения или удара — это доля пикселя.
+ * Здесь те же секунды растянуты на всю ширину с шагом 0,02 с: ползунок можно крутить и смотреть позу в каждый момент.
+ */
+function EventLoupe({ ev, t, onT }: { ev: { hypothesisId: string; from: number; to: number; impactT: number }; t: number | null; onT: (t: number) => void }) {
+  const span = ev.to - ev.from;
+  const inside = t !== null && t >= ev.from && t <= ev.to;
+  const at = (x: number) => `${(100 * (x - ev.from)) / span}%`;
+  return (
+    <div className="tl-loupe" data-testid="tl-loupe">
+      <span className="tl-loupe-label">
+        Лупа · {ev.hypothesisId}
+      </span>
+      <div className="tl-loupe-track">
+        <i className="tl-loupe-impact" style={{ left: at(ev.impactT) }} aria-hidden="true" />
+        {inside && <b className="tl-cursor tl-loupe-cursor" style={{ left: at(t as number) }} aria-hidden="true" />}
+        <input
+          className="tl-range"
+          type="range"
+          min={ev.from}
+          max={ev.to}
+          step={0.02}
+          value={inside ? (t as number) : ev.from}
+          onChange={(e) => onT(Number(e.target.value))}
+          aria-label="Момент события версии, шаг 0,02 с"
+          aria-valuetext={inside ? fromImpact(t as number, ev.impactT) : "вне события"}
+          data-testid="tl-loupe-range"
+        />
+      </div>
+      <strong className="num tl-loupe-clock" data-inside={inside}>
+        {inside ? fromImpact(t as number, ev.impactT) : "вне события"}
+      </strong>
+    </div>
+  );
 }
