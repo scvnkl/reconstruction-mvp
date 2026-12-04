@@ -2,7 +2,8 @@
 // Вручную: NIT_E2E_BASE=http://127.0.0.1:8000 NIT_E2E_MODE=off node tests/e2e/demo.cjs
 //
 // Шаги: дело → эксперт по крови и нити в сцене → показания Белова: «противоречит» → оригинал СКУД →
-// матрица версий: H2 первая → перемотка 20:05 → 20:12 (фигура Лебедева) → призрак версии H2.
+// матрица версий: H2 первая → физика и сверка: H1 не согласуется с уликами → перемотка 20:05 → 20:12 (фигура Лебедева) →
+// призрак версии H2.
 // Любой запрос не к локальному серверу обрывается и считается ошибкой: показ должен работать без сети.
 const { chromium } = require("playwright");
 const fs = require("node:fs");
@@ -90,6 +91,22 @@ const ok = (cond, msg) => {
   ok(/наименее/.test(await page.textContent("[data-testid=score-H2]")), "матрица: H2 — наименее опровергнутая");
   ok(/3 · 2,5/.test(await page.textContent("[data-testid=score-H1]")), "матрица: несчастный случай — 3 несовместимости");
   await shot("3-matrix");
+
+  // 4б. Физика события и сверка версии с уликами: алгоритм говорит, где криминалист не прав; ИИ — отдельно, по кнопке
+  ok(/физически не согласуется/.test(await page.textContent("[data-phys=H1]")), "физика: падение со стремянки физически не согласуется");
+  ok(/не согласуется с уликами/.test(await page.textContent("[data-review=H1]")), "сверка: H1 не согласуется с уликами");
+  const h2 = await page.textContent("[data-review=H2]");
+  ok(/согласуется с уликами/.test(h2) && !/не согласуется/.test(h2), "сверка: H2 согласуется с уликами");
+  await page.click("[data-review=H1]");
+  const card = await page.textContent("[data-testid=review-detail]");
+  ok(/полез на стремянку/.test(card) && /высота головы/.test(card), "сверка H1: слова криминалиста и где он не прав (высота головы)");
+  await page.click("[data-testid=review-ask]");
+  await page.waitForSelector("[data-testid=review-ai] .xp-llm, [data-testid=review-ai] .rev-meta", { timeout: 8000 });
+  const ai = await page.textContent("[data-testid=review-ai]");
+  ok(MODE.startsWith("off") ? /ручной режим/.test(ai) : /не согласуется с уликами|недоступен|отклонил/.test(ai),
+    "сверка: ИИ не мягче алгоритма (без модели — «ручной режим»)");
+  await shot("3b-review");
+  await page.click("[data-review=H1]");
 
   // 5. Перемотка: 20:05 → 20:07 → 20:12, затем версия H2
   await page.click("[data-testid=desk-timeline]");
