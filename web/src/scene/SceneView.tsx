@@ -273,7 +273,7 @@ export function SceneView({ view }: { view: CaseView }) {
       // кто сейчас в сцене: «объект:вид:поза» через пробел — для сквозных тестов
       data-people={figures.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
       // событие выбранной версии: «вид:момент удара, с» (падение, толчок, удар)
-      data-event={reen ? `${reen.kind}:${Math.round(reen.impactT)}` : undefined}
+      data-event={reen ? `${reen.kind}:${reen.impactT.toFixed(2)}` : undefined}
     >
       {mode === "plan" ? (
         <Plan2D c={c} markers={markers} figures={figures} />
