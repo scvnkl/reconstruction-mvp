@@ -1,0 +1,178 @@
+{
+  "additionalProperties": false,
+  "description": "Событие потокового ответа агента (text/event-stream): этап, кусочек текста модели, решение стража, итог, ошибка.",
+  "properties": {
+    "type": {
+      "enum": [
+        "stage",
+        "delta",
+        "guard",
+        "result",
+        "error"
+      ],
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "kind": {
+      "anyOf": [
+        {
+          "enum": [
+            "answer",
+            "think"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "delta: ответ модели или её рассуждение"
+    },
+    "cached": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "delta: ответ из кэша, а не живой"
+    },
+    "attempt": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "passed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "errors": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "data": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "result: тело обычного ответа того же метода"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "error: HTTP-код, как у обычного ответа"
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "errorId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "error: код записи в журнале var/logs/nit.log"
+    }
+  },
+  "required": [
+    "type",
+    "text",
+    "kind",
+    "cached",
+    "attempt",
+    "agent",
+    "model",
+    "passed",
+    "errors",
+    "data",
+    "status",
+    "detail",
+    "errorId"
+  ],
+  "title": "AgentEvent",
+  "type": "object"
+}

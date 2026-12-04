@@ -1,0 +1,13 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "errorId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "errorId"
+  ],
+  "title": "ClientErrorAck",
+  "type": "object"
+}

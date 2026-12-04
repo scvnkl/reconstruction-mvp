@@ -1109,6 +1109,36 @@ class Health(Model):
     llm: dict[str, Any] = Field(default_factory=dict)
 
 
+class AgentEvent(Model):
+    """Событие потокового ответа агента (text/event-stream): этап, кусочек текста модели, решение стража, итог, ошибка."""
+    type: Literal["stage", "delta", "guard", "result", "error"]
+    text: str | None = None
+    kind: Literal["answer", "think"] | None = Field(default=None, description="delta: ответ модели или её рассуждение")
+    cached: bool | None = Field(default=None, description="delta: ответ из кэша, а не живой")
+    attempt: int | None = None
+    agent: str | None = None
+    model: str | None = None
+    passed: bool | None = None
+    errors: list[str] | None = None
+    data: dict[str, Any] | None = Field(default=None, description="result: тело обычного ответа того же метода")
+    status: int | None = Field(default=None, description="error: HTTP-код, как у обычного ответа")
+    detail: str | None = None
+    errorId: str | None = Field(default=None, description="error: код записи в журнале var/logs/nit.log")
+
+
+class ClientErrorReport(Model):
+    """Ошибка интерфейса для журнала сервера. Без личных данных и ключей: сообщение, стек, где случилось."""
+    message: str = Field(max_length=2000)
+    stack: str | None = Field(default=None, max_length=8000)
+    where: str | None = Field(default=None, max_length=200, description="панель или источник: scene, matrix, window, api…")
+    caseId: str | None = None
+    url: str | None = Field(default=None, max_length=500)
+
+
+class ClientErrorAck(Model):
+    errorId: str
+
+
 # ---------------------------------------------------------------------------
 # Вспомогательные функции
 # ---------------------------------------------------------------------------
