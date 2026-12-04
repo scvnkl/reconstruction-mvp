@@ -16,6 +16,7 @@ import { mediaUrl } from "../api/client";
 import { useScene } from "../state/scene";
 import type { CaseView } from "../types/generated";
 import { evidenceMarkers } from "./caseGeometry.ts";
+import { AfterFirstFrame } from "./AfterFirstFrame";
 import { CameraRig } from "./CameraRig";
 import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
 import { ExpertLayer } from "./ExpertLayer";
@@ -31,17 +32,6 @@ import { ALIGN_TARGET_MM, align, type Alignment } from "./umeyama.ts";
 import { MM, ru } from "./units.ts";
 import type { Reconstruction } from "./useReconstruction";
 import "./scene.css";
-
-/** Слои с подписями (drei Html) монтируются после первого кадра: до этого холст ещё не в документе,
- * и первая подпись теряла родителя. */
-function AfterFirstFrame({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return ready ? <>{children}</> : null;
-}
 
 /** Ошибка загрузчика скана по-человечески: без байтов файла и текста парсера. */
 function scanError(message: string): string {
