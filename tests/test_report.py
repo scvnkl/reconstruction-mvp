@@ -128,4 +128,3 @@ def test_report_has_review_of_each_version(tmp_path):
         assert f"**{words[r['server']['verdict']]}**" in row and f"| {len(r['server']['wrong'])} |" in row
     assert "полез на стремянку" in rev and "Где версия H1 расходится с уликами:" in rev
     assert "Где версия H2" not in rev     # у согласующейся версии расхождений нет
-
