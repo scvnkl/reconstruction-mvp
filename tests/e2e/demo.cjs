@@ -85,6 +85,8 @@ const ok = (cond, msg) => {
   await page.click("[data-testid=propose]");
   await page.waitForTimeout(800);
   if (MODE.startsWith("off")) ok(/ручной режим/.test(await page.textContent(".ach")), "детектив без ИИ: «ручной режим»");
+  const tape = await page.$("[data-testid=teletype-text]");
+  ok(!tape || !/[{}]|"\w+"\s*:/.test(await tape.textContent()), "лента детектива — текст, без JSON");
   await page.click("[data-testid=example-hypotheses]");
   await page.waitForSelector("[data-testid=score-H2]");
   await page.waitForTimeout(500);

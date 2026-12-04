@@ -66,7 +66,10 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     setTapeShown(true);
     try {
       const r = await api.proposeHypothesesLive(c.id, live.onEvent);
-      if (r.llmStatus !== "ok" || !r.hypotheses.length) {
+      if (r.llmStatus === "fallback") {
+        // модель ответила, но страж дважды не принял ответ: причины — в ленте («что именно»)
+        setNote("Модель ответила, но страж не принял ответ и после исправления — ручной режим. Почему — внизу ленты.");
+      } else if (r.llmStatus !== "ok" || !r.hypotheses.length) {
         setNote("ИИ недоступен — ручной режим. Версии вносит эксперт; для показа можно загрузить учебный пример.");
       } else {
         const known = new Set(state.hypotheses.map((h) => h.id));
@@ -116,7 +119,7 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       )}
     </div>
   );
-  const tapeView = tapeShown && <Teletype tape={live.tape} who="Детектив" running={busy} showTitles />;
+  const tapeView = tapeShown && <Teletype tape={live.tape} who="Детектив" running={busy} kind="detective" />;
 
   if (!state.hypotheses.length)
     return (
@@ -392,7 +395,7 @@ function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: VersionReview;
             </button>
           </>
         )}
-        {ai === "busy" && <Teletype tape={tape} who="Сверка версии" running />}
+        {ai === "busy" && <Teletype tape={tape} who="Сверка версии" running kind="review" />}
         {ai instanceof Error && (
           <p className="panel-error" role="alert">
             {ai.message}
