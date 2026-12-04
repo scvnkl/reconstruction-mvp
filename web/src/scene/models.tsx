@@ -1,6 +1,7 @@
 // Мебель и предметы из примитивов по полю model в деле. Размеры — из габаритов minMm/maxMm,
 // лицевая сторона — от ближайшей стены (стул — к столу, ступень — вниз по лестнице).
 // Это только вид: проверки, агенты и метрики модели не читают. Без model — серый ящик, как раньше.
+// Мебель из скана (задание 21) приходит с поворотом yawDeg и основным цветом color — модель красится им.
 import { Edges } from "@react-three/drei";
 import type { ReactNode } from "react";
 import * as THREE from "three";
@@ -10,6 +11,14 @@ import { floorTexture } from "./textures";
 import { C } from "./palette";
 
 type V3 = [number, number, number];
+
+/** Цвет светлее (k > 0) или темнее (k < 0): для граней одного предмета из скана. */
+function shade(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  return `#${c.setHSL(hsl.h, hsl.s, Math.min(0.95, Math.max(0.04, hsl.l + k))).getHexString()}`;
+}
 
 /** Ящик: центр p, размеры s. */
 function B({ p, s, c, o = 1, e, r = 0.85, m = 0, map }: { p: V3; s: V3; c: string; o?: number; e?: string; r?: number; m?: number; map?: THREE.Texture }) {
@@ -66,7 +75,7 @@ export function frontOf(c: Case, f: Furniture): [number, number] {
   const { width: W, depth: D } = c.roomMm;
   if (f.model === "chair") {
     const desk = c.furniture
-      .filter((o) => o.model === "desk" || o.model === "bench")
+      .filter((o) => o.model === "desk" || o.model === "bench" || o.model === "table")
       .sort((a, b) => Math.hypot(mid2(a)[0] - cx, mid2(a)[1] - cz) - Math.hypot(mid2(b)[0] - cx, mid2(b)[1] - cz))[0];
     if (desk) {
       const dx = mid2(desk)[0] - cx;
@@ -132,12 +141,13 @@ function Desk({ w, h, d }: { w: number; h: number; d: number }) {
   );
 }
 
-function Chair({ w, h, d }: { w: number; h: number; d: number }) {
+function Chair({ w, h, d, tint }: { w: number; h: number; d: number; tint?: string }) {
   const seat = Math.min(470, h * 0.5);
+  const cloth = tint ?? C.cloth;
   return (
     <>
-      <B p={[0, seat, 0]} s={[w * 0.9, 40, d * 0.9]} c={C.cloth} e={C.furnitureEdge} />
-      <B p={[0, (seat + h) / 2 + 20, -d / 2 + 40]} s={[w * 0.9, h - seat - 40, 40]} c={C.cloth} e={C.furnitureEdge} />
+      <B p={[0, seat, 0]} s={[w * 0.9, 40, d * 0.9]} c={cloth} e={C.furnitureEdge} />
+      <B p={[0, (seat + h) / 2 + 20, -d / 2 + 40]} s={[w * 0.9, h - seat - 40, 40]} c={cloth} e={C.furnitureEdge} />
       {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <Cyl key={`${sx}${sz}`} x={sx * (w / 2 - 50)} z={sz * (d / 2 - 50)} y0={0} y1={seat - 20} r={14} c={C.metal} m={0.7} />))}
     </>
   );
@@ -319,16 +329,104 @@ function Step({ w, h, d }: { w: number; h: number; d: number }) {
   );
 }
 
-function Cabinet({ w, h, d }: { w: number; h: number; d: number }) {
+function Cabinet({ w, h, d, tint }: { w: number; h: number; d: number; tint?: string }) {
   return (
     <>
-      <B p={[0, h / 2, 0]} s={[w, h, d]} c={C.woodDark} e={C.furnitureEdge} />
+      <B p={[0, h / 2, 0]} s={[w, h, d]} c={tint ? shade(tint, -0.06) : C.woodDark} e={C.furnitureEdge} />
       {[-1, 1].map((s) => (
         <group key={s}>
-          <B p={[s * w / 4, h / 2, d / 2 + 4]} s={[w / 2 - 20, h - 40, 8]} c={C.wood} e={C.furnitureEdge} />
+          <B p={[s * w / 4, h / 2, d / 2 + 4]} s={[w / 2 - 20, h - 40, 8]} c={tint ?? C.wood} e={C.furnitureEdge} />
           <B p={[s * 40, h / 2, d / 2 + 16]} s={[12, 140, 14]} c={C.alu} m={0.8} />
         </group>
       ))}
+    </>
+  );
+}
+
+// ---------- мебель из скана: категории RoomPlan без своей модели выше (задание 21) ----------
+
+function Table({ w, h, d, tint = C.wood }: { w: number; h: number; d: number; tint?: string }) {
+  const leg = Math.min(50, w / 10);
+  return (
+    <>
+      <B p={[0, h - 15, 0]} s={[w, 30, d]} c={tint} e={C.furnitureEdge} />
+      {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <B key={`${sx}${sz}`} p={[sx * (w / 2 - leg), (h - 30) / 2, sz * (d / 2 - leg)]} s={[leg, h - 30, leg]} c={shade(tint, -0.12)} />))}
+    </>
+  );
+}
+
+function Bed({ w, h, d, tint = "#6b6f78" }: { w: number; h: number; d: number; tint?: string }) {
+  // изголовье у стены (−z), матрас и подушка
+  const base = Math.min(h * 0.4, 300);
+  const top = Math.min(h, 560);
+  return (
+    <>
+      <B p={[0, base / 2, 0]} s={[w, base, d]} c={shade(tint, -0.1)} e={C.furnitureEdge} />
+      <B p={[0, (base + top) / 2, 30]} s={[w - 40, top - base, d - 100]} c={tint} e={C.furnitureEdge} r={0.95} />
+      <B p={[0, top + 50, -d / 2 + 260]} s={[w * 0.7, 100, 340]} c={shade(tint, 0.18)} r={0.95} />
+      <B p={[0, Math.max(h, top + 200) / 2, -d / 2 + 30]} s={[w, Math.max(h, top + 200), 60]} c={shade(tint, -0.16)} e={C.furnitureEdge} />
+    </>
+  );
+}
+
+function Sofa({ w, h, d, tint = "#5a4a48" }: { w: number; h: number; d: number; tint?: string }) {
+  const seat = Math.min(h * 0.5, 450);
+  const back = Math.min(220, d * 0.28);
+  const arm = Math.min(200, w * 0.12);
+  return (
+    <>
+      <B p={[0, seat / 2, back / 2]} s={[w - 2 * arm, seat, d - back]} c={tint} e={C.furnitureEdge} r={0.95} />
+      <B p={[0, h / 2, -d / 2 + back / 2]} s={[w, h, back]} c={shade(tint, -0.06)} e={C.furnitureEdge} r={0.95} />
+      {[-1, 1].map((sx) => (
+        <B key={sx} p={[sx * (w / 2 - arm / 2), (seat + 160) / 2, back / 2]} s={[arm, seat + 160, d - back]} c={shade(tint, -0.04)} e={C.furnitureEdge} r={0.95} />
+      ))}
+    </>
+  );
+}
+
+function Appliance({ w, h, d, tint = "#d6d6d2" }: { w: number; h: number; d: number; tint?: string }) {
+  // корпус, шов дверцы и ручка на лицевой стороне (+z)
+  const split = h > 1200 ? h * 0.62 : h * 0.86;
+  return (
+    <>
+      <B p={[0, h / 2, 0]} s={[w, h, d]} c={tint} e={C.furnitureEdge} r={0.4} />
+      <B p={[0, split, d / 2 + 2]} s={[w - 20, 10, 4]} c={shade(tint, -0.3)} />
+      <B p={[w / 2 - 50, split - Math.min(300, split / 3), d / 2 + 14]} s={[20, Math.min(400, split / 2), 20]} c={C.alu} m={0.8} />
+    </>
+  );
+}
+
+function Tv({ w, h, d, tint = C.plastic }: { w: number; h: number; d: number; tint?: string }) {
+  const t = Math.min(d, 60);
+  return (
+    <>
+      <B p={[0, h / 2, -d / 2 + t / 2]} s={[w, h, t]} c={tint} e={C.furnitureEdge} />
+      <mesh position={[0, h / 2, -d / 2 + t + 1]}>
+        <planeGeometry args={[w - 40, h - 40]} />
+        <meshStandardMaterial color={C.screen} emissive={C.screen} emissiveIntensity={0.15} />
+      </mesh>
+    </>
+  );
+}
+
+function Toilet({ w, h, d, tint = "#e8e8e4" }: { w: number; h: number; d: number; tint?: string }) {
+  const seat = Math.min(h, 420);
+  return (
+    <>
+      <B p={[0, seat / 2, d * 0.1]} s={[w * 0.8, seat, d * 0.75]} c={tint} e={C.furnitureEdge} r={0.3} />
+      <B p={[0, Math.max(h, seat + 300) / 2 + seat / 2, -d / 2 + 90]} s={[w, Math.max(h - seat, 300), 180]} c={tint} e={C.furnitureEdge} r={0.3} />
+    </>
+  );
+}
+
+function Bathtub({ w, h, d, tint = "#e8e8e4" }: { w: number; h: number; d: number; tint?: string }) {
+  return (
+    <>
+      <B p={[0, h / 2, 0]} s={[w, h, d]} c={tint} e={C.furnitureEdge} r={0.3} />
+      <mesh position={[0, h + 1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[w - 140, d - 140]} />
+        <meshStandardMaterial color={shade(tint, -0.25)} roughness={0.3} />
+      </mesh>
     </>
   );
 }
@@ -371,10 +469,13 @@ export function FurnitureModel({ c, f }: { c: Case; f: Furniture }) {
   if (f.model === "rail") return <Rail c={c} f={f} />;
   const [sx, sy, sz] = size(f);
   const [cx, cz] = mid2(f);
+  // поворот из скана — вокруг центра ящика, поверх лицевой стороны, найденной в его осях
+  const yaw = ((f.yawDeg ?? 0) * Math.PI) / 180;
+  const tint = f.color ?? undefined;
   if (f.model === "ladder") {
     const alongX = sx >= sz;
     return (
-      <group position={[cx, f.minMm[1], cz]} rotation={[0, alongX ? 0 : Math.PI / 2, 0]}>
+      <group position={[cx, f.minMm[1], cz]} rotation={[0, (alongX ? 0 : Math.PI / 2) + yaw, 0]}>
         <Ladder l={alongX ? sx : sz} h={sy} wd={alongX ? sz : sx} />
       </group>
     );
@@ -390,7 +491,7 @@ export function FurnitureModel({ c, f }: { c: Case; f: Furniture }) {
       case "desk":
         return <Desk w={w} h={h} d={d} />;
       case "chair":
-        return <Chair w={w} h={h} d={d} />;
+        return <Chair w={w} h={h} d={d} tint={tint} />;
       case "shelf":
         return <Shelf w={w} h={h} d={d} id={f.id} />;
       case "sink":
@@ -409,14 +510,28 @@ export function FurnitureModel({ c, f }: { c: Case; f: Furniture }) {
       case "landing":
         return <Step w={w} h={h} d={d} />;
       case "cabinet":
-        return <Cabinet w={w} h={h} d={d} />;
+        return <Cabinet w={w} h={h} d={d} tint={tint} />;
+      case "table":
+        return <Table w={w} h={h} d={d} tint={tint} />;
+      case "bed":
+        return <Bed w={w} h={h} d={d} tint={tint} />;
+      case "sofa":
+        return <Sofa w={w} h={h} d={d} tint={tint} />;
+      case "appliance":
+        return <Appliance w={w} h={h} d={d} tint={tint} />;
+      case "tv":
+        return <Tv w={w} h={h} d={d} tint={tint} />;
+      case "toilet":
+        return <Toilet w={w} h={h} d={d} tint={tint} />;
+      case "bathtub":
+        return <Bathtub w={w} h={h} d={d} tint={tint} />;
       default:
         return null;
     }
   })();
   if (!body) return null;
   return (
-    <group position={[cx, f.minMm[1], cz]} rotation={[0, rot, 0]} userData={{ furnitureId: f.id }}>
+    <group position={[cx, f.minMm[1], cz]} rotation={[0, rot + yaw, 0]} userData={{ furnitureId: f.id }}>
       {body}
     </group>
   );
