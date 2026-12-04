@@ -30,6 +30,7 @@ const ok = (cond, msg) => { console.log(`${cond ? "OK  " : "FAIL"} [ui] ${msg}`)
   await page.click("[data-testid=tool-expert]");
   await page.click("[data-testid=expert-run]");
   await page.waitForSelector("[data-testid=angles] tbody tr");
+  await page.waitForSelector("[data-testid=llm-state]");
   ok(/недоступна/.test(await page.textContent("[data-testid=llm-state]")), "эксперт без Ollama: «модель недоступна», числа есть");
   await page.click(".xp .panel-bar [data-chip]");
   await page.waitForSelector("[data-testid=source-sheet]");

@@ -104,6 +104,8 @@ const ok = (cond, msg) => {
   ok((await page.locator("[data-testid=angles] tbody tr").count()) === 12, "кровь: углы 12 пятен");
   await page.waitForFunction(() => Number(document.querySelector(".scene-root")?.dataset.threads) > 0, null, { timeout: 5000 });
   ok((await page.getAttribute(".scene-root", "data-threads")) === "12", "кровь: в сцене 12 нитей от пятен");
+  // толкование идёт лентой; принятые выводы и состояние ИИ встают, когда лента допечатана
+  await page.waitForSelector("[data-testid=llm-state]", { timeout: 10000 });
   const llmState = await page.textContent("[data-testid=llm-state]");
   ok(MODE.startsWith("off") ? /ручной режим/.test(llmState) : /ручной режим|кэш|принято|ИИ/i.test(llmState), `кровь: состояние ИИ — «${llmState.trim().slice(0, 60)}»`);
   await shot("2-blood");
