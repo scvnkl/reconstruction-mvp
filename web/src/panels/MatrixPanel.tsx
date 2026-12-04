@@ -9,6 +9,7 @@ import type {
 import { describeClaim, MARK, MECHANISM, num, PHYS_BASIS, PHYS_VERDICT, RESULT, REVIEW_VERDICT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
+import { byVersionId } from "../ui/order.ts";
 
 interface Line {
   key: string;
@@ -40,7 +41,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   }, [c.id, state.hypotheses]);
 
   const hyp = useMemo(() => new Map(state.hypotheses.map((h) => [h.id, h])), [state.hypotheses]);
-  const order = ach?.ranking ?? state.hypotheses.map((h) => h.id);
+  // столбцы — по номеру версии (H1, H2, …), чтобы версия не прыгала между столбцами; место по счёту — внизу столбца
+  const order = useMemo(() => byVersionId(state.hypotheses.map((h) => h.id)), [state.hypotheses]);
+  const place = useMemo(() => new Map((ach?.ranking ?? []).map((id, i) => [id, i + 1])), [ach]);
   const lines = useMemo(() => (ach ? buildLines(c, state.hypotheses, ach) : []), [c, state.hypotheses, ach]);
   const best = ach && !ach.tie ? ach.ranking[0] : null;
 
@@ -239,14 +242,14 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
           <tfoot>
             <tr>
               <th scope="row">Несовместимо · счёт</th>
-              {order.map((id, i) => {
+              {order.map((id) => {
                 const row = ach?.rows.find((r) => r.hypothesisId === id);
                 return (
                   <td key={id} className="ach-score" data-testid={`score-${id}`}>
                     <span className="num">
                       {row?.inconsistent ?? "—"} · {row ? num(row.score, 1) : "—"}
                     </span>
-                    <span className="muted"> место {i + 1}</span>
+                    {place.has(id) && <span className="muted"> место {place.get(id)}</span>}
                     {id === best && <span className="ach-best">наименее опровергнутая</span>}
                   </td>
                 );
