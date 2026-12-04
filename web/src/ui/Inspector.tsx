@@ -20,7 +20,7 @@ import type { Case, CaseState, Hypothesis, Source } from "../types/generated";
 import { canOpenInScene, canShowOnPlan, claimTargets, expertTargets, isZone, mainTarget, placeTargets } from "./basis.ts";
 import { MARK, nameOf, num, RESULT, SOURCE_TYPE } from "./labels";
 import { Status } from "./Status";
-import { useTape } from "./Teletype";
+import { useLive } from "./Teletype";
 
 type OnState = (fn: (s: CaseState) => CaseState) => void;
 
@@ -440,19 +440,31 @@ function ReviewBasis({ c, hyp }: { c: Case; hyp: Hypothesis }) {
   const h = hyp.id;
   const r = useAnalysis((s) => s.reviews?.find((x) => x.hypothesisId === h));
   const ai = useAnalysis((s) => s.asked[h]);
-  const tape = useTape();
+  // ответ сверки дожидаемся и после закрытия панели: он сохранится в useAnalysis
+  const live = useLive({ abortOnUnmount: false });
+  const [tapeOpen, setTapeOpen] = useState(false);
   if (!r) return null;
   async function ask() {
     const set = useAnalysis.getState().setAsked;
     set(h, "busy");
-    tape.reset();
-    try {
-      set(h, await api.reviewVersionLive(c.id, h, tape.onEvent));
-    } catch (e) {
-      set(h, e instanceof Error ? e : new Error(String(e)));
+    setTapeOpen(true);
+    const ran = await live.run((onEvent, signal) => api.reviewVersionLive(c.id, h, onEvent, signal));
+    if (!ran.ok) {
+      if (ran.error) set(h, new Error(ran.error));
+      return;
     }
+    const res = ran.value;
+    live.finish(
+      res.llmStatus === "off" || res.llmStatus === "unavailable"
+        ? { tone: "manual", text: "ИИ недоступен — ручной режим" }
+        : res.ai
+          ? { tone: "ok", text: "страж принял ответ" }
+          : { tone: "bad", text: "страж отклонил ответ ИИ" },
+    );
+    set(h, res);
   }
-  return <ReviewDetail c={c} r={r} h={hyp} ai={ai} onAsk={ask} tape={tape.tape} />;
+  // лента уходит, когда допечатан итог; ошибка остаётся в ленте с кнопкой «Повторить»
+  return <ReviewDetail c={c} r={r} h={hyp} ai={ai} onAsk={ask} tape={live.tape} tapeOpen={tapeOpen} onSettled={() => live.tape.status === "done" && setTapeOpen(false)} />;
 }
 
 // --- фрагмент плана --------------------------------------------------------------------------------------

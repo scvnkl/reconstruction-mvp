@@ -1,13 +1,17 @@
 // Панель эксперта: слева числа алгоритма (кровь или химия), справа толкование ИИ со статусами и чипами материалов.
+// Толкование идёт потоком в той же ленте, что у детектива: текст печатается, пока модель пишет, с пометкой
+// «черновик» до решения стража; потом лента сменяется принятыми выводами со ссылками на материалы.
 // Без модели правая колонка честно говорит «ручной режим», а числа слева остаются.
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { expertAnswer, expertText } from "../api/readable.ts";
 import { sourcesFor } from "../scene/sources";
 import { useScene } from "../state/scene";
 import type { BpaResult, Case, ChemMatch, DripResult, ExpertResponse, PresumptiveResult } from "../types/generated";
 import { FINDING, num, PRESUMPTIVE, TEST, VERDICT, type FindingStatus } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
+import { type Outcome, Teletype, useLive } from "../ui/Teletype";
 
 type Target = { kind: "pattern" | "sample"; id: string };
 
@@ -20,7 +24,14 @@ export function ExpertPanel({ c }: { c: Case }) {
   const [target, setTarget] = useState<Target | null>(targets[0] ?? null);
   const [results, setResults] = useState<Record<string, ExpertResponse>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // лента толкования: чей запуск сейчас на виду (узор или проба); после итога — принятые выводы
+  const live = useLive();
+  const [tapeFor, setTapeFor] = useState<string | null>(null);
+  const { cancel } = live;
+  useEffect(() => {
+    setTapeFor(null);
+    return cancel;
+  }, [c.id, cancel]);
   const setBpa = useScene((s) => s.setBpa);
   const setDrip = useScene((s) => s.setDrip);
 
@@ -36,22 +47,23 @@ export function ExpertPanel({ c }: { c: Case }) {
 
   async function run(t: Target) {
     setBusy(true);
-    setError(null);
-    try {
-      const res =
-        t.kind === "pattern" ? await api.runBpa(c.id, { patternId: t.id }) : await api.runChem(c.id, { sampleId: t.id });
-      setResults((all) => ({ ...all, [t.id]: res }));
-      if (t.kind === "pattern") {
-        const kind = c.patterns.find((p) => p.id === t.id)?.kind;
-        if (kind === "impact") setBpa(res.computed as unknown as BpaResult);
-        else setDrip(res.computed as unknown as DripResult);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+    setTapeFor(t.id);
+    const ran = await live.run((onEvent, signal) =>
+      t.kind === "pattern" ? api.runBpaLive(c.id, { patternId: t.id }, onEvent, signal) : api.runChemLive(c.id, { sampleId: t.id }, onEvent, signal),
+    );
+    setBusy(false);
+    if (!ran.ok) return; // отменён или не ответил: лента говорит, что случилось, и предлагает повтор
+    const res = ran.value;
+    live.finish(outcomeOf(res), expertAnswer(res));
+    setResults((all) => ({ ...all, [t.id]: res }));
+    if (t.kind === "pattern") {
+      const kind = c.patterns.find((p) => p.id === t.id)?.kind;
+      if (kind === "impact") setBpa(res.computed as unknown as BpaResult);
+      else setDrip(res.computed as unknown as DripResult);
     }
   }
+  const tapeOpen = tapeFor === target.id;
+  const who = target.kind === "pattern" ? "Эксперт по крови" : "Химик";
 
   return (
     <div className="xp" data-testid="expert-panel">
@@ -91,13 +103,8 @@ export function ExpertPanel({ c }: { c: Case }) {
         </button>
         <span className="muted">Материалы:</span>
         <SourceChips c={c} ids={sourcesFor(c, target.id).map((s) => s.id)} />
-        {error && (
-          <span className="panel-error" role="alert">
-            Эксперт не ответил: {error}
-          </span>
-        )}
       </div>
-      {!r ? (
+      {!r && !tapeOpen ? (
         <p className="panel-empty">Нажмите «Посчитать»: числа считает алгоритм, модель только объясняет их.</p>
       ) : (
         <div className="xp-cols">
@@ -105,14 +112,27 @@ export function ExpertPanel({ c }: { c: Case }) {
             <h3 id="xp-algo" className="xp-title">
               Алгоритм <Status tone="info" text="вычислено" />
             </h3>
-            {r.expert === "chem" ? <ChemNumbers computed={r.computed} /> : <BpaNumbers computed={r.computed} />}
+            {r ? (
+              r.expert === "chem" ? <ChemNumbers computed={r.computed} /> : <BpaNumbers computed={r.computed} />
+            ) : (
+              <p className="muted">Числа алгоритма придут вместе с ответом сервера.</p>
+            )}
           </section>
           <section className="xp-col xp-col--ai" aria-labelledby="xp-ai">
             <h3 id="xp-ai" className="xp-title">
               Толкование ИИ
             </h3>
-            <LlmState r={r} />
-            {r.findings.length > 0 && (
+            {tapeOpen && (
+              <Teletype
+                tape={live.tape}
+                who={who}
+                read={expertText}
+                onRetry={() => run(target)}
+                onSettled={() => live.tape.status === "done" && setTapeFor(null)}
+              />
+            )}
+            {r && !tapeOpen && <LlmState r={r} />}
+            {r && !tapeOpen && r.findings.length > 0 && (
               <ul className="findings" data-testid="findings">
                 {r.findings.map((f, i) => (
                   <li key={i}>
@@ -123,7 +143,7 @@ export function ExpertPanel({ c }: { c: Case }) {
                 ))}
               </ul>
             )}
-            {r.limitations.length > 0 && (
+            {r && !tapeOpen && r.limitations.length > 0 && (
               <>
                 <h4 className="label">Чего это не доказывает</h4>
                 <ul className="xp-limits">
@@ -138,6 +158,14 @@ export function ExpertPanel({ c }: { c: Case }) {
       )}
     </div>
   );
+}
+
+/** Итог толкования словами ленты: что решил страж или почему модели нет. */
+function outcomeOf(r: ExpertResponse): Outcome {
+  if (r.llmStatus === "ok") return { tone: "ok", text: r.guard?.retried ? "страж принял ответ после исправления" : "страж принял ответ" };
+  if (r.llmStatus === "off") return { tone: "manual", text: "ИИ выключен — только числа алгоритма" };
+  if (r.llmStatus === "unavailable") return { tone: "manual", text: "модель недоступна — только числа алгоритма" };
+  return { tone: "bad", text: "страж не принял ответ — только числа алгоритма" };
 }
 
 function LlmState({ r }: { r: ExpertResponse }) {

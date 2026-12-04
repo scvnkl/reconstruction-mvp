@@ -16,7 +16,8 @@ import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
 import { blankMatrix } from "../ui/blankMatrix.ts";
 import { byVersionId } from "../ui/order.ts";
-import { type Tape, Teletype, useTape } from "../ui/Teletype";
+import { detectiveAnswer, detectiveText, reviewText } from "../api/readable.ts";
+import { type Tape, Teletype, useLive } from "../ui/Teletype";
 
 export interface Line {
   key: string;
@@ -30,9 +31,15 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   const phys = useAnalysis((s) => s.phys);
   const reviews = useAnalysis((s) => s.reviews);
   const loadError = useAnalysis((s) => s.error);
-  // лента детектива: показываем, пока он пишет, и оставляем после итога, пока эксперт её не закроет
-  const live = useTape();
+  // лента детектива: показываем, пока он пишет, и оставляем после итога, пока эксперт её не закроет.
+  // Другое дело — прошлый запуск отменяется, его поздние кусочки в ленту не попадают.
+  const live = useLive();
   const [tapeShown, setTapeShown] = useState(false);
+  const { cancel } = live;
+  useEffect(() => {
+    setTapeShown(false);
+    return cancel;
+  }, [c.id, cancel]);
   const cell = useWorkspace((s) => s.cell);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -76,18 +83,22 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     setBusy(true);
     setNote(null);
     setError(null);
-    live.reset();
     setTapeShown(true);
     try {
-      const r = await api.proposeHypothesesLive(c.id, live.onEvent);
+      const ran = await live.run((onEvent, signal) => api.proposeHypothesesLive(c.id, onEvent, signal));
+      if (!ran.ok) return; // отменён или не ответил: лента говорит, что случилось, и предлагает повтор
+      const r = ran.value;
       if (r.llmStatus === "fallback") {
-        // модель ответила, но страж дважды не принял ответ: причины — в ленте («что именно»)
-        setNote("Модель ответила, но страж не принял ответ и после исправления — ручной режим. Почему — внизу ленты.");
+        // модель ответила, но страж дважды не принял ответ
+        live.finish({ tone: "bad", text: "страж не принял ответ и после исправления" });
+        setNote("Модель ответила, но страж не принял ответ и после исправления — ручной режим.");
       } else if (r.llmStatus !== "ok" || !r.hypotheses.length) {
+        live.finish({ tone: "manual", text: r.llmStatus === "off" ? "ИИ выключен — ручной режим" : "модель недоступна — ручной режим" });
         setNote("ИИ недоступен — ручной режим. Версии вносит эксперт; для показа можно загрузить учебный пример.");
       } else {
         const known = new Set(state.hypotheses.map((h) => h.id));
         await adopt([...state.hypotheses, ...r.hypotheses.filter((h) => !known.has(h.id))], [...state.checks, ...r.checks]);
+        live.finish({ tone: "ok", text: `страж принял ответ, версий: ${r.hypotheses.length}` }, detectiveAnswer(r.hypotheses, r.checks));
         setNote(`Детектив предложил версий: ${r.hypotheses.length}. Это черновик эксперта: проверьте и удалите лишнее.`);
       }
     } catch (e) {
@@ -103,6 +114,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     try {
       const ex = await api.exampleHypotheses(c.id);
       await adopt(ex.hypotheses, ex.checks);
+      // учебный пример — не ответ модели: лента печатает его с этой пометкой
+      live.example(detectiveAnswer(ex.hypotheses, ex.checks), `внесён в матрицу, версий: ${ex.hypotheses.length}`);
+      setTapeShown(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -133,7 +147,19 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       )}
     </div>
   );
-  const tapeView = tapeShown && <Teletype tape={live.tape} who="Детектив" running={busy} kind="detective" />;
+  const tapeView = tapeShown && (
+    <Teletype
+      tape={live.tape}
+      who="Детектив"
+      read={detectiveText}
+      onRetry={propose}
+      foot={(lines, t) => {
+        const n = lines.filter((l) => l.tone === "head").length;
+        if (t.status === "running") return n ? <b>{`Видно версий: ${n}. В матрицу они встанут, когда страж примет ответ.`}</b> : <span>версии появятся здесь, как только модель допишет название</span>;
+        return t.status === "done" && t.source === "model" && t.outcome?.tone === "ok" ? <span>Версии в матрице ниже — это черновик эксперта: проверьте и удалите лишнее.</span> : null;
+      }}
+    />
+  );
 
   if (!state.hypotheses.length)
     return (
@@ -351,7 +377,26 @@ export function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: 
  * Сверка версии криминалиста с уликами: слева направо — вывод алгоритма (есть всегда) и мнение ИИ (по кнопке).
  * ИИ получает версию и улики раздельно и не может смягчить вывод алгоритма — это проверяет страж на сервере.
  */
-export function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void; tape: Tape }) {
+export function ReviewDetail({
+  c,
+  r,
+  h,
+  ai,
+  onAsk,
+  tape,
+  tapeOpen,
+  onSettled,
+}: {
+  c: Case;
+  r: VersionReview;
+  h?: Hypothesis;
+  ai?: VersionReview | "busy" | Error;
+  onAsk: () => void;
+  tape: Tape;
+  /** Лента сверки на виду: пока модель пишет и пока текст допечатывается. */
+  tapeOpen: boolean;
+  onSettled: () => void;
+}) {
   return (
     <aside className="ach-detail rev" aria-live="polite" data-testid="review-detail">
       <h3>{r.hypothesisId} · сверка с уликами</h3>
@@ -367,7 +412,7 @@ export function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: Version
         <h4>
           ИИ-детектив <span className="muted">— отдельное мнение, не вывод</span>
         </h4>
-        {ai === undefined && (
+        {!tapeOpen && (ai === undefined || ai === "busy") && (
           <>
             <p className="muted">ИИ получит версию и улики раздельно и скажет, в чём криминалист не прав. Смягчить вывод алгоритма ему не даст страж.</p>
             <button type="button" className="btn btn--quiet" onClick={onAsk} data-testid="review-ask">
@@ -375,13 +420,16 @@ export function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: Version
             </button>
           </>
         )}
-        {ai === "busy" && <Teletype tape={tape} who="Сверка версии" running kind="review" />}
-        {ai instanceof Error && (
+        {tapeOpen && <Teletype tape={tape} who="Сверка версии" read={reviewText} onRetry={onAsk} onSettled={onSettled} />}
+        {!tapeOpen && ai instanceof Error && (
           <p className="panel-error" role="alert">
-            {ai.message}
+            Сверка не ответила: {ai.message}{" "}
+            <button type="button" className="btn btn--line" onClick={onAsk} data-testid="review-retry">
+              Повторить
+            </button>
           </p>
         )}
-        {ai && ai !== "busy" && !(ai instanceof Error) && <AiAnswer c={c} r={ai} />}
+        {!tapeOpen && ai && ai !== "busy" && !(ai instanceof Error) && <AiAnswer c={c} r={ai} />}
       </section>
     </aside>
   );
