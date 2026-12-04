@@ -1,14 +1,16 @@
 // Камера: общий план при открытии дела, обзор комнаты и перелёт к выбранному объекту.
 // Перелёты кинематографичные (дуга, разгон и торможение, кашетирование кадра); при сокращении движения —
-// мгновенная смена кадра. Любое действие пользователя мышью прерывает перелёт.
+// мгновенная смена кадра. Любое действие пользователя мышью прерывает перелёт, уход из вида — тоже.
+// Вход с плана (scene/entry.ts): первый кадр — вид сверху, совпадающий с планом, затем наклон к обзору или к улике.
 import { CameraControls } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import { positionOf } from "./caseGeometry.ts";
-import { establishing, flightMs, shotAt, type Shot } from "./cinema.ts";
+import { easeInOutCubic, establishing, flightMs, FOV, nearZenith, planTop, shotAt, type Shot, tiltAt, tiltMs } from "./cinema.ts";
+import { entryPending, entryPhase, useEntry } from "./entry.ts";
 import { toM } from "./units.ts";
 
 export function overview(c: Case): Shot {
@@ -68,41 +70,76 @@ export function shotAround(c: Case, p: readonly number[], radiusMm = 1000, from:
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 interface Flight {
-  from: Shot;
+  /** Откуда: берётся в первом нарисованном кадре перелёта — скрытая сцена начинает его, когда её покажут. */
+  from: Shot | null;
   to: Shot;
-  start: number;
-  ms: number;
+  start: number | null;
+  ms: number | null;
+  /** arc — дуга между кадрами; tilt — наклон от вида сверху (вход с плана). */
+  kind: "arc" | "tilt";
 }
 
-export function CameraRig({ c, resetKey }: { c: Case; resetKey: number }) {
+/** Куда смотреть на выбранный объект: кадр объекта или, если места у него нет, обзор. */
+function targetShot(c: Case, id: string | null, bpa: Record<string, { medianMm?: number[] }>): Shot {
+  return (id && shotFor(c, id, bpa[id]?.medianMm as [number, number, number] | undefined)) || overview(c);
+}
+
+/** live — сцена рисует кадры; когда перестаёт (уход из вида или раздела), перелёт прерывается. */
+export function CameraRig({ c, resetKey, live = true }: { c: Case; resetKey: number; live?: boolean }) {
   const ref = useRef<CameraControls>(null);
   const flight = useRef<Flight | null>(null);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const selected = useScene((s) => sceneIdOf(s.selectedId));
   const bpa = useScene((s) => s.bpa);
   const setCinema = useScene((s) => s.setCinema);
+
+  /** Объектив: длинный у вида сверху, обычный (FOV) в остальном; ближняя плоскость отодвигается вместе с камерой. */
+  const lens = useCallback(
+    (fov = FOV, distance = 0) => {
+      const near = fov < FOV - 0.01 ? Math.min(0.4, Math.max(0.05, distance * 0.005)) : 0.05;
+      if (camera.fov === fov && camera.near === near) return;
+      camera.fov = fov;
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    },
+    [camera],
+  );
 
   const current = useCallback((): Shot | null => {
     const cc = ref.current;
     if (!cc) return null;
     const eye = cc.getPosition(new THREE.Vector3()).toArray() as Shot["eye"];
     const target = cc.getTarget(new THREE.Vector3()).toArray() as Shot["target"];
-    return { eye, target };
-  }, []);
+    return { eye, target, fov: camera.fov };
+  }, [camera]);
 
-  const cut = useCallback((to: Shot) => {
-    flight.current = null;
-    setCinema(false);
-    ref.current?.setLookAt(...to.eye, ...to.target, false);
-  }, [setCinema]);
+  const put = useCallback(
+    (s: Shot) => {
+      const cc = ref.current;
+      if (!cc) return;
+      lens(s.fov, Math.hypot(s.eye[0] - s.target[0], s.eye[1] - s.target[1], s.eye[2] - s.target[2]));
+      cc.setLookAt(...s.eye, ...s.target, false);
+      // сразу применить: объектив и положение меняются в одном кадре
+      cc.update(0);
+    },
+    [lens],
+  );
+
+  const cut = useCallback(
+    (to: Shot) => {
+      flight.current = null;
+      setCinema(false);
+      put(to);
+    },
+    [put, setCinema],
+  );
 
   const fly = useCallback(
-    (to: Shot, ms?: number) => {
-      const from = current();
-      if (!from || reducedMotion()) return cut(to);
-      flight.current = { from, to, start: performance.now(), ms: ms ?? flightMs(from, to) };
-      setCinema(true);
+    (to: Shot, opts: { ms?: number; kind?: Flight["kind"] } = {}) => {
+      if (reducedMotion()) return cut(to);
+      flight.current = { from: null, to, start: null, ms: opts.ms ?? null, kind: opts.kind ?? "arc" };
     },
-    [current, cut, setCinema],
+    [cut],
   );
 
   // пользователь взялся за камеру — перелёт прерывается там, где он есть
@@ -118,24 +155,76 @@ export function CameraRig({ c, resetKey }: { c: Case; resetKey: number }) {
     return () => cc.removeEventListener("controlstart", stop);
   }, [setCinema]);
 
-  useFrame(() => {
+  // сцену скрыли (другой вид, другой раздел) — перелёт прерывается, а не доигрывается рывком при возвращении
+  useEffect(() => {
+    if (live) return;
+    flight.current = null;
+    setCinema(false);
+  }, [live, setCinema]);
+
+  // вход с плана: в кадре сцены, после эффектов выбора — вход перекрывает их перелёты
+  const seen = useRef({ key: 0, frames: 0, went: false });
+  const entryStep = (aspect: number) => {
+    const e = useEntry.getState().entry;
+    if (!e || e.phase === "done") return;
+    const s = seen.current;
+    if (e.key !== s.key) {
+      seen.current = { key: e.key, frames: 0, went: false };
+      if (e.phase === "jump" || !e.frame) {
+        cut(targetShot(c, e.then, useScene.getState().bpa));
+        entryPhase(e.key, "done");
+      } else cut(planTop(c.roomMm, e.frame, aspect));
+      return;
+    }
+    // кадр сверху нарисован дважды — план можно растворять
+    if (e.phase === "cut" && ++s.frames >= 2) entryPhase(e.key, "ready");
+    if (e.phase === "go" && !s.went) {
+      s.went = true;
+      fly(targetShot(c, e.then, useScene.getState().bpa), { kind: "tilt" });
+      entryPhase(e.key, "done");
+    }
+  };
+
+  useFrame((state) => {
+    entryStep(state.size.width / Math.max(1, state.size.height));
+    // пока план лежит поверх кадра сверху, камера стоит: иначе план и сцена разъедутся
+    const ph = useEntry.getState().entry?.phase;
+    if (ph === "cut" || ph === "ready") return;
     const f = flight.current;
-    const cc = ref.current;
-    if (!f || !cc) return;
-    const k = (performance.now() - f.start) / f.ms;
-    const s = shotAt(f.from, f.to, k);
-    cc.setLookAt(...s.eye, ...s.target, false);
+    if (!f || !ref.current) return;
+    const now = performance.now();
+    if (f.start === null || !f.from) {
+      const from = current();
+      if (!from) return;
+      f.from = from;
+      f.start = now;
+      // из зенита — только наклоном: прямой перелёт провернул бы кадр рывком
+      if (nearZenith(from)) f.kind = "tilt";
+      f.ms ??= f.kind === "tilt" ? tiltMs(from, f.to) : flightMs(from, f.to);
+      // кашетирование — у перелётов; наклон с плана идёт без полос: план спокойно ложится в перспективу
+      setCinema(f.kind === "arc");
+    }
+    const k = (now - f.start) / f.ms!;
+    let s: Shot;
+    if (f.kind === "tilt") s = tiltAt(f.from, f.to, k);
+    else {
+      s = shotAt(f.from, f.to, k);
+      const f0 = f.from.fov ?? FOV;
+      s.fov = f0 + ((f.to.fov ?? FOV) - f0) * easeInOutCubic(Math.min(1, k));
+    }
+    put(k >= 1 ? f.to : s);
     if (k >= 1) {
       flight.current = null;
       setCinema(false);
     }
   });
 
-  // открытие дела: общий план, затем пролёт к обзору
+  // открытие дела: общий план, затем пролёт к обзору (если сцену открыли не с плана — тогда первый кадр даёт вход)
   useEffect(() => {
+    if (entryPending()) return;
     const o = overview(c);
     cut(establishing(o));
-    const id = requestAnimationFrame(() => fly(o, 2600));
+    const id = requestAnimationFrame(() => !entryPending() && fly(o, { ms: 2600 }));
     return () => cancelAnimationFrame(id);
   }, [c, cut, fly]);
 
@@ -156,5 +245,21 @@ export function CameraRig({ c, resetKey }: { c: Case; resetKey: number }) {
 
   useEffect(() => () => setCinema(false), [setCinema]);
 
-  return <CameraControls ref={ref} makeDefault minDistance={0.4} maxDistance={20} smoothTime={0.35} />;
+  // для сквозных тестов: куда смотрит камера (проекция точки в NDC), объектив и идёт ли перелёт
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const probe = {
+      project: (p: [number, number, number]) => new THREE.Vector3(...p).project(camera).toArray(),
+      fov: () => camera.fov,
+      flying: () => !!flight.current,
+      kind: () => flight.current?.kind ?? null,
+    };
+    (window as unknown as { nitCamera?: typeof probe }).nitCamera = probe;
+    return () => {
+      const w = window as unknown as { nitCamera?: typeof probe };
+      if (w.nitCamera === probe) delete w.nitCamera;
+    };
+  }, [camera]);
+
+  return <CameraControls ref={ref} makeDefault minDistance={0.4} maxDistance={80} smoothTime={0.35} />;
 }
