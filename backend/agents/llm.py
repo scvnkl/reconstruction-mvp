@@ -97,7 +97,7 @@ def explain_status(code: int, text: str) -> str:
     elif code == 402 or any(w in low for w in ("balance", "insufficient", "недостаточно", "баланс")):
         why = "не хватает денег на балансе аккаунта"
     elif code in (400, 404) and "model" in low:
-        why = "модель не найдена: проверьте id модели — берите его из каталога (например qwen-3-8-max), а не название со страницы"
+        why = "модель не найдена: проверьте id модели — берите его из каталога (например qwen-3-6-plus), а не название со страницы"
     elif code == 404:
         why = "неверный адрес: в BASE_URL пишите https://proxy.gen-api.ru/v1, путь /chat/completions адаптер добавит сам"
     elif code == 429:
