@@ -16,7 +16,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from backend.experts import physics as ph
 from contracts import BpaResult, Case, Hypothesis
@@ -266,6 +266,7 @@ class _Event:
     posture: str | None
     drag_to: str | None
     drag_from: str | None
+    place_inferred: bool = False
 
 
 def _event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> _Event:
@@ -287,6 +288,7 @@ def _event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> _Event:
                 break
     drip = next((p.claim for p in preds if p.claim.kind == "drip_direction"), None)
     head, fits, posture, band = None, False, None, None
+    impact_place, pattern, inferred = (impact.placeId, impact.patternId, False) if impact else (None, None, False)
     if impact:
         rect = _place_rect(case, impact.placeId)
         band = (float(impact.heightMm[0]), float(impact.heightMm[1]))
@@ -300,14 +302,64 @@ def _event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> _Event:
         elif rect:
             cx, cz = _center(rect)
             head = [cx, (band[0] + band[1]) / 2, cz]
-        if head:
-            rel = head[1] - support_height(case, head[0], head[2])
-            posture = "lying" if rel < 600 else "sitting" if rel < 1450 else "standing"
+    if head is None:
+        # Версия не называет точного места удара (нет прогноза о брызгах или место без границ, например «лаборатория»).
+        # Тогда место — по уликам: где по расчёту брызг была голова. Так часто отвечает ИИ-детектив.
+        got = _impact_from_evidence(case, impact, origins)
+        if got:
+            impact_place, pattern, head = got
+            fits = band is None or band[0] - 150 <= head[1] <= band[1] + 150
+            if not fits:
+                head = [head[0], (band[0] + band[1]) / 2, head[2]]
+            inferred = True
+    if head:
+        rel = head[1] - support_height(case, head[0], head[2])
+        posture = "lying" if rel < 600 else "sitting" if rel < 1450 else "standing"
     return _Event(victim=victim, attacker=attacker.objectId if attacker else None,
                   via=clearance.openingId if clearance else None, weapon=weapon,
-                  impact_place=impact.placeId if impact else None, pattern=impact.patternId if impact else None,
+                  impact_place=impact_place, pattern=pattern,
                   band=band, head=head, head_fits=fits, posture=posture,
-                  drag_to=drip.toPlaceId if drip else None, drag_from=drip.fromPlaceId if drip else None)
+                  drag_to=drip.toPlaceId if drip else None, drag_from=drip.fromPlaceId if drip else None,
+                  place_inferred=inferred)
+
+
+def _within(case: Case, place_id: str, parent_id: str) -> bool:
+    """Место place_id — это parent_id или лежит внутри него (по цепочке parentId)."""
+    seen: set[str] = set()
+    cur: str | None = place_id
+    while cur and cur not in seen:
+        if cur == parent_id:
+            return True
+        seen.add(cur)
+        p = case.get("places", cur)
+        cur = p.parentId if p else None
+    return False
+
+
+def place_at(case: Case, x: float, z: float) -> str | None:
+    """Самое узкое место дела с границами, внутри которого точка (x, z)."""
+    inside = [p for p in case.places if p.rectMm and p.rectMm[0] <= x <= p.rectMm[2] and p.rectMm[1] <= z <= p.rectMm[3]]
+    if not inside:
+        return None
+    return min(inside, key=lambda p: (p.rectMm[2] - p.rectMm[0]) * (p.rectMm[3] - p.rectMm[1])).id
+
+
+def _impact_from_evidence(case: Case, impact, origins: dict[str, BpaResult]) -> tuple[str, str, list[float]] | None:
+    """Место удара по расчёту брызг: узор, который называет версия, иначе единственный узор удара в деле.
+    Если версия назвала место без границ, точка должна лежать внутри него."""
+    if impact is not None:
+        pid = impact.patternId
+    else:
+        impacts = [p.id for p in case.patterns if p.kind == "impact" and p.id in origins]
+        pid = impacts[0] if len(impacts) == 1 else None
+    r = origins.get(pid) if pid else None
+    if not r:
+        return None
+    o = r.medianMm
+    place = place_at(case, o[0], o[2])
+    if not place or (impact is not None and impact.placeId and not _within(case, place, impact.placeId)):
+        return None
+    return place, pid, [float(v) for v in o]
 
 
 def infer_mechanism(case: Case, ev: _Event) -> str | None:
@@ -569,7 +621,10 @@ def _check_transport(case: Case, mech: str, ev: _Event, plan: dict, model: ph.Fa
 
 def plan_event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> EventPlan:
     ev = _event(case, h, origins)
-    mech = h.mechanism or infer_mechanism(case, ev)
+    # Место, взятое по уликам, — только чтобы сцене было где разыграть событие. Механизм и проверки судят по словам
+    # версии: молчание версии о месте не делает её ни согласной с уликами, ни противоречащей им.
+    said = replace(ev, head=None, impact_place=None, pattern=None, head_fits=False, posture=None) if ev.place_inferred else ev
+    mech = h.mechanism or infer_mechanism(case, said)
     plan: dict = {}
     model: ph.FallModel | None = None
     notes: list[str] = []
@@ -637,10 +692,14 @@ def plan_event(case: Case, h: Hypothesis, origins: dict[str, BpaResult]) -> Even
             notes += model.notes
             plan.update(headSpeedMs=round(model.head_speed, 2), comSpeedMs=round(model.com_speed, 2),
                         params={k: round(v, 4) for k, v in model.numbers.items()})
+    if ev.place_inferred and ev.impact_place:
+        where = case.get("places", ev.impact_place)
+        notes.insert(0, f"Где был удар, версия точно не говорит: место — «{where.label if where else ev.impact_place}» "
+                        f"по расчёту брызг {ev.pattern}.")
     checks: list[PhysicsCheck] = []
     if mech:
-        for c in (_check_head(case, mech, ev, origins), _check_cause(case, mech, ev, plan),
-                  _check_reach(case, mech, ev, plan, origins), _check_transport(case, mech, ev, plan, model)):
+        for c in (_check_head(case, mech, said, origins), _check_cause(case, mech, said, plan),
+                  _check_reach(case, mech, said, plan, origins), _check_transport(case, mech, said, plan, model)):
             if c:
                 checks.append(c)
     verdict = ("inconsistent" if any(c.status == "contradicted" for c in checks)
