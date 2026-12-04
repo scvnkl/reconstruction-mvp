@@ -50,7 +50,7 @@ def ping_role(settings: Settings, role: str, transport: Transport = http_transpo
     key = (rs.llm_provider, rs.llm_base_url, rs.llm_model, rs.llm_api_key)
     if _seen is not None and key in _seen:
         first = _seen[key]
-        return Ping(role, rs.llm_provider, rs.llm_model, rs.llm_base_url, first.ok, 0, f"та же модель, что у роли {first.role}")
+        return Ping(role, rs.llm_provider, rs.llm_model, rs.llm_base_url, first.ok, 0, f"та же модель, что у роли «{LABEL[first.role]}» — проверена одним запросом")
     started = time.perf_counter()
     try:
         raw = transport(LlmRequest(rs.llm_provider, rs.llm_base_url, rs.llm_model, SYSTEM, USER, SCHEMA,
