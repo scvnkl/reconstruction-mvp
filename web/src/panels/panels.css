@@ -243,3 +243,11 @@
 .panel-crash { display: grid; gap: var(--space-xs); align-content: center; justify-items: start; height: 100%; min-height: 220px; padding: var(--space-lg); background: var(--color-paper-2); }
 .panel-crash-art { margin: 0; color: var(--color-red); font: 400 var(--text-sm)/1.15 var(--font-mono); }
 .panel-crash p { margin: 0; }
+
+/* Пустая матрица — бланк: чем дело проверит версии */
+.ach-blank { margin: var(--space-sm) 0 0; display: grid; gap: var(--space-sm); }
+.ach-blank pre {
+  margin: 0; padding: 12px 14px; overflow-x: auto; width: max-content; max-width: 100%;
+  font: 400 12px/1.45 var(--font-mono); color: var(--color-muted);
+  border: 1px dashed var(--color-line-2); border-radius: 2px;
+}

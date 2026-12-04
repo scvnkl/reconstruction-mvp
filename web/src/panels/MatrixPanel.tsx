@@ -9,6 +9,7 @@ import type {
 import { describeClaim, MARK, MECHANISM, num, PHYS_BASIS, PHYS_VERDICT, RESULT, REVIEW_VERDICT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
+import { blankMatrix } from "../ui/blankMatrix.ts";
 import { byVersionId } from "../ui/order.ts";
 import { type Tape, Teletype, useTape } from "../ui/Teletype";
 
@@ -122,7 +123,15 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       <div className="ach">
         {bar}
         {tapeView}
-        <p className="panel-empty">Версий пока нет. Детектив обязан предложить не меньше трёх, включая несчастный случай; без модели их вносит эксперт.</p>
+        {!busy && (
+          <figure className="ach-blank" data-testid="ach-blank">
+            <pre aria-hidden="true">{blankMatrix(c)}</pre>
+            <figcaption className="panel-empty">
+              Версий пока нет. Строки бланка — то, чем дело проверит каждую версию. Детектив обязан занять не меньше трёх
+              столбцов, один из них — несчастный случай (НС); без модели версии вносит эксперт.
+            </figcaption>
+          </figure>
+        )}
       </div>
     );
 
