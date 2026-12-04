@@ -1,24 +1,26 @@
-// Палитра 3D-сцены — те же значения, что токены тёмной таблички в styles/tokens.css (three.js не читает CSS):
-// тёплая пробка и бумага, холодный голубой — скан и рабочая область, красный — только нити и противоречия.
+// Палитра 3D-сцены — те же значения, что токены тёмной сцены в styles/tokens.css (three.js не читает CSS).
+// Версия «Протокол»: холодный графит, как стол прибора; жёлтый — метки улик, красный — только кровь и нити.
 export const C = {
-  bg: "#1d1b19", // --color-stage
-  floor: "#2a2622", // --color-stage-2
-  grid: "#3a342d", // --color-stage-3
-  wall: "#2a2622",
-  edge: "#857c6f", // --color-stage-line
-  furniture: "#3a342d",
-  furnitureEdge: "#a89a83", // --color-stage-muted
-  zone: "#4f9fb8",
-  zoneHover: "#7fd0e8", // --color-scan
-  scan: "#7fd0e8",
-  marker: "#e9dcc4", // --color-stage-ink
+  bg: "#1b2025", // --color-stage
+  floor: "#232a30", // --color-stage-2
+  grid: "#313a42", // --color-stage-3
+  wall: "#232a30",
+  edge: "#56626b", // --color-stage-line
+  furniture: "#313a42",
+  furnitureEdge: "#9aa6ae", // --color-stage-muted
+  zone: "#5f93ab",
+  zoneHover: "#9cc7db", // --color-scan
+  scan: "#9cc7db",
+  marker: "#f2c200", // --color-marker: жёлтая табличка улики
   stain: "#8a2418",
-  thread: "#e0402c", // --color-thread
-  cloud: "#e9dcc4",
-  ellipsoid: "#7fd0e8",
-  person: "#f5f0e5", // --color-paper
-  ghost: "#d4c6b0",
-  text: "#f5f0e5",
+  scaleDark: "#14181b", // масштабная линейка: чёрно-белые деления
+  scaleLight: "#eef0ee",
+  thread: "#d23a2a", // --color-thread
+  cloud: "#e6eaec",
+  ellipsoid: "#9cc7db",
+  person: "#e6eaec", // --color-stage-ink
+  ghost: "#b9c2c8",
+  text: "#e6eaec",
   // материалы обстановки (models.tsx): приглушённые, чтобы улики и нити оставались ярче всего
   wood: "#6b5440",
   woodDark: "#4a3c30",
@@ -35,7 +37,7 @@ export const C = {
   frame: "#c9c2b5",
   stone: "#5a534b",
   tread: "#6e665c",
-  nosing: "#3a342d",
+  nosing: "#313a42",
   binderA: "#7a3b2e",
   binderB: "#3f5966",
   binderC: "#6b6a3f",
@@ -44,6 +46,6 @@ export const C = {
   leather: "#4a3424",
   skin: "#d6c2a6",
   trousers: "#34302c",
-  stated: "#d9b46a", // --color-stated
-  muted: "#a89a83",
+  stated: "#c9a54a", // --color-stated
+  muted: "#9aa6ae",
 };

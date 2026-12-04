@@ -47,6 +47,37 @@ function FloorGrid({ w, d, faint = false }: { w: number; d: number; faint?: bool
   );
 }
 
+/** Масштабная линейка на полу снаружи комнаты, вдоль ближней к камере обзора стены (z = depth): L-образная,
+ *  по 1 м в каждую сторону, чёрно-белые деления по 10 см — как линейка, которую кладут рядом со следом на фото осмотра. */
+function ScaleL({ w, d }: { w: number; d: number }) {
+  const cx = Math.round(w * 0.15);
+  const cz = d + 200;
+  const seg = 100;
+  const width = 40;
+  const parts: { pos: [number, number, number]; size: [number, number, number]; dark: boolean }[] = [];
+  for (let i = 0; i < 10; i++) {
+    parts.push({ pos: [cx + width / 2 + seg / 2 + i * seg, 2, cz], size: [seg, 4, width], dark: i % 2 === 1 });
+    parts.push({ pos: [cx, 2, cz + width / 2 + seg / 2 + i * seg], size: [width, 4, seg], dark: i % 2 === 1 });
+  }
+  return (
+    <group>
+      <mesh position={[cx, 2, cz]}>
+        <boxGeometry args={[width, 4, width]} />
+        <meshStandardMaterial color={C.scaleDark} />
+      </mesh>
+      {parts.map((p, i) => (
+        <mesh key={i} position={p.pos}>
+          <boxGeometry args={p.size} />
+          <meshStandardMaterial color={p.dark ? C.scaleDark : C.scaleLight} roughness={0.8} />
+        </mesh>
+      ))}
+      <Html position={[cx + width / 2 + 500, 0, cz + 140]} center className="scene-scale" zIndexRange={[10, 0]}>
+        1 м
+      </Html>
+    </group>
+  );
+}
+
 function Zones({ c, roomArea }: { c: Case; roomArea: number }) {
   const hovered = useScene((s) => s.hoveredId);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
@@ -165,6 +196,7 @@ function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
         </mesh>
       )}
       {primitives && <Baseboards w={w} d={d} />}
+      <ScaleL w={w} d={d} />
       {primitives && c.furniture.map((f) => {
         if (f.model) return <FurnitureModel key={f.id} c={c} f={f} />;
         const size = f.maxMm.map((v, i) => v - f.minMm[i]) as [number, number, number];

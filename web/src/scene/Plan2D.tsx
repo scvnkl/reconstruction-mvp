@@ -119,10 +119,12 @@ export function Plan2D({ c, markers, figures }: { c: Case; markers: EvidenceMark
             }
             style={{ cursor: "pointer" }}
           >
-            <circle
-              cx={x}
-              cy={m.positionMm[2]}
-              r={110}
+            <rect
+              x={x - 110}
+              y={m.positionMm[2] - 110}
+              width={220}
+              height={220}
+              rx={16}
               fill={m.id === selectedId ? C.text : C.marker}
             />
             <text

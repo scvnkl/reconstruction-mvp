@@ -1,9 +1,19 @@
-// Метки улик: таблички с номерами. Наведение — обводка и подпись, клик — select(id) в общий store.
+// Метки улик — как на месте осмотра: жёлтая «палатка» с номером у следа на полу, жёлтая табличка у следа на стене
+// или на мебели. Номера те же, что на схеме места происшествия и на схеме связей. Наведение — обводка и подпись,
+// клик — select(id) в общий store.
 import { memo } from "react";
 import { Html, Outlines } from "@react-three/drei";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { EvidenceMarker } from "./caseGeometry.ts";
 import { C } from "./palette";
+
+/** Палатка: треугольная призма (сечение — равносторонний треугольник), мм. */
+const TENT_R = 80;
+const TENT_LEN = 150;
+/** Табличка на стене или мебели — кубик, видный с любой стороны, мм. */
+const PLATE = 110;
+/** Ниже этой высоты след считается следом на полу, мм. */
+const FLOOR_MM = 60;
 
 const KIND: Record<EvidenceMarker["kind"], string> = { pattern: "следы крови", item: "предмет", sample: "образец" };
 
@@ -19,19 +29,23 @@ function MarkersBody({ markers }: { markers: EvidenceMarker[] }) {
         const on = hovered === m.id || selected === m.id;
         // табличка стоит над точкой: у предмета на полу — на 250 мм выше
         const [x, y, z] = m.positionMm;
-        const lift = m.kind === "pattern" ? 0 : 250;
+        // след на полу — палатка стоит на полу; на стене или на мебели — табличка, у предмета чуть выше него
+        const floor = y < FLOOR_MM;
+        const lift = floor || m.kind === "pattern" ? 0 : 250;
         return (
-          <group key={m.id} position={[x, y + lift, z]}>
+          <group key={m.id} position={[x, floor ? 0 : y + lift, z]}>
             <mesh
+              position={[0, floor ? TENT_R / 2 : 0, 0]}
+              rotation={floor ? [0, 0, Math.PI / 2] : [0, 0, 0]}
               onPointerOver={(e) => (e.stopPropagation(), hover(m.id))}
               onPointerOut={() => hover(null)}
               onClick={(e) => (e.stopPropagation(), select(m.id))}
             >
-              <octahedronGeometry args={[70, 0]} />
-              <meshStandardMaterial color={C.marker} emissive={C.scan} emissiveIntensity={on ? 0.9 : 0.35} />
+              {floor ? <cylinderGeometry args={[TENT_R, TENT_R, TENT_LEN, 3, 1, false, Math.PI / 2]} /> : <boxGeometry args={[PLATE, PLATE, PLATE]} />}
+              <meshStandardMaterial color={C.marker} emissive={C.marker} emissiveIntensity={on ? 0.45 : 0.18} roughness={0.55} />
               {on && <Outlines screenspace thickness={3} color={C.text} />}
             </mesh>
-            <Html position={[0, 140 + twins * 230, 0]} center className={on ? "scene-tag on" : "scene-tag"} zIndexRange={[20, 0]}>
+            <Html position={[0, (floor ? TENT_R * 1.5 : PLATE) + 90 + twins * 230, 0]} center className={on ? "scene-tag on" : "scene-tag"} zIndexRange={[20, 0]}>
               <button
                 type="button"
                 data-marker={m.id}
