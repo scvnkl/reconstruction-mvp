@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "gen:types": "json2ts -i ../contracts/generated/bundle.schema.json -o src/types/generated.ts --unreachableDefinitions --additionalProperties false --bannerComment \"/* Сгенерировано: npm run gen:types из contracts/generated/bundle.schema.json. Не править руками. */\"",
-    "test": "node --test src/api/*.test.ts src/scene/*.test.ts src/board/*.test.ts src/timeline/*.test.ts src/ui/*.test.ts src/state/*.test.ts"
+    "test": "node --test src/api/*.test.ts src/scene/*.test.ts src/board/*.test.ts src/timeline/*.test.ts src/ui/*.test.ts src/state/*.test.ts src/app/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "^5.3.0",

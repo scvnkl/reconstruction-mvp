@@ -4,11 +4,11 @@
 import { Line } from "@react-three/drei";
 import { useMemo } from "react";
 import { useScene } from "../state/scene";
-import type { Case, Hypothesis } from "../types/generated";
+import type { Case } from "../types/generated";
 import { type NavGrid, heightAt } from "./navigation.ts";
 import { C } from "./palette";
-import { type Figure, grounded, personColor, versionFigure } from "./people.ts";
-import { type Prop, type Reenactment, propsAt, reenactAt } from "./reenact.ts";
+import { type Figure, grounded, personColor } from "./people.ts";
+import { type Prop, type Reenactment, propsAt } from "./reenact.ts";
 import { useShownTime } from "./useShownTime.ts";
 import { poolTexture, roundDropTexture } from "./textures.ts";
 import { Person } from "./Person";
@@ -118,15 +118,11 @@ function VersionLadder({ prop, angle }: { prop: Prop; angle: number }) {
   );
 }
 
-export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav: NavGrid; figures: Figure[]; hypotheses: Hypothesis[]; reen: Reenactment | null }) {
+export function TimeLayer({ c, nav, figures, actors, ghost, reen }: { c: Case; nav: NavGrid; figures: Figure[]; actors: Figure[]; ghost: Figure | null; reen: Reenactment | null }) {
   const t = useShownTime();
   const hid = useScene((s) => s.selectedHypothesisId);
-  const h = hypotheses.find((x) => x.id === hid);
-  // реконструкция события, если версия его описывает; иначе — одна фигура-призрак, как раньше
-  const actors = h && reen && t !== null ? reenactAt(reen, nav, t, h.title) : [];
-  const ghost = h && !reen ? versionFigure(c, nav, h, t) : null;
-  // предполагаемая фигура того же человека не нужна, когда версия показывает его самого
-  const shown = figures.filter((f) => !(f.kind === "assumed" && actors.some((a) => a.objectId === f.objectId))).map((f) => grounded(nav, f));
+  const h = reen && reen.hypothesisId === hid ? reen : null;
+  const shown = figures.map((f) => grounded(nav, f));
   return (
     <>
       {shown.map((f) => (
@@ -141,8 +137,8 @@ export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav:
           <Person f={f} color={C.ghost} />
         </group>
       ))}
-      {reen && h && t !== null && <VersionBlood r={reen} nav={nav} t={t} />}
-      {reen && h && t !== null && propsAt(reen, t).map(({ prop, angle }, i) => <VersionLadder key={i} prop={prop} angle={angle} />)}
+      {h && t !== null && <VersionBlood r={h} nav={nav} t={t} />}
+      {h && t !== null && propsAt(h, t).map(({ prop, angle }, i) => <VersionLadder key={i} prop={prop} angle={angle} />)}
       {ghost && (
         <>
           {ghost.route && <Route nav={nav} points={ghost.route} color={C.ghost} xray />}

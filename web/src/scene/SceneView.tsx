@@ -142,8 +142,8 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
   }, [mode, current, failures]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markers = useMemo(() => evidenceMarkers(c), [c]);
-  const { figures, reen, nav } = rec;
-  const hypotheses = view.state.hypotheses;
+  const { figures, actors, ghost, reen, nav } = rec;
+  const everyone = useMemo(() => [...figures, ...actors, ...(ghost ? [ghost] : [])], [figures, actors, ghost]);
 
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -165,12 +165,12 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
       data-threads={Object.values(store.bpa).reduce((n, r) => n + r.threads.length, 0)}
       data-drips={Object.keys(store.drips).length}
       // кто сейчас в сцене: «объект:вид:поза» через пробел — для сквозных тестов
-      data-people={figures.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
+      data-people={everyone.map((f) => `${f.objectId}:${f.kind}:${f.pose}`).join(" ")}
       // событие выбранной версии: «вид:момент удара, с» (падение, толчок, удар)
       data-event={reen ? `${reen.kind}:${reen.impactT.toFixed(2)}` : undefined}
     >
       {mode === "plan" ? (
-        <Plan2D c={c} markers={markers} figures={figures} />
+        <Plan2D c={c} markers={markers} figures={store.layers.people ? everyone : []} />
       ) : (
         <Canvas
           key={mode}
@@ -222,7 +222,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
             <AfterFirstFrame>
               <Markers markers={markers} active={active} />
               {store.layers.bpa && <ExpertLayer c={c} />}
-              {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} hypotheses={hypotheses} reen={reen} />}
+              {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} actors={actors} ghost={ghost} reen={reen} />}
             </AfterFirstFrame>
             <BoardThreads3D c={c} stateThreads={view.state.threads} />
             <ScanSweep c={c} />

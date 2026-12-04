@@ -48,6 +48,10 @@ export interface Figure {
   weapon?: boolean;
   /** Путь, который стоит нарисовать пунктиром (переход или версия). */
   route?: Vec3[];
+  /** Что человек делает сейчас, коротко («лежит», «толкает», «идёт»), если это есть в данных. Подпись на плане. */
+  doing?: string;
+  /** Место известно только до зоны (наблюдение, показания): план показывает саму зону, а не одну точку. */
+  zone?: string;
 }
 
 /** Окно вокруг наблюдения, в котором человек считается увиденным, с. */
@@ -271,6 +275,8 @@ export function figuresAt(
           strideMm: 0,
           title: `${name}, ${clock(near.obs.t as number)}`,
           note: `${placeLabel(c, near.obs.placeId)}${posePhrase[pose]}`,
+          doing: posePhrase[pose].replace(", ", "") || undefined,
+          zone: near.obs.placeId,
         });
       }
       continue; // вне сцены (проходная, улица) — человек в списке «Вне сцены», не в комнате
@@ -288,9 +294,9 @@ export function figuresAt(
         const base = { key: `between-${a.obs.id}`, objectId: person.id, name, kind: "assumed" as const, pose: "standing" as const, title: name };
         if (walk && t >= walk.from) {
           const at = along(g, walk.route, (t - walk.from) / (walk.to - walk.from));
-          out.push({ ...base, positionMm: at.positionMm, heading: at.heading, walking: true, strideMm: at.distMm, note: `переход ${ca} → ${cb}: путь и время неизвестны`, route: walk.route });
+          out.push({ ...base, positionMm: at.positionMm, heading: at.heading, walking: true, strideMm: at.distMm, note: `переход ${ca} → ${cb}: путь и время неизвестны`, route: walk.route, doing: "переход" });
         } else {
-          out.push({ ...base, ...place(c, g, a.anchor, "standing"), walking: false, strideMm: 0, note: `после ${ca} место неизвестно, показано последнее известное` });
+          out.push({ ...base, ...place(c, g, a.anchor, "standing"), walking: false, strideMm: 0, note: `после ${ca} место неизвестно, показано последнее известное`, doing: `последний раз в ${ca}`, zone: a.obs.placeId });
         }
         continue;
       }
@@ -335,6 +341,8 @@ export function figuresAt(
       strideMm: 0,
       title: shortName(person.label),
       note: `${speaker ?? "уточнение без показаний"}: ${placeLabel(c, claim.placeId)}${whole ? " (где именно — не сказано)" : ""}, ${when}`,
+      doing: speaker ? `со слов: ${speaker}` : undefined,
+      zone: claim.placeId,
     });
   }
 

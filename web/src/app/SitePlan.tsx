@@ -5,10 +5,11 @@
 // и фрагмент в контекстной панели (crop — только окрестность выбранного, с той же линейкой).
 // Метки — кнопки HTML поверх чертежа: их видно с клавиатуры, а выбранная метка переезжает между планом
 // реестра, планом дела и 3D (view-transition-name «nit-picked»).
-import type { CSSProperties } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
-import type { Figure } from "../scene/people.ts";
+import { type Figure, personColor } from "../scene/people.ts";
 import type { Case } from "../types/generated";
+import { type Box, FIGURE_KIND, labelSpot, planCaption, textWidth } from "./planPeople.ts";
 
 const metres = (mm: number) => `${(mm / 1000).toFixed(2).replace(".", ",")} м`;
 
@@ -25,15 +26,15 @@ function openingSegment(w: number, d: number, at: [number, number, number], widt
   return walls[0].seg as [number, number, number, number];
 }
 
-const FIGURE_KIND: Record<Figure["kind"], string> = { observed: "по материалам", assumed: "предположение", stated: "со слов", version: "версия" };
-
 export interface SitePlanProps {
   c: Case;
   selectedId?: string | null;
   /** Клик по метке; без него метки — просто таблички. */
   onPick?: (id: string) => void;
-  /** Люди в момент t (раздел «Место происшествия»). */
+  /** Люди в момент t (раздел «Место происшествия»): по материалам и участники события версии. */
   figures?: Figure[];
+  /** Версия, событие которой сейчас показано: подпись участников «версия H2». */
+  versionId?: string | null;
   /** Что подсветить: объекты и зоны (основание, фрагмент плана). */
   focus?: { ids: string[]; zones: string[] } | null;
   /** Показать только окрестность focus. */
@@ -45,7 +46,7 @@ export interface SitePlanProps {
   label?: string;
 }
 
-export function SitePlan({ c, selectedId = null, onPick, figures = [], focus = null, crop = false, travel = false, draw = false, label }: SitePlanProps) {
+export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
   const focusIds = new Set(focus?.ids ?? []);
@@ -93,11 +94,23 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], focus = n
   const barX = vb.x + unit * 0.04;
   const barY = vb.y + unit * 0.035;
   const at = (x: number, z: number): CSSProperties => ({ left: `${(100 * (x - vb.x)) / vb.w}%`, top: `${(100 * (z - vb.y)) / vb.h}%` });
-  const people = figures.filter((f) => f.objectId);
+  // подписи людей — в пикселях экрана, а не в долях помещения: на узкой лестнице и в широкой лаборатории один кегль
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(0);
+  const hasPeople = figures.length > 0;
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || !hasPeople || typeof ResizeObserver === "undefined") return;
+    setBoxW(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver(([e]) => setBoxW(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasPeople]);
+  const people = planPeople(c, figures, markers, vb, boxW > 0 ? vb.w / boxW : unit / 900, versionId);
 
   return (
     <div className="plan" data-crop={crop || undefined}>
-      <div className="plan-box" style={{ "--ar": vb.w / vb.h } as CSSProperties}>
+      <div className="plan-box" ref={boxRef} style={{ "--ar": vb.w / vb.h } as CSSProperties}>
         <svg
           key={c.id}
           className="siteplan"
@@ -153,19 +166,41 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], focus = n
               <circle key={s.id} cx={s.positionMm[0]} cy={s.positionMm[2]} r={Math.max(40, Math.max(s.widthMm, s.lengthMm) / 2)} />
             ))}
           </g>
-          {/* люди в момент t: сплошной контур — по материалам, пунктир — предположение или со слов */}
+          {/* люди в момент t: сплошной контур — по материалам, пунктир — предположение или со слов, красный пунктир — версия.
+              Зона — когда место известно только до зоны. Подпись обходит номера улик. */}
           <g className="siteplan-people">
-            {people.map((f) => (
-              <g key={f.key} className={`siteplan-person siteplan-person--${f.kind}`} data-figure={f.objectId ?? undefined}>
-                {f.route && f.route.length > 1 && (
+            {people.map(({ f, r, color, zone, caption, spot, lineH }) => (
+              <g
+                key={f.key}
+                className={`siteplan-person siteplan-person--${f.kind}`}
+                style={{ "--person": color } as CSSProperties}
+                data-figure={f.objectId ?? f.key}
+                data-kind={f.kind}
+                data-doing={f.doing}
+              >
+                {zone && <rect className="siteplan-person-zone" x={zone[0]} y={zone[1]} width={zone[2] - zone[0]} height={zone[3] - zone[1]} vectorEffect="non-scaling-stroke" />}
+                {f.route && f.route.length > 1 && (f.walking || f.action?.kind === "dragged" || f.action?.kind === "drag" || !f.action) && (
                   <polyline points={f.route.map((p) => `${p[0]},${p[2]}`).join(" ")} vectorEffect="non-scaling-stroke" className="siteplan-route" />
                 )}
-                <circle cx={f.positionMm[0]} cy={f.positionMm[2]} r={Math.max(160, unit * 0.022)} vectorEffect="non-scaling-stroke">
+                <circle cx={f.positionMm[0]} cy={f.positionMm[2]} r={r} vectorEffect="non-scaling-stroke">
                   <title>{`${f.name}: ${FIGURE_KIND[f.kind]}. ${f.note}`}</title>
                 </circle>
-                <text x={f.positionMm[0]} y={f.positionMm[2] - Math.max(160, unit * 0.022) - text * 0.4} fontSize={text * 0.95} textAnchor="middle">
-                  {f.name.split(" ")[0]}
-                  {f.kind !== "observed" ? ` · ${FIGURE_KIND[f.kind]}` : ""}
+                {/* куда обращён (у лежащего — где голова) */}
+                <line
+                  className="siteplan-heading"
+                  x1={f.positionMm[0] + Math.sin(f.heading) * r * 0.55}
+                  y1={f.positionMm[2] + Math.cos(f.heading) * r * 0.55}
+                  x2={f.positionMm[0] + Math.sin(f.heading) * r * 1.45}
+                  y2={f.positionMm[2] + Math.cos(f.heading) * r * 1.45}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <text x={spot.x} y={spot.y} textAnchor={spot.anchor} fontSize={lineH * 0.93}>
+                  <tspan className="siteplan-person-name">{f.name.split(" ")[0]}</tspan>
+                  {caption && (
+                    <tspan className="siteplan-person-doing" x={spot.x} dy={lineH} fontSize={lineH * 0.8}>
+                      {caption}
+                    </tspan>
+                  )}
                 </text>
               </g>
             ))}
@@ -229,8 +264,57 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], focus = n
   );
 }
 
+interface PlacedPerson {
+  f: Figure;
+  r: number;
+  color: string;
+  zone: number[] | null;
+  caption: string;
+  lineH: number;
+  spot: ReturnType<typeof labelSpot>;
+}
+
+/**
+ * Люди на плане: метка, зона (если место известно только до зоны), подпись «имя / что делает».
+ * Подпись ставится туда, где она не закрывает таблички с номерами улик, других людей и уже поставленные подписи.
+ */
+function planPeople(
+  c: Case,
+  figures: Figure[],
+  markers: ReturnType<typeof evidenceMarkers>,
+  vb: { x: number; y: number; w: number; h: number },
+  mmPerPx: number,
+  versionId: string | null,
+): PlacedPerson[] {
+  // метка человека — не меньше 8 px и не меньше плеч (около 300 мм в ширину)
+  const r = Math.max(150, 8 * mmPerPx);
+  const lineH = 14 * mmPerPx;
+  // табличка номера — 24 × 22 px с запасом; двойники сдвинуты на 28 px (как в CSS .plan-tag)
+  const tagW = 15 * mmPerPx;
+  const tagH = 13 * mmPerPx;
+  const avoid: Box[] = markers.map((m, i) => {
+    const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[2] - m.positionMm[2]) < 60).length;
+    const x = m.positionMm[0] + twins * 28 * mmPerPx;
+    return { x0: x - tagW, y0: m.positionMm[2] - tagH, x1: x + tagW, y1: m.positionMm[2] + tagH };
+  });
+  for (const f of figures) avoid.push({ x0: f.positionMm[0] - r, y0: f.positionMm[2] - r, x1: f.positionMm[0] + r, y1: f.positionMm[2] + r });
+  const bounds: Box = { x0: vb.x, y0: vb.y, x1: vb.x + vb.w, y1: vb.y + vb.h };
+  const room = c.roomMm.width * c.roomMm.depth;
+  return figures.map((f) => {
+    const caption = planCaption(f, versionId);
+    const name = f.name.split(" ")[0];
+    const w = Math.max(textWidth(name, lineH * 0.93), textWidth(caption, lineH * 0.8));
+    const spot = labelSpot(f.positionMm[0], f.positionMm[2], r, { w, lineH, lines: caption ? 2 : 1 }, avoid, bounds);
+    avoid.push(spot.box);
+    // зона во всё помещение («был в комнате») ничего не уточняет — не рисуем
+    const z = f.zone ? placeRect(c, f.zone) : null;
+    const zone = z && !z.coarse && (z.rect[2] - z.rect[0]) * (z.rect[3] - z.rect[1]) < 0.6 * room ? z.rect : null;
+    return { f, r, color: f.objectId ? personColor(c, f.objectId) : "#d4c6b0", zone, caption, lineH, spot };
+  });
+}
+
 /** Легенда плана: что значат знаки. Только знаки, которые есть на этом чертеже. */
-export function PlanLegend({ people = false, zones = false }: { people?: boolean; zones?: boolean }) {
+export function PlanLegend({ people = false, version = false, zones = false }: { people?: boolean; version?: boolean; zones?: boolean }) {
   return (
     <ul className="plan-legend" aria-label="Обозначения плана">
       <li>
@@ -253,6 +337,11 @@ export function PlanLegend({ people = false, zones = false }: { people?: boolean
             <i className="plan-key plan-key--assumed" aria-hidden="true" />предположение или со слов
           </li>
         </>
+      )}
+      {version && (
+        <li>
+          <i className="plan-key plan-key--version" aria-hidden="true" />по версии, не наблюдение
+        </li>
       )}
     </ul>
   );

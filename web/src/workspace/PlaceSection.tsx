@@ -85,7 +85,9 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   }, [active, mounted, webgl]);
 
   const on3d = placeView === "3d";
-  const figures = people ? rec.figures : [];
+  // план показывает тех же людей, что и 3D: по материалам и участников события версии в момент t
+  const figures = useMemo(() => (people ? [...rec.figures, ...rec.actors, ...(rec.ghost ? [rec.ghost] : [])] : []), [people, rec.figures, rec.actors, rec.ghost]);
+  const hid = useScene((s) => s.selectedHypothesisId);
   return (
     <div className="place" data-view={placeView}>
       <div className="place-stage">
@@ -95,10 +97,15 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
             selectedId={selected}
             onPick={(id) => inspect(id)}
             figures={figures}
+            versionId={hid}
             travel={active && !on3d}
             label={`План места происшествия: ${c.title}. Метки улик — кнопки; выбранная — ${selected ? labelOf(c, selected) : "нет"}`}
           />
-          <PlanLegend people={figures.length > 0} />
+          <PlanLegend
+            people={figures.some((f) => f.kind !== "version")}
+            version={figures.some((f) => f.kind === "version")}
+            zones={figures.some((f) => f.zone)}
+          />
         </div>
         {mounted && (
           <div className="place-3d" data-shown={on3d || undefined} aria-hidden={!on3d || undefined}>
