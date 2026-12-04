@@ -84,7 +84,8 @@
 .scene-label small { display: block; color: var(--color-stage-muted); font-weight: 400; font-size: var(--text-xs); }
 .scene-label.strong { border-left-color: var(--color-thread); font-size: var(--text-sm); }
 .scene-label.origin { transform: translate(28px, calc(-100% - 28px)); }
-.scene-label.person { border-left-color: var(--color-stage-ink); transform: translate(-50%, -100%); white-space: normal; width: max-content; max-width: 220px; pointer-events: auto; cursor: help; }
+/* --lx, --ly — сдвиг с номеров улик и чужих подписей (labelLayout.ts, PersonLabels.tsx) */
+.scene-label.person { border-left-color: var(--color-stage-ink); transform: translate(calc(-50% + var(--lx, 0px)), calc(-100% + var(--ly, 0px))); transition: transform 180ms ease-out; white-space: normal; width: max-content; max-width: 220px; pointer-events: auto; cursor: help; }
 .scene-label.person.kind-assumed, .scene-label.person.kind-stated { border-left-style: dashed; }
 .scene-label.person.kind-stated { border-left-color: var(--color-stated); }
 .scene-label.ghost { transform: translate(14px, -100%); border-left: 2px dashed var(--color-stage-ink); color: var(--color-stage-ink); }
@@ -136,5 +137,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .letterbox { display: none; }
+  .scene-label.person { transition: none; }
 }
 .scene-root { --color-stage-error: #ff9a80; }

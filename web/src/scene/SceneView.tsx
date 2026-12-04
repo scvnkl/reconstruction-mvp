@@ -22,6 +22,7 @@ import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
 import { ExpertLayer } from "./ExpertLayer";
 import { showOnPlan } from "../workspace/placeSwitch";
 import { Markers } from "./Markers";
+import { PersonLabels } from "./PersonLabels";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
@@ -214,6 +215,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
               <Markers markers={markers} active={active} onPlan={showOnPlan} />
               {store.layers.bpa && <ExpertLayer c={c} />}
               {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} actors={actors} ghost={ghost} reen={reen} />}
+              {store.layers.people && <PersonLabels />}
             </AfterFirstFrame>
             <BoardThreads3D c={c} stateThreads={view.state.threads} />
             <ScanSweep c={c} />
