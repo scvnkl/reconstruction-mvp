@@ -1,4 +1,5 @@
-// Комната из примитивов: стены по roomMm, мебель по furniture, зоны пола по rectMm, пятна на поверхностях.
+// Комната из примитивов: стены по roomMm (или по контуру floorMm у комнаты из скана), мебель по furniture,
+// зоны пола по rectMm, пятна на поверхностях.
 // Всё в миллиметрах внутри группы мира (units.ts).
 import { Edges, Html } from "@react-three/drei";
 import { memo, useMemo } from "react";
@@ -6,6 +7,7 @@ import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
 import { AfterFirstFrame } from "./AfterFirstFrame";
 import type { Case } from "../types/generated";
+import { type P2, floorPolygon, insideSpans, wallSegments } from "./footprint.ts";
 import { FurnitureModel, ItemModel } from "./models";
 import { C } from "./palette";
 import { FLOOR_TILE_MM, dropTexture, floorTexture, roundDropTexture } from "./textures";
@@ -16,13 +18,24 @@ const GRID_STEP_MM = 500;
 function Floor({ c }: { c: Case }) {
   const { width: w, depth: d } = c.roomMm;
   const kind = c.scene.floor;
+  const poly = c.floorMm ? floorPolygon(c) : null;
   const map = useMemo(() => {
     if (!kind) return null;
     const t = floorTexture(kind).clone();
     t.needsUpdate = true;
-    t.repeat.set(w / FLOOR_TILE_MM[kind], d / FLOOR_TILE_MM[kind]);
+    // у пола по контуру координаты текстуры — миллиметры, у прямоугольного — доли
+    if (poly) t.repeat.set(1 / FLOOR_TILE_MM[kind], 1 / FLOOR_TILE_MM[kind]);
+    else t.repeat.set(w / FLOOR_TILE_MM[kind], d / FLOOR_TILE_MM[kind]);
     return t;
-  }, [kind, w, d]);
+  }, [kind, w, d, poly]);
+  const shape = useMemo(() => (poly ? new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))) : null), [poly]);
+  if (shape)
+    return (
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <shapeGeometry args={[shape]} />
+        {map ? <meshStandardMaterial map={map} roughness={kind === "tile" ? 0.45 : 0.7} /> : <meshStandardMaterial color={C.floor} />}
+      </mesh>
+    );
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[w / 2, 0, d / 2]} receiveShadow>
       <planeGeometry args={[w, d]} />
@@ -31,16 +44,21 @@ function Floor({ c }: { c: Case }) {
   );
 }
 
-/** Сетка 0,5 м поверх пола — мерная, а не декоративная; на текстуре пола — едва заметна. */
-function FloorGrid({ w, d, faint = false }: { w: number; d: number; faint?: boolean }) {
+/** Сетка 0,5 м поверх пола — мерная, а не декоративная; на текстуре пола — едва заметна. Только внутри контура. */
+function FloorGrid({ w, d, faint = false, poly }: { w: number; d: number; faint?: boolean; poly?: P2[] | null }) {
   const geom = useMemo(() => {
     const pts: number[] = [];
-    for (let x = 0; x <= w + 1; x += GRID_STEP_MM) pts.push(x, 1, 0, x, 1, d);
-    for (let z = 0; z <= d + 1; z += GRID_STEP_MM) pts.push(0, 1, z, w, 1, z);
+    if (poly) {
+      for (let x = 0; x <= w + 1; x += GRID_STEP_MM) for (const [a, b] of insideSpans(poly, Math.min(Math.max(x, 0.5), w - 0.5), true)) pts.push(x, 1, a, x, 1, b);
+      for (let z = 0; z <= d + 1; z += GRID_STEP_MM) for (const [a, b] of insideSpans(poly, Math.min(Math.max(z, 0.5), d - 0.5), false)) pts.push(a, 1, z, b, 1, z);
+    } else {
+      for (let x = 0; x <= w + 1; x += GRID_STEP_MM) pts.push(x, 1, 0, x, 1, d);
+      for (let z = 0; z <= d + 1; z += GRID_STEP_MM) pts.push(0, 1, z, w, 1, z);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
     return g;
-  }, [w, d]);
+  }, [w, d, poly]);
   return (
     <lineSegments geometry={geom}>
       <lineBasicMaterial color={faint ? C.text : C.grid} transparent={faint} opacity={faint ? 0.08 : 1} />
@@ -164,6 +182,46 @@ function Stains({ c }: { c: Case }) {
   );
 }
 
+/** Стены по контуру пола (комната из скана): плоскости смотрят в комнату, поэтому ближние к камере не видны —
+ *  как у ящика BackSide в прямоугольной комнате. Рёбра — по верху, низу и углам, плинтус — вдоль каждой стены. */
+function ContourWalls({ poly, h }: { poly: P2[]; h: number }) {
+  const edges = useMemo(() => {
+    const pts: number[] = [];
+    for (const [[x0, z0], [x1, z1]] of wallSegments(poly)) pts.push(x0, 0, z0, x1, 0, z1, x0, h, z0, x1, h, z1, x0, 0, z0, x0, h, z0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [poly, h]);
+  // обход по часовой на плане (z вниз) или против: внутренняя нормаль зависит от знака площади
+  const area = poly.reduce((s, [x0, z0], i) => s + x0 * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z0, 0);
+  return (
+    <>
+      {wallSegments(poly).map(([[x0, z0], [x1, z1]], i) => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        // плоскость смотрит вдоль +z своей системы; поворачиваем её нормаль внутрь комнаты
+        const nx = (area > 0 ? -1 : 1) * (z1 - z0);
+        const nz = (area > 0 ? 1 : -1) * (x1 - x0);
+        const rot = Math.atan2(nx, nz);
+        return (
+          <group key={i}>
+            <mesh position={[(x0 + x1) / 2, h / 2, (z0 + z1) / 2]} rotation={[0, rot, 0]}>
+              <planeGeometry args={[len, h]} />
+              <meshStandardMaterial color={C.wall} transparent opacity={0.55} />
+            </mesh>
+            <mesh position={[(x0 + x1) / 2 + (nx / len) * 9, 40, (z0 + z1) / 2 + (nz / len) * 9]} rotation={[0, rot, 0]}>
+              <boxGeometry args={[len, 80, 18]} />
+              <meshStandardMaterial color={C.nosing} />
+            </mesh>
+          </group>
+        );
+      })}
+      <lineSegments geometry={edges}>
+        <lineBasicMaterial color={C.edge} />
+      </lineSegments>
+    </>
+  );
+}
+
 /** Плинтус по периметру: помогает глазу читать пол и стены в полупрозрачной комнате. */
 function Baseboards({ w, d }: { w: number; d: number }) {
   const h = 80;
@@ -189,18 +247,20 @@ function Baseboards({ w, d }: { w: number; d: number }) {
 /** primitives=false — режим скана: стены, пол и мебель даёт скан, остаются зоны и пятна. */
 function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
   const { width: w, height: h, depth: d } = c.roomMm;
+  const poly = useMemo(() => (c.floorMm ? floorPolygon(c) : null), [c]);
   return (
     <group>
       {primitives && <Floor c={c} />}
-      <FloorGrid w={w} d={d} faint={primitives && !!c.scene.floor} />
-      {primitives && (
+      <FloorGrid w={w} d={d} faint={primitives && !!c.scene.floor} poly={poly} />
+      {primitives && poly && <ContourWalls poly={poly} h={h} />}
+      {primitives && !poly && (
         <mesh position={[w / 2, h / 2, d / 2]}>
           <boxGeometry args={[w, h, d]} />
           <meshStandardMaterial color={C.wall} side={THREE.BackSide} transparent opacity={0.55} />
           <Edges color={C.edge} />
         </mesh>
       )}
-      {primitives && <Baseboards w={w} d={d} />}
+      {primitives && !poly && <Baseboards w={w} d={d} />}
       <ScaleL w={w} d={d} />
       {primitives && c.furniture.map((f) => {
         if (f.model) return <FurnitureModel key={f.id} c={c} f={f} />;
@@ -209,9 +269,9 @@ function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
         // тонкие рамы (окно, дверь) — только контур, чтобы не закрывать комнату
         const frame = Math.min(...size) < 120;
         return (
-          <mesh key={f.id} position={center} castShadow={!frame}>
+          <mesh key={f.id} position={center} rotation={[0, ((f.yawDeg ?? 0) * Math.PI) / 180, 0]} castShadow={!frame}>
             <boxGeometry args={size} />
-            <meshStandardMaterial color={C.furniture} transparent opacity={frame ? 0.08 : 0.85} depthWrite={!frame} />
+            <meshStandardMaterial color={f.color ?? C.furniture} transparent opacity={frame ? 0.08 : 0.85} depthWrite={!frame} />
             <Edges color={C.furnitureEdge} />
           </mesh>
         );
