@@ -162,6 +162,14 @@
 .place-3d { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 .place-3d[data-shown] { visibility: visible; pointer-events: auto; }
 .place-3d .scene-root { min-height: 0; box-shadow: none; }
+/* «План → 3D»: план лежит поверх первого кадра сверху и растворяется; «3D → План» — проявляется поверх сцены.
+   Только прозрачность: ни наезда, ни вспышки фона между видами. */
+.place-stage[data-blend] .place-plan { z-index: 2; pointer-events: none; }
+.place-stage[data-blend] .place-3d { visibility: visible; }
+.place-stage[data-blend="to3d"] .place-plan { animation: place-out var(--blend-ms, 320ms) var(--ease-in-out) both; }
+.place-stage[data-blend="toPlan"] .place-plan { animation: place-in var(--blend-ms, 320ms) var(--ease-out) both; }
+@keyframes place-out { to { opacity: 0; } }
+@keyframes place-in { from { opacity: 0; } }
 
 /* что на экране в этот момент: полоса над плеером, ничего не закрывает */
 .now {

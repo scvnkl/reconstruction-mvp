@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, mediaUrl } from "../api/client";
 import { inspect, navigate, openInScene } from "../app/navigate";
+import { hasWebGL } from "../scene/modes";
+import { showIn3d, showOnPlan } from "../workspace/placeSwitch";
 import { PlanLegend, SitePlan } from "../app/SitePlan";
 import { ThreadDetail } from "../board/ThreadDetail";
 import { KIND_LABEL } from "../board/model";
@@ -131,6 +133,10 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
   const id = sceneIdOf(raw) as string;
   const section = useWorkspace((s) => s.section);
   const placeView = useWorkspace((s) => s.placeView);
+  // объёмная сцена есть: WebGL работает и сцена не ушла в план из-за сбоя
+  const modeReason = useScene((s) => s.modeReason);
+  const sceneMode = useScene((s) => s.activeMode);
+  const three = useMemo(hasWebGL, []) && sceneMode !== "plan";
   if (c.sources.some((s) => s.id === id)) return <SourceView c={c} state={state} id={id} />;
   const hyp = state.hypotheses.find((h) => h.id === id);
   if (hyp)
@@ -188,21 +194,34 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
         </section>
       )}
       <div className="ins-actions">
-        {onPlan && !(here && placeView === "plan") && (
+        {/* в разделе «Место происшествия» — показать улику в другом виде того же поля; из других разделов — фрагмент плана и сцена с возвратом */}
+        {onPlan && here && placeView === "3d" && (
+          <button type="button" className="btn btn--line" data-testid="show-on-plan" onClick={() => showOnPlan(id)}>
+            Показать на плане
+          </button>
+        )}
+        {onPlan && here && placeView === "plan" &&
+          (three ? (
+            <button type="button" className="btn btn--accent" data-testid="show-in-3d" onClick={() => showIn3d(id)}>
+              Показать в 3D
+            </button>
+          ) : (
+            <p className="muted ins-note" data-testid="no-3d">
+              Объёмная сцена недоступна{modeReason ? `: ${modeReason}` : ""}. Улика отмечена на плане.
+            </p>
+          ))}
+        {onPlan && !here && (
           <button
             type="button"
             className="btn btn--line"
             data-testid="show-on-plan"
-            onClick={() => {
-              if (here) navigate({ view: "plan", sel: id }, "replace");
-              else useInspector.getState().open({ kind: "plan", ...placeTargets(c, [id]), title: label, back: returnLabel() }, { from: item });
-            }}
+            onClick={() => useInspector.getState().open({ kind: "plan", ...placeTargets(c, [id]), title: label, back: returnLabel() }, { from: item })}
           >
             Посмотреть на плане
           </button>
         )}
-        {onPlan && !(here && placeView === "3d") && (
-          <button type="button" className="btn btn--accent" data-testid="open-in-scene" onClick={() => (here ? navigate({ view: "3d", sel: id }, "replace") : openInScene({ sel: id }, returnLabel()))}>
+        {onPlan && !here && (
+          <button type="button" className="btn btn--accent" data-testid="open-in-scene" onClick={() => openInScene({ sel: id }, returnLabel())}>
             Открыть в сцене
           </button>
         )}

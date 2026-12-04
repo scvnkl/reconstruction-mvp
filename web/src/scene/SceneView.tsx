@@ -19,6 +19,7 @@ import { evidenceMarkers } from "./caseGeometry.ts";
 import { CameraRig } from "./CameraRig";
 import { BoardThreads3D, FpsMonitor, ScanSweep } from "./Effects";
 import { ExpertLayer } from "./ExpertLayer";
+import { showOnPlan } from "../workspace/placeSwitch";
 import { Markers } from "./Markers";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { Plan2D } from "./Plan2D";
@@ -189,7 +190,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
           <color attach="background" args={[C.bg]} />
           <ambientLight intensity={0.55} />
           <directionalLight position={[4, 6, 5]} intensity={1.1} />
-          <CameraRig c={c} resetKey={resetKey} />
+          <CameraRig c={c} resetKey={resetKey} live={live} />
           {/* частоту меряем только у видимой сцены: скрытая не рисует кадры, и её «медленность» ложная */}
           {active && live && (
             <FpsMonitor
@@ -220,7 +221,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
               </SceneBoundary>
             )}
             <AfterFirstFrame>
-              <Markers markers={markers} active={active} />
+              <Markers markers={markers} active={active} onPlan={showOnPlan} />
               {store.layers.bpa && <ExpertLayer c={c} />}
               {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} actors={actors} ghost={ghost} reen={reen} />}
             </AfterFirstFrame>

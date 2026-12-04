@@ -1,12 +1,10 @@
 // Раздел «Место происшествия»: большой план или 3D в одном поле («План / 3D»), плеер момента и шкала времени.
 // План и сцена берут одни и те же данные и числа (useReconstruction): те же номера меток, те же люди в момент t,
-// тот же выбор. Переключение вида переносит выбранный номер на его место в другом виде.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
+// тот же выбор. Переход в 3D начинается с кадра сверху, совпадающего с планом (workspace/placeSwitch.ts).
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import { inspect, setView } from "../app/navigate";
+import { inspect } from "../app/navigate";
 import { PlanLegend, SitePlan } from "../app/SitePlan";
-import { reducedMotion, sceneTransition } from "../app/transitions";
 import { labelOf } from "../scene/caseGeometry.ts";
 import { MODE_LABEL, hasWebGL } from "../scene/modes";
 import { SceneView } from "../scene/SceneView";
@@ -22,33 +20,16 @@ import type { BpaResult, Case, CaseView, DripResult, Hypothesis } from "../types
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { sortVersions } from "../ui/order.ts";
 import { Segmented } from "./CaseWorkspace";
-
-/** Сцена 3D монтируется один раз и дальше живёт скрытой; warm — «прогреть» кадры перед показом. */
-const useStage = create<{ mounted: boolean; warm: boolean }>(() => ({ mounted: false, warm: false }));
-
-const frames = (n: number) => new Promise<void>((done) => {
-  const step = (k: number) => (k <= 0 ? done() : requestAnimationFrame(() => step(k - 1)));
-  step(n);
-});
-
-/** «План / 3D»: перед показом 3D сцена рисует пару кадров скрытой — номера меток уже стоят там, куда переедут. */
-export async function switchPlaceView(next: PlaceView): Promise<void> {
-  if (next === "3d" && !reducedMotion()) {
-    const fresh = !useStage.getState().mounted;
-    useStage.setState({ mounted: true, warm: true });
-    await frames(fresh ? 8 : 3);
-  }
-  await sceneTransition(() => setView("place", next));
-  useStage.setState({ warm: false });
-}
+import { BLEND_MS, cancelSwitch, showIn3d, switchPlaceView, useStage } from "./placeSwitch";
 
 export function PlaceTools({ c }: { c: Case }) {
   const v = useWorkspace((s) => s.placeView);
+  const target = useStage((s) => s.target);
   return (
     <>
       <Segmented<PlaceView>
         label="Вид места происшествия"
-        value={v}
+        value={target ?? v}
         options={[
           ["plan", "План"],
           ["3d", "3D"],
@@ -68,11 +49,14 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   const timelineOpen = useWorkspace((s) => s.timelineOpen);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
   const people = useScene((s) => s.layers.people);
-  const { mounted, warm } = useStage();
+  const { mounted, warm, blend, ping } = useStage();
   const webgl = useMemo(hasWebGL, []);
+  // объёмная сцена есть: WebGL работает и сцена не ушла в план из-за сбоя
+  const sceneMode = useScene((s) => s.activeMode);
+  const three = webgl && sceneMode !== "plan";
 
   // другое дело — сцена монтируется заново
-  useEffect(() => () => useStage.setState({ mounted: false, warm: false }), [c.id]);
+  useEffect(() => () => cancelSwitch(), [c.id]);
   // 3D открыт по адресу или ссылкой «Открыть в сцене» — монтируем сразу
   useEffect(() => {
     if (placeView === "3d" && !mounted) useStage.setState({ mounted: true });
@@ -90,8 +74,8 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   const hid = useScene((s) => s.selectedHypothesisId);
   return (
     <div className="place" data-view={placeView}>
-      <div className="place-stage">
-        <div className="place-plan" hidden={on3d} data-testid="place-plan">
+      <div className="place-stage" data-testid="place-stage" data-blend={blend ?? undefined} style={{ "--blend-ms": `${BLEND_MS}ms` } as CSSProperties}>
+        <div className="place-plan" hidden={on3d && blend !== "toPlan"} data-testid="place-plan">
           <SitePlan
             c={c}
             selectedId={selected}
@@ -99,6 +83,8 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
             figures={figures}
             versionId={hid}
             travel={active && !on3d}
+            ping={ping}
+            action={three ? { label: "Показать в 3D", run: showIn3d, testid: "tag-show-3d" } : undefined}
             label={`План места происшествия: ${c.title}. Метки улик — кнопки; выбранная — ${selected ? labelOf(c, selected) : "нет"}`}
           />
           <PlanLegend
@@ -108,7 +94,7 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
           />
         </div>
         {mounted && (
-          <div className="place-3d" data-shown={on3d || undefined} aria-hidden={!on3d || undefined}>
+          <div className="place-3d" data-shown={on3d || blend !== null || undefined} aria-hidden={!on3d || undefined}>
             <ErrorBoundary where="scene">
               <SceneView view={view} rec={rec} active={active && on3d} live={active && (on3d || warm)} />
             </ErrorBoundary>
