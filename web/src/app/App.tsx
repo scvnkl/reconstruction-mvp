@@ -10,6 +10,8 @@ import { CaseBrief } from "./CaseBrief";
 import { StartScreen } from "./StartScreen";
 import { TopBar } from "./TopBar";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
+import { useScene } from "../state/scene";
+import type { AtlasGo } from "./atlas.ts";
 import { sceneTransition } from "./transitions";
 
 const caseFromUrl = () => new URLSearchParams(location.search).get("case");
@@ -66,6 +68,25 @@ export function App() {
     [current, views, load],
   );
 
+  /** Выбор в этюде «Атласа»: открыть дело и встать туда, куда ведёт выбор (материал, момент, вкладка). */
+  const goAtlas = useCallback(
+    async (id: string, g: AtlasGo) => {
+      await go(id);
+      const scene = useScene.getState();
+      const desk = useDesk.getState();
+      if (g.kind === "select") {
+        scene.select(g.id);
+        if (g.tab) desk.setTab(g.tab);
+      } else if (g.kind === "time") {
+        scene.setPlaying(false);
+        scene.setT(g.t);
+        if (g.objectId) scene.select(g.objectId);
+        desk.setTab("timeline");
+      } else desk.setTab(g.tab);
+    },
+    [go],
+  );
+
   useEffect(() => {
     document.title = current && views[current] ? `${views[current].case.title}: Нить` : "Нить";
   }, [current, views]);
@@ -95,7 +116,7 @@ export function App() {
           </main>
         )
       ) : (
-        <StartScreen views={cases.map((c) => views[c.id]).filter(Boolean)} error={error} onOpen={go} />
+        <StartScreen views={cases.map((c) => views[c.id]).filter(Boolean)} error={error} onOpen={go} onAtlas={goAtlas} />
       )}
     </div>
   );

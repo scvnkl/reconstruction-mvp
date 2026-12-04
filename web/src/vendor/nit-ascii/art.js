@@ -682,7 +682,7 @@
   };
   class NitAscii extends HTMLElement {
     static get observedAttributes() {
-      return ["scene", "index"];
+      return ["scene", "index", "legends"];
     }
     constructor() {
       super();
@@ -979,10 +979,17 @@
         out.scale(w / W, h / H);
         out.font = "bold 11px monospace";
         out.textBaseline = "middle";
+        // подписи булавок: атрибут legends (JSON-массив строк) — коды материалов дела; без него — учебные
+        let custom = [];
+        try {
+          custom = JSON.parse(this.getAttribute("legends") || "[]");
+        } catch (e) {
+          custom = [];
+        }
         const legends = [
-          [102, 336, "[ A / 17 ]"],
-          [391, 392, "[ B / 42 ]"],
-          [606, 300, "[ R / 04 ]"],
+          [102, 336, custom[0] || "[ A / 17 ]"],
+          [391, 392, custom[1] || "[ B / 42 ]"],
+          [606, 300, custom[2] || "[ R / 04 ]"],
         ];
         legends.forEach(([x, y, label], i) => {
           out.fillStyle = i === state.active ? "#f0c6a4" : "#ac9f8b";
