@@ -97,6 +97,10 @@ export interface Case {
    */
   durationS: number | null;
   roomMm: RoomSize;
+  /**
+   * контур пола [[x, z], …] в мм, если комната не прямоугольная (скан); внутри roomMm
+   */
+  floorMm: [number, number][] | null;
   scene: Scene;
   furniture: Furniture[];
   objects: CaseObject[];
@@ -193,8 +197,31 @@ export interface Furniture {
         | "landing"
         | "rail"
         | "cabinet"
+        | "table"
+        | "bed"
+        | "sofa"
+        | "appliance"
+        | "tv"
+        | "toilet"
+        | "bathtub"
       )
     | null;
+  yawDeg: number;
+  /**
+   * основной цвет, #rrggbb; без поля — цвет модели
+   */
+  color: string | null;
+  scan: ScanInfo | null;
+}
+/**
+ * Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ScanInfo".
+ */
+export interface ScanInfo {
+  category: string;
+  confidence: "low" | "medium" | "high";
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -698,6 +725,10 @@ export interface CaseSummary {
   id: string;
   title: string;
   schemaVersion: 1 | 2;
+  /**
+   * своё дело (создано в сервисе), а не показательное
+   */
+  own: boolean;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema

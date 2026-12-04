@@ -93,10 +93,19 @@ class Scene(Model):
 FurnitureModel = Literal[
     "desk", "chair", "shelf", "ladder", "sink", "bench", "device", "fume_hood",
     "window", "door", "step", "landing", "rail", "cabinet",
+    # мебель из скана помещения (задание 21): категории RoomPlan без своей модели выше
+    "table", "bed", "sofa", "appliance", "tv", "toilet", "bathtub",
 ]
 ItemModel = Literal["mug", "stand", "box", "briefcase", "glasses", "ladder", "bag", "phone"]
 # Поза человека в наблюдении, если источник её фиксирует («лежит у стремянки»). Только для сцены.
 Pose = Literal["standing", "sitting", "lying"]
+
+
+class ScanInfo(Model):
+    """Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком."""
+
+    category: str = Field(min_length=1, max_length=40)
+    confidence: Literal["low", "medium", "high"]
 
 
 class Furniture(Model):
@@ -105,6 +114,11 @@ class Furniture(Model):
     minMm: Vec3
     maxMm: Vec3
     model: FurnitureModel | None = None
+    # Поворот вокруг вертикали через центр габаритов, градусы, как rotation.y в three.js: +90° поворачивает ось x к −z.
+    # minMm/maxMm — габариты до поворота. Проверки сервера считают по ним, как по ящику без поворота.
+    yawDeg: float = Field(default=0, ge=-180, le=180)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", description="основной цвет, #rrggbb; без поля — цвет модели")
+    scan: ScanInfo | None = None
 
     @model_validator(mode="after")
     def _box(self) -> "Furniture":
@@ -355,6 +369,8 @@ class Case(Model):
     startClock: ClockStr
     durationS: int | None = Field(default=None, gt=0, description="длина сцены в секундах; None — не задана")
     roomMm: RoomSize
+    floorMm: list[Annotated[list[float], Field(min_length=2, max_length=2)]] | None = Field(
+        default=None, description="контур пола [[x, z], …] в мм, если комната не прямоугольная (скан); внутри roomMm")
     scene: Scene = Field(default_factory=Scene)
     furniture: list[Furniture] = Field(default_factory=list)
     objects: list[CaseObject] = Field(default_factory=list)
@@ -440,6 +456,15 @@ def case_errors(case: Case) -> list[str]:
     def time_ok(where: str, t: int | None) -> None:
         if t is not None and case.durationS is not None and t > case.durationS:
             err(f"{where}: время {t} с за пределами сцены ({case.durationS} с)")
+
+    # Контур пола: не меньше трёх точек внутри комнаты
+    if case.floorMm is not None:
+        if len(case.floorMm) < 3:
+            err("floorMm: в контуре пола нужно не меньше трёх точек")
+        W, D = case.roomMm.width, case.roomMm.depth
+        for i, (x, z) in enumerate(case.floorMm):
+            if not (-EPS <= x <= W + EPS and -EPS <= z <= D + EPS):
+                err(f"floorMm[{i}]: точка ({x:g}, {z:g}) вне комнаты {W:g}×{D:g} мм")
 
     # Места: ссылки, циклы, соседние зоны
     by_place = {p.id: p for p in case.places}
@@ -1025,6 +1050,7 @@ class CaseSummary(Model):
     id: Id
     title: str
     schemaVersion: Literal[1, 2]
+    own: bool = Field(default=False, description="своё дело (создано в сервисе), а не показательное")
 
 
 class CaseView(Model):
