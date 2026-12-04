@@ -1,10 +1,11 @@
-// Отчёт: собирает сервер (GET /report). Здесь — предпросмотр, «Скачать .md» и «Печать» (PDF из браузера).
+// Отчёт: собирает сервер (GET /report). Здесь — документ для чтения, «Скачать .md» и «Печать» (PDF из браузера).
+// Ссылки на материалы в тексте открывают материал в контекстной панели; чтение продолжается с того же места.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { CaseState } from "../types/generated";
-import { Markdown } from "../ui/Markdown";
+import { Markdown, type RefRenderer } from "../ui/Markdown";
 
-export function ReportPanel({ caseId, state }: { caseId: string; state: CaseState }) {
+export function ReportPanel({ caseId, state, refs = null }: { caseId: string; state: CaseState; refs?: RefRenderer | null }) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,10 +38,10 @@ export function ReportPanel({ caseId, state }: { caseId: string; state: CaseStat
   return (
     <div className="report">
       <div className="panel-bar">
-        <button type="button" className="btn btn--primary" onClick={download} disabled={!text} data-testid="report-download">
+        <button type="button" className="btn btn--accent" onClick={download} disabled={!text} data-testid="report-download">
           Скачать .md
         </button>
-        <button type="button" className="btn" onClick={() => print()} disabled={!text} data-testid="report-print">
+        <button type="button" className="btn btn--line" onClick={() => print()} disabled={!text} data-testid="report-print">
           Печать
         </button>
         <button type="button" className="btn btn--quiet" onClick={load} disabled={busy}>
@@ -54,7 +55,7 @@ export function ReportPanel({ caseId, state }: { caseId: string; state: CaseStat
         )}
       </div>
       <article className="report-doc" data-testid="report-doc">
-        {text ? <Markdown text={text} /> : <p className="muted">Собираю отчёт…</p>}
+        {text ? <Markdown text={text} refs={refs} /> : <p className="muted">Собираю отчёт…</p>}
       </article>
     </div>
   );

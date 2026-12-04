@@ -1,6 +1,8 @@
 // Вход в дело (версия «Протокол»): реестр дел и схема места происшествия выбранного дела — чертёж по данным дела.
+// Номер метки на схеме — вход в дело сразу с этой уликой: номер переезжает на план дела, а оттуда — в 3D.
 // Под схемой — с чего начать: три входа из atlas.ts открывают дело там, куда ведут (материал, момент, проба).
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import type { CaseView } from "../types/generated";
 import { type AtlasGo, etudesFor } from "./atlas.ts";
 import { plural } from "./ru";
@@ -48,9 +50,21 @@ function Leads({ view, onGo }: { view: CaseView; onGo: (id: string, g: AtlasGo) 
 
 const GO_LABEL: Record<AtlasGo["kind"], string> = { select: "Показать в деле", time: "Перейти к моменту", tab: "Открыть в деле" };
 
-export function StartScreen({ views, error, onOpen, onAtlas }: { views: CaseView[]; error: string | null; onOpen: (id: string) => void; onAtlas: (id: string, g: AtlasGo) => void }) {
+export function StartScreen({
+  views,
+  error,
+  onOpen,
+  onAtlas,
+}: {
+  views: CaseView[];
+  error: string | null;
+  onOpen: (id: string, sel?: string) => void;
+  onAtlas: (id: string, g: AtlasGo) => void;
+}) {
   // «Атлас» показывает дело, на которое смотрят в списке (наведение, фокус); по умолчанию — первое
   const [atlasCase, setAtlasCase] = useState<string | null>(null);
+  // номер, по которому нажали: он и переезжает в дело
+  const [picked, setPicked] = useState<string | null>(null);
   const atlasView = views.find((v) => v.case.id === atlasCase) ?? views[0] ?? null;
   const c = atlasView?.case ?? null;
   return (
@@ -93,7 +107,17 @@ export function StartScreen({ views, error, onOpen, onAtlas }: { views: CaseView
         {atlasView && c && (
           <section className="site" aria-labelledby="site-title">
             <figure className="site-sheet">
-              <SitePlan c={c} />
+              <SitePlan
+                c={c}
+                draw
+                travel
+                selectedId={picked}
+                onPick={(id) => {
+                  flushSync(() => setPicked(id));
+                  onOpen(c.id, id);
+                }}
+                label={`Схема места происшествия: ${c.title}. Нажмите номер метки — дело откроется с этой уликой`}
+              />
               <figcaption className="site-stamp">
                 <span id="site-title" className="site-stamp-title">Схема места происшествия</span>
                 <span className="code">{c.id.toUpperCase()}</span>
@@ -103,6 +127,7 @@ export function StartScreen({ views, error, onOpen, onAtlas }: { views: CaseView
                 </span>
               </figcaption>
             </figure>
+            <p className="site-hint">Нажмите номер метки — дело откроется с этой уликой на плане.</p>
             <Leads view={atlasView} onGo={onAtlas} />
           </section>
         )}

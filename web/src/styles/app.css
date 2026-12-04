@@ -14,10 +14,18 @@ html, body, #root { height: 100%; }
 .mast { view-transition-name: mast; }
 ::view-transition-old(mast), ::view-transition-new(mast) { animation-duration: var(--dur-short); }
 
-.shell { display: grid; grid-template-rows: 56px minmax(0, 1fr) auto; height: 100%; }
+.shell { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100%; }
 
-/* Шапка: марка, дело, состояние моделей — строка прибора */
+/* Шапка: марка, путь «Реестр дел › дело», состояние ИИ — строка прибора */
 .mast { position: relative; display: flex; align-items: center; gap: var(--space-lg); padding-inline: var(--gutter); background: var(--color-sheet); }
+.crumbs { min-width: 0; border-left: 1px solid var(--color-line); padding-left: var(--space-lg); }
+.crumbs ol { display: flex; align-items: center; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
+.crumbs li { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.crumbs li + li::before { content: "›"; color: var(--color-line-2); font-size: var(--text-lg); line-height: 1; }
+.crumb { padding: 0; background: none; border: 0; color: var(--color-muted); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; }
+button.crumb { text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 0.25em; }
+button.crumb:hover { color: var(--color-ink); text-decoration-color: var(--color-ink); }
+span.crumb { color: var(--color-ink); font-weight: 600; }
 .mast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--color-line); }
 .brand {
   display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; color: var(--color-ink);
@@ -26,15 +34,14 @@ html, body, #root { height: 100%; }
 /* знак: жёлтая метка улики с натянутой нитью */
 .brand-mark { position: relative; width: 18px; height: 18px; background: var(--color-marker); border-radius: 2px; box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18); }
 .brand-mark::after { content: ""; position: absolute; left: 4px; right: -8px; top: 8px; height: 2px; background: var(--color-thread); transform: rotate(-24deg); transform-origin: left center; }
-.mast-label { color: var(--color-muted); border-left: 1px solid var(--color-line); padding-left: var(--space-lg); }
 .case-switch select {
-  min-height: 32px; max-width: 36ch; padding: 0 var(--space-xs); border-radius: 2px;
-  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-line-2);
+  min-height: 30px; max-width: 36ch; padding: 0 var(--space-xs); border-radius: 2px;
+  background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-line);
   font: 600 var(--text-sm) var(--font-body);
   transition: background-color var(--dur-short) var(--ease-out);
 }
 .case-switch select:hover { background: var(--color-paper-2); }
-.mast-end { margin-left: auto; color: var(--color-muted); text-align: right; }
+.mast-end { margin-left: auto; color: var(--color-muted); text-align: right; white-space: nowrap; cursor: help; }
 
 /* Пометы и заголовки разделов */
 .eyebrow { display: flex; align-items: center; gap: 6px; color: var(--color-muted); margin-bottom: var(--space-2xs); }
@@ -86,19 +93,59 @@ html, body, #root { height: 100%; }
   background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
   background-position: -1px -1px;
 }
-.siteplan { display: block; width: 100%; height: clamp(320px, 54vh, 540px); }
-.siteplan-walls { fill: rgb(255 255 255 / 0.55); stroke: var(--color-ink); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 0; animation: plan-draw 900ms var(--ease-in-out) both; }
+/* Чертёж вписан в своё поле с сохранением пропорций: метки — кнопки поверх, в процентах листа */
+.plan { container-type: size; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }
+.site-sheet .plan { height: clamp(300px, 52vh, 520px); padding: var(--space-sm); }
+.plan-box { position: relative; width: min(100cqw, calc(100cqh * var(--ar))); aspect-ratio: var(--ar); }
+.siteplan { display: block; width: 100%; height: 100%; overflow: visible; }
+.plan[data-crop] .plan-box, .plan[data-crop] .siteplan { overflow: hidden; }
+.siteplan-walls { fill: rgb(255 255 255 / 0.55); stroke: var(--color-ink); stroke-width: 3; }
+.siteplan[data-draw] .siteplan-walls { stroke-dasharray: 1; stroke-dashoffset: 0; animation: plan-draw 900ms var(--ease-in-out) both; }
 .siteplan-openings line { stroke: #fbfcfb; stroke-width: 5; }
-.siteplan-furniture rect { fill: rgb(28 33 38 / 0.06); stroke: var(--color-muted); stroke-width: 1; animation: plan-fade 500ms var(--ease-out) 600ms both; }
-.siteplan-stains circle { fill: var(--color-thread); opacity: 0.75; animation: plan-fade 400ms var(--ease-out) 800ms both; }
+.siteplan-openings line[data-on] { stroke: var(--color-marker); stroke-width: 7; }
+.siteplan-furniture rect { fill: rgb(28 33 38 / 0.06); stroke: var(--color-muted); stroke-width: 1; }
+.siteplan-stains circle { fill: var(--color-thread); opacity: 0.75; }
+.siteplan[data-draw] .siteplan-furniture rect { animation: plan-fade 500ms var(--ease-out) 600ms both; }
+.siteplan[data-draw] .siteplan-stains circle { animation: plan-fade 400ms var(--ease-out) 800ms both; }
+/* зона: место известно до зоны, а не до точки — пунктир и лёгкая заливка */
+.siteplan-zones rect { fill: rgb(242 194 0 / 0.14); stroke: var(--color-ink); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.siteplan-zones text { fill: var(--color-ink); font-family: var(--font-body); font-weight: 600; }
+/* люди в момент t: сплошной контур — по материалам, пунктир — со слов или предположение, красный пунктир — версия */
+.siteplan-person circle { fill: rgb(255 255 255 / 0.9); stroke: var(--color-ink); stroke-width: 2; }
+.siteplan-person text { fill: var(--color-ink); font-family: var(--font-body); font-weight: 600; paint-order: stroke; stroke: #fbfcfb; stroke-width: 0.25em; stroke-linejoin: round; }
+.siteplan-person--assumed circle, .siteplan-person--stated circle { stroke-dasharray: 4 3; }
+.siteplan-person--stated circle { stroke: #8a6a12; }
+.siteplan-person--version circle { stroke: var(--color-red); stroke-dasharray: 5 3; }
+.siteplan-route { fill: none; stroke: var(--color-muted); stroke-width: 1.2; stroke-dasharray: 3 4; }
 .siteplan-dims line { stroke: var(--color-muted); stroke-width: 1; }
 .siteplan-dims text, .siteplan-scale text { fill: var(--color-muted); font-family: var(--font-mono); }
 .siteplan-scale rect { stroke: var(--color-ink); stroke-width: 0; }
 .siteplan-scale .even { fill: var(--color-ink); }
 .siteplan-scale .odd { fill: var(--color-sheet); }
-.siteplan-marker rect { fill: var(--color-marker); stroke: var(--color-ink); stroke-width: 0; }
-.siteplan-marker text { fill: var(--color-marker-ink); font-family: var(--font-mono); font-weight: 700; }
-.siteplan-marker { animation: plan-pop 360ms var(--ease-out) both; animation-delay: calc(900ms + var(--i, 0) * 70ms); transform-box: fill-box; }
+.plan-tags { position: absolute; inset: 0; pointer-events: none; }
+.plan-tag {
+  --dx: calc(var(--twin, 0) * 28px);
+  position: absolute; display: grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px; transform: translate(calc(-50% + var(--dx)), -50%);
+  background: var(--color-marker); color: var(--color-marker-ink); border: 0; border-radius: 2px; box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 1px 2px rgb(0 0 0 / 0.25);
+  font: 700 var(--text-xs)/1 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: auto;
+  transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+}
+button.plan-tag { cursor: pointer; }
+button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale(1.12); }
+.plan-tag[data-focus] { box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 0 0 3px rgb(242 194 0 / 0.35); }
+/* выбранная метка: графитовое кольцо — тот же знак выбора, что в 3D */
+.plan-tag[data-on] { z-index: 2; transform: translate(calc(-50% + var(--dx)), -50%) scale(1.18); box-shadow: 0 0 0 2px #fbfcfb, 0 0 0 4px var(--color-ink); }
+.siteplan[data-draw] + .plan-tags .plan-tag { animation: plan-pop 360ms var(--ease-out) both; animation-delay: calc(900ms + var(--i, 0) * 70ms); }
+/* легенда плана: только знаки, которые есть на этом чертеже */
+.plan-legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); margin: 0; padding: 4px var(--space-xs); list-style: none; background: rgb(255 255 255 / 0.92); border: 1px solid var(--color-line); color: var(--color-muted); font-size: var(--text-xs); }
+.plan-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.plan-key { display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px; font-style: normal; }
+.plan-key--tag { width: 18px; height: 14px; background: var(--color-marker); color: var(--color-marker-ink); border-radius: 2px; font: 700 9px/1 var(--font-mono); }
+.plan-key--blood { width: 9px; height: 9px; border-radius: 50%; background: var(--color-thread); opacity: 0.75; }
+.plan-key--zone { width: 18px; height: 12px; background: rgb(242 194 0 / 0.14); border: 1.5px dashed var(--color-ink); }
+.plan-key--observed { border-radius: 50%; border: 2px solid var(--color-ink); background: #fff; }
+.plan-key--assumed { border-radius: 50%; border: 2px dashed var(--color-ink); background: #fff; }
+.site-hint { color: var(--color-muted); font-size: var(--text-sm); margin-top: calc(-1 * var(--space-xs)); }
 @keyframes plan-draw { from { stroke-dashoffset: 1; fill-opacity: 0; } }
 @keyframes plan-fade { from { opacity: 0; } }
 @keyframes plan-pop { from { opacity: 0; } }
@@ -121,60 +168,21 @@ html, body, #root { height: 100%; }
 .lead-go { min-height: 30px; font-size: var(--text-sm); background: var(--color-sheet); color: var(--color-ink); border-color: var(--color-line-2); }
 .lead-go:hover { background: var(--color-paper-2); border-color: var(--color-ink); }
 
-/* Рабочий экран: досье слева, сцена-табличка справа */
-.workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; gap: 0; }
-.workbench-scene { min-height: 0; min-width: 0; padding: var(--space-sm) var(--gutter) var(--space-sm) var(--space-sm); }
-.workbench-loading { display: grid; place-items: center; color: var(--color-muted); }
-.brief { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--gutter); min-width: 0; min-height: 0; overflow: hidden; }
-.brief-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-md); }
-.brief .eyebrow { margin-bottom: var(--space-3xs); }
-.brief h1 { font-size: var(--text-xl); line-height: 1.15; letter-spacing: -0.015em; }
-.brief-tabs { display: flex; gap: var(--space-md); border-bottom: 1px solid var(--color-line); }
-.brief-tabs [role="tab"] {
-  min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--color-muted);
-  font: 500 var(--text-xs)/1 var(--font-body);
-  box-shadow: inset 0 -2px 0 transparent; transition: color var(--dur-micro) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-}
-.brief-tabs [role="tab"]:hover { color: var(--color-ink); }
-.brief-tabs [aria-selected="true"] { color: var(--color-ink); box-shadow: inset 0 -3px 0 var(--color-ink); }
-.brief-board { flex: 1; min-height: 0; animation: scene-in var(--dur-long) var(--ease-out) both; }
-.brief-inventory { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-md); padding-right: var(--space-sm); animation: scene-in var(--dur-long) var(--ease-out) both; }
-.brief-inventory .section-label { margin: var(--space-xs) 0 calc(-1 * var(--space-sm)); }
-.brief-summary { font: 400 var(--text-md)/1.4 var(--font-body); color: var(--color-muted); }
-.brief-facts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
-.brief-facts div { padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; min-width: 0; }
-.brief-facts div + div { padding-left: var(--space-xs); border-left: 1px solid var(--color-line); }
-.brief-facts dt { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brief-facts dd { margin: 0; font: 600 var(--text-xl)/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
-.sources { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.sources th { text-align: left; color: var(--color-muted); font: 500 var(--text-xs)/1.5 var(--font-body); white-space: nowrap; padding: var(--space-2xs) var(--space-xs) var(--space-2xs) 0; border-bottom: 1px solid var(--color-line-2); }
-.sources td { padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-.sources td:nth-child(2) { color: var(--color-muted); white-space: nowrap; }
-.sources .num { text-align: right; padding-right: 0; font-family: var(--font-mono); }
-.sources a { color: var(--color-ink); text-decoration-color: var(--color-line-2); }
-.sources a:hover { text-decoration-color: var(--color-ink); }
-.sources-caveat { display: block; color: var(--color-muted); font: 400 var(--text-xs)/1.35 var(--font-body); }
-
 @media (max-width: 60rem) {
   .intro { display: block; }
   .deck { margin-top: var(--space-sm); }
   .start-grid { grid-template-columns: minmax(0, 1fr); }
   .leads { grid-template-columns: minmax(0, 1fr); }
   .lead + .lead { border-left: 0; border-top: 1px solid var(--color-line); }
-  .mast-label { display: none; }
-  .workbench { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(420px, 1fr); overflow: auto; }
-  .workbench-scene { padding: var(--space-sm) var(--gutter); }
-  .brief-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .brief { overflow: visible; }
-  .brief-board { min-height: 520px; }
+  .mast-end { display: none; }
 }
 @media (min-width: 851px) and (max-height: 820px) {
   .intro { padding: var(--space-md) 0 var(--space-sm); }
-  .siteplan { height: clamp(280px, 50vh, 420px); }
+  .site-sheet .plan { height: clamp(280px, 50vh, 420px); }
 }
 
 @keyframes scene-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .siteplan-walls, .siteplan-furniture rect, .siteplan-stains circle, .siteplan-marker { animation: none; }
+  .siteplan-walls, .siteplan-furniture rect, .siteplan-stains circle, .plan-tag { animation: none !important; transition: none; }
 }

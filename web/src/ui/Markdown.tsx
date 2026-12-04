@@ -1,13 +1,19 @@
 // Показ отчёта: блоки из markdown.ts превращаются в элементы React (без innerHTML).
-import type { ReactNode } from "react";
+// ref — ссылки на записи дела: код `src_…` в тексте становится кнопкой, которая открывает материал.
+import { createContext, useContext, type ReactNode } from "react";
 import { parseMarkdown, type Inline } from "./markdown";
 
+/** Код из отчёта → ссылка на запись дела или null (остаётся кодом). */
+export type RefRenderer = (code: string, key: number) => ReactNode | null;
+const Ref = createContext<RefRenderer | null>(null);
+
 function Inl({ parts }: { parts: Inline[] }) {
+  const ref = useContext(Ref);
   return (
     <>
       {parts.map((x, i): ReactNode => {
         if (x.type === "b") return <strong key={i}>{x.text}</strong>;
-        if (x.type === "code") return <code key={i}>{x.text}</code>;
+        if (x.type === "code") return ref?.(x.text, i) ?? <code key={i}>{x.text}</code>;
         if (x.type === "a")
           return (
             <a key={i} href={x.href} target="_blank" rel="noreferrer">
@@ -20,9 +26,9 @@ function Inl({ parts }: { parts: Inline[] }) {
   );
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, refs = null }: { text: string; refs?: RefRenderer | null }) {
   return (
-    <>
+    <Ref.Provider value={refs}>
       {parseMarkdown(text).map((b, i) => {
         switch (b.type) {
           case "h": {
@@ -84,6 +90,6 @@ export function Markdown({ text }: { text: string }) {
             );
         }
       })}
-    </>
+    </Ref.Provider>
   );
 }

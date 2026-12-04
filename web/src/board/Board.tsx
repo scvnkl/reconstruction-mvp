@@ -1,5 +1,6 @@
-// Пробковая доска (задание 08): карточки дела и нити между ними на @xyflow/react.
-// Числа на распечатках считает сервер; доска только показывает их и записывает решения эксперта через API 06.
+// Схема связей (задание 08, раздел «Материалы дела»): карточки дела и связи между ними на @xyflow/react.
+// Числа на распечатках считает сервер; схема только показывает их и записывает решения эксперта через API 06.
+// Клик по карточке открывает её в контекстной панели, клик по связи — смысл и основание связи там же.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ConnectionMode,
@@ -18,7 +19,9 @@ import {
 import "@xyflow/react/dist/base.css";
 import "./board.css";
 import { api } from "../api/client";
+import { inspect } from "../app/navigate";
 import { AUTHOR, useBoard } from "../state/board";
+import { useInspector } from "../state/inspector";
 import { useScene } from "../state/scene";
 import { ru } from "../scene/units.ts";
 import { evidenceMarkers } from "../scene/caseGeometry.ts";
@@ -37,7 +40,6 @@ import {
   neighbors,
   STATUS_LABEL,
   type BoardCard,
-  type BoardThread,
 } from "./model.ts";
 
 const nodeTypes = { card: CardNode };
@@ -211,7 +213,12 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, initial, visible, focusId, b.linkFrom, marks, resultOf, computing, compute, scoreOf, markerNo, setNodes]);
 
-  const pickThread = useCallback((id: string) => useBoard.getState().selectThread(id), []);
+  // связь открывается в контекстной панели; выделена та, что открыта там
+  const pickThread = useCallback((id: string) => {
+    useBoard.getState().selectThread(id);
+    useInspector.getState().open({ kind: "thread", id });
+  }, []);
+  const openThread = useInspector((s) => (s.item?.kind === "thread" ? s.item.id : null));
   const edges = useMemo<ThreadEdgeType[]>(
     () =>
       threads.flatMap((t) => {
@@ -219,10 +226,10 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
         const base = { source: t.a, target: t.b, type: "thread" as const, selectable: false, focusable: false, hidden };
         return [
           { ...base, id: `hit:${t.id}`, zIndex: 0, data: { thread: t, on: false, onPick: pickThread, layer: "hit" as const } },
-          { ...base, id: t.id, zIndex: 1000, data: { thread: t, on: t.id === b.threadId, onPick: pickThread, layer: "line" as const } },
+          { ...base, id: t.id, zIndex: 1000, data: { thread: t, on: t.id === openThread, onPick: pickThread, layer: "line" as const } },
         ];
       }),
-    [threads, visible, b.threadId, pickThread],
+    [threads, visible, openThread, pickThread],
   );
 
   // --- пробка приколота к доске, а не к экрану: фон едет и масштабируется вместе с карточками -----
@@ -265,7 +272,16 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
     }
     selectThread(null);
     markPicked(node.id);
-    select(node.id === focusId ? null : node.id);
+    // повторный клик по выбранной карточке снимает выбор и закрывает панель
+    if (node.id === focusId) {
+      select(null);
+      useInspector.getState().close();
+      return;
+    }
+    if (c.sources.some((s) => s.id === node.id)) {
+      select(node.id);
+      useInspector.getState().open({ kind: "source", id: node.id });
+    } else inspect(node.id);
   };
 
   const onConnect = (conn: Connection) => {
@@ -299,27 +315,6 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
 
   const replace = (t: Thread) => onState((s) => ({ ...s, threads: [...s.threads.filter((x) => x.id !== t.id), t] }));
 
-  const decide = async (t: BoardThread, status: "confirmed" | "rejected") => {
-    setError(null);
-    try {
-      replace(await api.updateThread(c.id, t.id, { status, note: null, author: AUTHOR }));
-      useBoard.getState().selectThread(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const remove = async (t: BoardThread) => {
-    setError(null);
-    try {
-      await api.deleteThread(c.id, t.id);
-      onState((s) => ({ ...s, threads: s.threads.filter((x) => x.id !== t.id) }));
-      useBoard.getState().selectThread(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
   const create = async (kind: Thread["kind"], note: string) => {
     const d = useBoard.getState().draft;
     if (!d) return;
@@ -329,6 +324,7 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
       replace(t);
       useBoard.getState().setDraft(null);
       useBoard.getState().selectThread(t.id);
+      useInspector.getState().open({ kind: "thread", id: t.id });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -338,7 +334,6 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
     const card = cardById.get(id);
     return card ? cardName(card) : id;
   };
-  const selectedThread = threads.find((t) => t.id === b.threadId) ?? null;
   const selectedCard = focusId ? cardById.get(focusId) : undefined;
   const columnHeads = useMemo(() => {
     const heads: { title: string; x: number; y: number }[] = [];
@@ -352,10 +347,10 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
 
   return (
     <div className="board" data-linking={b.linkFrom ? "true" : undefined}>
-      <div className="board-bar" role="toolbar" aria-label="Доска">
+      <div className="board-bar" role="toolbar" aria-label="Схема связей">
         {b.linkFrom ? (
           <p className="board-hint" role="status">
-            Нить от «{nameOf(b.linkFrom)}»: выберите вторую карточку.
+            Связь от «{nameOf(b.linkFrom)}»: выберите вторую карточку.
             <button type="button" className="link" onClick={() => b.startLink(null)}>
               Отмена
             </button>
@@ -366,10 +361,10 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
             className="bbtn bbtn--red"
             disabled={!selectedCard || selectedCard.type === "result"}
             onClick={() => selectedCard && b.startLink(selectedCard.id)}
-            title={selectedCard ? "Протянуть нить от выбранной карточки" : "Сначала выберите карточку"}
+            title={selectedCard ? `Добавить связь от карточки «${nameOf(selectedCard.id)}»` : "Сначала выберите карточку"}
             data-testid="start-link"
           >
-            Протянуть нить
+            Добавить связь
           </button>
         )}
         <label className="bcheck">
@@ -409,7 +404,7 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
         selectNodesOnDrag={false}
         elevateNodesOnSelect={false}
         proOptions={{ hideAttribution: true }}
-        aria-label="Пробковая доска дела"
+        aria-label="Схема связей дела"
       >
         <ViewportPortal>
           {columnHeads.map((h) => (
@@ -432,16 +427,6 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
         <p className="board-error" role="alert">
           {error}
         </p>
-      )}
-      {selectedThread && (
-        <ThreadPanel
-          t={selectedThread}
-          from={nameOf(selectedThread.a)}
-          to={nameOf(selectedThread.b)}
-          onClose={() => b.selectThread(null)}
-          onDecide={decide}
-          onDelete={remove}
-        />
       )}
       {b.draft && (
         <LinkDialog
@@ -506,80 +491,6 @@ function chemLines(r: { match: { hits: { name: string; score: number; verdict: s
 
 // --- панели -----------------------------------------------------------------------------------------
 
-const ORIGIN: Record<Thread["origin"], string> = { human: "протянул эксперт", algorithm: "предложил алгоритм", ai: "предложил ИИ" };
-const STATUS: Record<Thread["status"], string> = { proposed: "ждёт решения эксперта", confirmed: "подтверждена", rejected: "отклонена" };
-
-function ThreadPanel(props: {
-  t: BoardThread;
-  from: string;
-  to: string;
-  onClose: () => void;
-  onDecide: (t: BoardThread, s: "confirmed" | "rejected") => void;
-  onDelete: (t: BoardThread) => void;
-}) {
-  const { t } = props;
-  const [busy, setBusy] = useState(false);
-  const run = (fn: () => unknown) => async () => {
-    setBusy(true);
-    try {
-      await fn();
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <aside className="board-panel" aria-label="Нить" data-testid="thread-panel">
-      <header>
-        <p className="label">Нить, {KIND_LABEL[t.kind]}</p>
-        <button type="button" className="board-x" onClick={props.onClose} aria-label="Закрыть">
-          ×
-        </button>
-      </header>
-      <h3>
-        {props.from} <span aria-hidden="true">↔</span> {props.to}
-      </h3>
-      {t.note && <p className="board-panel-note">{t.note}</p>}
-      <p className="board-panel-meta">
-        {ORIGIN[t.origin]}; {STATUS[t.status]}
-        {t.confirmedBy ? `, ${t.confirmedBy}` : ""}
-        {t.confirmedAt ? ` ${new Date(t.confirmedAt).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}` : ""}
-      </p>
-      {t.status === "proposed" && (
-        <>
-          <p className="board-panel-why">
-            {t.kind === "same_entity" ? "Отождествить человека может только эксперт. " : ""}
-            Пока нить не подтверждена, агенты её не видят.
-          </p>
-          <div className="board-panel-actions">
-            <button type="button" className="bbtn bbtn--red" disabled={busy} onClick={run(() => props.onDecide(t, "confirmed"))} data-testid="confirm-thread">
-              Подтвердить
-            </button>
-            <button type="button" className="bbtn" disabled={busy} onClick={run(() => props.onDecide(t, "rejected"))} data-testid="reject-thread">
-              Отклонить
-            </button>
-          </div>
-        </>
-      )}
-      {t.status === "confirmed" && t.origin !== "human" && !t.local && (
-        <div className="board-panel-actions">
-          <button type="button" className="bbtn" disabled={busy} onClick={run(() => props.onDecide(t, "rejected"))} data-testid="reject-thread">
-            Отклонить
-          </button>
-        </div>
-      )}
-      {t.own && (
-        <div className="board-panel-actions">
-          <button type="button" className="bbtn" disabled={busy} onClick={run(() => props.onDelete(t))} data-testid="delete-thread">
-            Удалить мою нить
-          </button>
-        </div>
-      )}
-      {t.origin === "human" && !t.own && <p className="board-panel-why">Нить из материалов дела: её не удаляют.</p>}
-      {t.local && <p className="board-panel-why">Распечатка расчёта и её исходные данные: эту связь рисует доска.</p>}
-    </aside>
-  );
-}
-
 const KINDS = Object.keys(KIND_LABEL) as Thread["kind"][];
 
 function LinkDialog(props: { from: string; to: string; onCancel: () => void; onCreate: (kind: Thread["kind"], note: string) => Promise<void> }) {
@@ -591,7 +502,7 @@ function LinkDialog(props: { from: string; to: string; onCancel: () => void; onC
   return (
     <form
       className="board-panel board-panel--dialog"
-      aria-label="Новая нить"
+      aria-label="Новая связь"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -605,7 +516,7 @@ function LinkDialog(props: { from: string; to: string; onCancel: () => void; onC
       data-testid="link-dialog"
     >
       <header>
-        <p className="label">Новая нить</p>
+        <p className="label">Новая связь</p>
         <button type="button" className="board-x" onClick={props.onCancel} aria-label="Отмена">
           ×
         </button>
@@ -629,7 +540,7 @@ function LinkDialog(props: { from: string; to: string; onCancel: () => void; onC
       </label>
       <div className="board-panel-actions">
         <button type="submit" className="bbtn bbtn--red" disabled={busy} data-testid="create-thread">
-          Протянуть
+          Добавить связь
         </button>
         <button type="button" className="bbtn" onClick={props.onCancel}>
           Отмена
@@ -658,11 +569,11 @@ function Legend() {
         ))}
         <li>
           <i className="legend-line legend-line--human" aria-hidden="true" />
-          нить эксперта
+          связь эксперта
         </li>
         <li>
           <i className="legend-line legend-line--algorithm" aria-hidden="true" />
-          нить алгоритма
+          связь алгоритма
         </li>
         <li>
           <i className="legend-line legend-line--proposed" aria-hidden="true" />

@@ -30,6 +30,7 @@
 | Карточки пятен для печати 1:1 | [cases/lab-305/print/](cases/lab-305/print) | Для постановки сцены |
 | Тесты моделей на отказы | [eval/refusal_prompts.md](eval/refusal_prompts.md) | Выбор локальной модели в первый день |
 | Старые приёмочные примеры правил | [examples/](examples) | Обратная совместимость правил `at`, `throughout`, `clearance` |
+| Рабочее место: разделы дела, контекстная панель, возврат к проверке | [docs/workplace.md](docs/workplace.md) | `python tests/e2e/run.py`, `cd web && npm test` |
 
 ## Команды
 

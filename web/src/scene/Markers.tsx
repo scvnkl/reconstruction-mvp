@@ -3,6 +3,7 @@
 // клик — select(id) в общий store.
 import { memo } from "react";
 import { Html, Outlines } from "@react-three/drei";
+import { inspect } from "../app/navigate";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { EvidenceMarker } from "./caseGeometry.ts";
 import { C } from "./palette";
@@ -17,10 +18,10 @@ const FLOOR_MM = 60;
 
 const KIND: Record<EvidenceMarker["kind"], string> = { pattern: "следы крови", item: "предмет", sample: "образец" };
 
-function MarkersBody({ markers }: { markers: EvidenceMarker[] }) {
+function MarkersBody({ markers, active = true }: { markers: EvidenceMarker[]; active?: boolean }) {
   const hovered = useScene((s) => s.hoveredId);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
-  const { hover, select } = useScene.getState();
+  const { hover } = useScene.getState();
   return (
     <>
       {markers.map((m, i) => {
@@ -39,20 +40,23 @@ function MarkersBody({ markers }: { markers: EvidenceMarker[] }) {
               rotation={floor ? [0, 0, Math.PI / 2] : [0, 0, 0]}
               onPointerOver={(e) => (e.stopPropagation(), hover(m.id))}
               onPointerOut={() => hover(null)}
-              onClick={(e) => (e.stopPropagation(), select(m.id))}
+              onClick={(e) => (e.stopPropagation(), inspect(m.id))}
             >
               {floor ? <cylinderGeometry args={[TENT_R, TENT_R, TENT_LEN, 3, 1, false, Math.PI / 2]} /> : <boxGeometry args={[PLATE, PLATE, PLATE]} />}
               <meshStandardMaterial color={C.marker} emissive={C.marker} emissiveIntensity={on ? 0.45 : 0.18} roughness={0.55} />
               {on && <Outlines screenspace thickness={3} color={C.text} />}
             </mesh>
-            <Html position={[0, (floor ? TENT_R * 1.5 : PLATE) + 90 + twins * 230, 0]} center className={on ? "scene-tag on" : "scene-tag"} zIndexRange={[20, 0]}>
+            <Html position={[0, (floor ? TENT_R * 1.5 : PLATE) + 90 + twins * 230, 0]} center className={on ? "scene-tag on" : "scene-tag"} zIndexRange={on ? [40, 21] : [20, 0]}>
               <button
                 type="button"
                 data-marker={m.id}
-                onClick={() => select(m.id)}
+                onClick={() => inspect(m.id)}
                 onMouseEnter={() => hover(m.id)}
                 onMouseLeave={() => hover(null)}
                 aria-label={`${m.number}. ${m.label}`}
+                aria-pressed={selected === m.id}
+                // тот же выбранный номер, что на плане: переход «План → 3D» переносит его на место
+                style={active && selected === m.id ? ({ viewTransitionName: "nit-picked" } as React.CSSProperties) : undefined}
               >
                 {m.number}
               </button>

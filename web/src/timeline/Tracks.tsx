@@ -5,7 +5,7 @@ import { useScene } from "../state/scene";
 import type { Case, Hypothesis } from "../types/generated";
 import { clockAt } from "../scene/units.ts";
 import { nameOf, SOURCE_TYPE } from "../ui/labels";
-import { useSheet } from "../ui/sheet";
+import { openSource } from "../ui/SourceChip";
 import { caseEnd, segments, type Certainty, CERTAINTY_LABEL } from "./certainty.ts";
 import { tracks } from "./tracks.ts";
 import "./timeline.css";
@@ -31,7 +31,6 @@ export function Tracks({ c, hypotheses }: { c: Case; hypotheses: Hypothesis[] })
   const select = useScene((s) => s.select);
   const selectedId = useScene((s) => s.selectedId);
   const hid = useScene((s) => s.selectedHypothesisId);
-  const openSheet = useSheet((s) => s.open);
   const h = hypotheses.find((x) => x.id === hid) ?? null;
   const end = caseEnd(c);
   const list = useMemo(() => tracks(c, h), [c, h]);
@@ -112,7 +111,7 @@ export function Tracks({ c, hypotheses }: { c: Case; hypotheses: Hypothesis[] })
                     e.stopPropagation();
                     setT(p.t);
                     select(tr.objectId);
-                    openSheet(p.sourceId);
+                    openSource(p.sourceId);
                   }}
                   title={`${clockAt(c.startClock, p.t)} — ${tr.label}: ${nameOf(c, p.placeId)}${p.direction === "in" ? " (вход)" : p.direction === "out" ? " (выход)" : ""}. ${SOURCE_TYPE[p.sourceType] ?? "материал"}: ${nameOf(c, p.sourceId)}`}
                   aria-label={`${clockAt(c.startClock, p.t)}, ${tr.label}, ${nameOf(c, p.placeId)}: открыть материал`}
