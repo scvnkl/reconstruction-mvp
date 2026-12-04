@@ -27,6 +27,12 @@ export interface SceneStore {
   versionEvent: { hypothesisId: string; from: number; to: number; impactT: number } | null;
   /** Куда перелететь камере (мм дела): событие версии. n — счётчик, чтобы повторный показ той же точки тоже срабатывал. */
   focus: { at: [number, number, number]; radius: number; from?: [number, number]; n: number } | null;
+  /** Момент пришёл из адреса вместе с версией: событие версии не переставляет плеер на своё начало. */
+  holdT: boolean;
+  /** Слои сцены: траектории брызг из расчёта эксперта и люди по времени. */
+  layers: { bpa: boolean; people: boolean };
+  /** Частота кадров 3D, когда она низкая: показывается только в «Слоях». */
+  fps: number | null;
   select: (id: string | null) => void;
   hover: (id: string | null) => void;
   setT: (t: number | null) => void;
@@ -41,6 +47,9 @@ export interface SceneStore {
   setSlowSpans: (spans: [number, number][]) => void;
   setVersionEvent: (e: SceneStore["versionEvent"]) => void;
   focusOn: (at: [number, number, number], radius?: number, from?: [number, number]) => void;
+  setHoldT: (on: boolean) => void;
+  setLayer: (k: keyof SceneStore["layers"], on: boolean) => void;
+  setFps: (fps: number | null) => void;
 }
 
 /** Что из выбранного показывает сцена: распечатка расчёта на доске (res__X) — это пятна или проба X. */
@@ -61,10 +70,13 @@ export const useScene = create<SceneStore>((set) => ({
   slowSpans: [],
   versionEvent: null,
   focus: null,
+  holdT: false,
+  layers: { bpa: true, people: true },
+  fps: null,
   select: (id) => set({ selectedId: id }),
   hover: (id) => set({ hoveredId: id }),
   setT: (t) => set({ t }),
-  selectHypothesis: (id) => set({ selectedHypothesisId: id }),
+  selectHypothesis: (id) => set({ selectedHypothesisId: id, holdT: false }),
   setBpa: (r) => set((s) => ({ bpa: { ...s.bpa, [r.patternId]: r } })),
   setDrip: (r) => set((s) => ({ drips: { ...s.drips, [r.patternId]: r } })),
   clearExperts: () => set({ bpa: {}, drips: {} }),
@@ -75,6 +87,9 @@ export const useScene = create<SceneStore>((set) => ({
   setSlowSpans: (spans) => set({ slowSpans: spans }),
   setVersionEvent: (e) => set({ versionEvent: e }),
   focusOn: (at, radius = 1000, from) => set((s) => ({ focus: { at, radius, from, n: (s.focus?.n ?? 0) + 1 } })),
+  setHoldT: (on) => set({ holdT: on }),
+  setLayer: (k, on) => set((s) => ({ layers: { ...s.layers, [k]: on } })),
+  setFps: (fps) => set({ fps }),
 }));
 
 // Для сквозных тестов и отладки: состояние доступно из консоли и Playwright.

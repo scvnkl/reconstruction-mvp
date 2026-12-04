@@ -1,10 +1,15 @@
-// Матрица версий (ACH): строки — проверяемые предсказания, столбцы — версии. Отметка C / I / ? с рисунком и словом.
-// Внизу — счёт и «наименее опровергнутая». Клик по ячейке — результат проверки и материалы (ещё клик — оригинал).
+// Матрица версий (ACH): строки — проверяемые утверждения, столбцы — версии. Отметка C / I / ? с рисунком и словом.
+// Внизу — счёт и «наименее опровергнутая». Клик по ячейке — основание оценки в контекстной панели:
+// что предполагает версия, что зафиксировано, на какой материал опирается. Выбранная ячейка — в адресе.
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
+import { syncUrl } from "../app/navigate";
+import { useAnalysis } from "../state/analysis";
+import { useInspector } from "../state/inspector";
 import { useScene } from "../state/scene";
+import { useWorkspace } from "../state/workspace";
 import type {
-  AchCell, AchMatrix, Case, CaseState, EventPlan, Hypothesis, PhysicsReport, Prediction, RankedCheck, ReviewSide, VersionReview,
+  AchCell, AchMatrix, Case, CaseState, EventPlan, Hypothesis, Prediction, RankedCheck, ReviewSide, VersionReview,
 } from "../types/generated";
 import { describeClaim, MARK, MECHANISM, num, PHYS_BASIS, PHYS_VERDICT, RESULT, REVIEW_VERDICT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
@@ -13,7 +18,7 @@ import { blankMatrix } from "../ui/blankMatrix.ts";
 import { byVersionId } from "../ui/order.ts";
 import { type Tape, Teletype, useTape } from "../ui/Teletype";
 
-interface Line {
+export interface Line {
   key: string;
   text: string;
   /** версия → её предсказание и отметка */
@@ -21,16 +26,14 @@ interface Line {
 }
 
 export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; onState: (fn: (s: CaseState) => CaseState) => void }) {
-  const [ach, setAch] = useState<AchMatrix | null>(null);
-  const [phys, setPhys] = useState<PhysicsReport | null>(null);
-  const [reviews, setReviews] = useState<VersionReview[] | null>(null);
-  // ответы ИИ на «сверить версию»: по версии, пока версии не поменялись
-  const [asked, setAsked] = useState<Record<string, VersionReview | "busy" | Error>>({});
+  const ach = useAnalysis((s) => s.ach);
+  const phys = useAnalysis((s) => s.phys);
+  const reviews = useAnalysis((s) => s.reviews);
+  const loadError = useAnalysis((s) => s.error);
   // лента детектива: показываем, пока он пишет, и оставляем после итога, пока эксперт её не закроет
   const live = useTape();
   const [tapeShown, setTapeShown] = useState(false);
-  const reviewTape = useTape();
-  const [pick, setPick] = useState<{ line: string; h: string } | null>(null);
+  const cell = useWorkspace((s) => s.cell);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,13 +41,24 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   const shownVersion = useScene((s) => s.selectedHypothesisId);
 
   useEffect(() => {
-    if (!state.hypotheses.length) return setAch(null);
-    api.ach(c.id).then(setAch, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-    // физика — отдельный расчёт сервера: без неё матрица работает как раньше
-    api.physics(c.id).then(setPhys, () => setPhys(null));
-    api.reviews(c.id).then(setReviews, () => setReviews(null));
-    setAsked({});
+    useAnalysis.getState().load(c.id, state.hypotheses.length > 0);
   }, [c.id, state.hypotheses]);
+
+  /** Клик по ячейке: основание — в панели; повторный клик по той же ячейке закрывает. */
+  function pickCell(id: string) {
+    const ws = useWorkspace.getState();
+    const ins = useInspector.getState();
+    if (ws.cell === id && ins.item?.kind === "basis" && ins.item.cell === id) {
+      ws.setCell(null);
+      ins.close();
+    } else {
+      ws.setCell(id);
+      ins.open({ kind: "basis", cell: id });
+    }
+    syncUrl();
+  }
+  const pickedH = cell ? cell.slice(0, cell.indexOf(":")) : null;
+  const pickedLine = cell ? cell.slice(cell.indexOf(":") + 1) : null;
 
   const hyp = useMemo(() => new Map(state.hypotheses.map((h) => [h.id, h])), [state.hypotheses]);
   // столбцы — по номеру версии (H1, H2, …), чтобы версия не прыгала между столбцами; место по счёту — внизу столбца
@@ -112,9 +126,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
           Скрыть ленту
         </button>
       )}
-      {error && (
+      {(error || loadError) && (
         <span className="panel-error" role="alert">
-          {error}
+          {error || loadError}
         </span>
       )}
     </div>
@@ -138,22 +152,8 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       </div>
     );
 
-  const picked = pick && lines.find((l) => l.key === pick.line)?.by[pick.h];
   const plan = (id: string) => phys?.plans.find((p) => p.hypothesisId === id);
-  const pickedPlan = pick?.line === PHYS ? plan(pick.h) : undefined;
   const review = (id: string) => reviews?.find((r) => r.hypothesisId === id);
-  const pickedReview = pick?.line === REVIEW ? review(pick.h) : undefined;
-
-  async function askAi(id: string) {
-    setAsked((a) => ({ ...a, [id]: "busy" }));
-    reviewTape.reset();
-    try {
-      const r = await api.reviewVersionLive(c.id, id, reviewTape.onEvent);
-      setAsked((a) => ({ ...a, [id]: r }));
-    } catch (e) {
-      setAsked((a) => ({ ...a, [id]: e instanceof Error ? e : new Error(String(e)) }));
-    }
-  }
   return (
     <div className="ach" data-testid="ach">
       {bar}
@@ -165,13 +165,13 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
             <tr>
               <th scope="col">Предсказание</th>
               {order.map((id) => (
-                <th key={id} scope="col" className="ach-h" data-best={id === best}>
+                <th key={id} scope="col" className="ach-h" data-best={id === best} data-picked={pickedH === id || undefined}>
                   <button
                     type="button"
                     className="link"
                     aria-pressed={shownVersion === id}
                     onClick={() => selectHypothesis(shownVersion === id ? null : id)}
-                    title="Показать призрак версии на сцене и шкале"
+                    title="Показать событие версии на месте происшествия"
                   >
                     {id}
                   </button>
@@ -182,22 +182,24 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.key}>
+              <tr key={l.key} data-picked={(pickedH && l.by[pickedH]?.p.id === pickedLine) || undefined}>
                 <th scope="row">{l.text}</th>
                 {order.map((id) => {
                   const hit = l.by[id];
                   if (!hit) return <td key={id} className="ach-none">— не предсказывает</td>;
                   const m = MARK[hit.cell.mark];
-                  const on = pick?.line === l.key && pick.h === id;
+                  const cellId = `${id}:${hit.p.id}`;
+                  const on = cell === cellId;
                   return (
                     <td key={id}>
                       <button
                         type="button"
                         className={`ach-cell ach-cell--${hit.cell.mark === "?" ? "q" : hit.cell.mark}`}
                         aria-pressed={on}
-                        onClick={() => setPick(on ? null : { line: l.key, h: id })}
-                        aria-label={`${id}: ${hit.cell.mark}, ${m.text}. Подробнее`}
+                        onClick={() => pickCell(cellId)}
+                        aria-label={`${id}: ${m.text} — «${l.text}». Показать основание`}
                         data-cell={hit.p.id}
+                        data-cell-id={cellId}
                       >
                         <b>{hit.cell.mark}</b>
                         <Status tone={m.tone} text={m.text} />
@@ -217,15 +219,15 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
                   const p = plan(id);
                   if (!p) return <td key={id} className="ach-none">—</td>;
                   const v = PHYS_VERDICT[p.verdict];
-                  const on = pick?.line === PHYS && pick.h === id;
+                  const on = cell === `${id}:${PHYS}`;
                   return (
                     <td key={id}>
                       <button
                         type="button"
                         className={`ach-cell ach-cell--phys ach-cell--${p.verdict}`}
                         aria-pressed={on}
-                        onClick={() => setPick(on ? null : { line: PHYS, h: id })}
-                        aria-label={`${id}: физика — ${v.text}. Подробнее`}
+                        onClick={() => pickCell(`${id}:${PHYS}`)}
+                        aria-label={`${id}: физика события — ${v.text}. Показать основание`}
                         data-phys={id}
                       >
                         <Status tone={v.tone} text={v.text} />
@@ -245,15 +247,15 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
                   const r = review(id);
                   if (!r) return <td key={id} className="ach-none">—</td>;
                   const v = REVIEW_VERDICT[r.server.verdict];
-                  const on = pick?.line === REVIEW && pick.h === id;
+                  const on = cell === `${id}:${REVIEW}`;
                   return (
                     <td key={id}>
                       <button
                         type="button"
                         className={`ach-cell ach-cell--phys ach-cell--${r.server.verdict}`}
                         aria-pressed={on}
-                        onClick={() => setPick(on ? null : { line: REVIEW, h: id })}
-                        aria-label={`${id}: сверка с уликами — ${v.text}. Подробнее`}
+                        onClick={() => pickCell(`${id}:${REVIEW}`)}
+                        aria-label={`${id}: сверка с уликами — ${v.text}. Показать основание`}
                         data-review={id}
                       >
                         <Status tone={v.tone} text={v.text} />
@@ -296,38 +298,16 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
           </div>
         )}
       </div>
-      {pickedPlan && <PhysicsDetail c={c} p={pickedPlan} title={hyp.get(pickedPlan.hypothesisId)?.title} />}
-      {pickedReview && (
-        <ReviewDetail c={c} r={pickedReview} h={hyp.get(pickedReview.hypothesisId)} ai={asked[pickedReview.hypothesisId]} onAsk={() => askAi(pickedReview.hypothesisId)} tape={reviewTape.tape} />
-      )}
-      {picked && pick && (
-        <aside className="ach-detail" aria-live="polite" data-testid="cell-detail">
-          <h3>
-            {pick.h} · {picked.p.id}
-          </h3>
-          <p>{describeClaim(c, picked.p.claim)}</p>
-          <p className="muted">
-            Версия ждёт, что это {picked.p.expect ? "верно" : "неверно"}; вес улики {num(picked.cell.weight, 1)}.
-            {picked.p.rationale ? ` ${picked.p.rationale}` : ""}
-          </p>
-          <p>
-            Проверка: <Status {...RESULT[picked.cell.result.status]} /> {picked.cell.result.reason}
-          </p>
-          <p>
-            Материалы: <SourceChips c={c} ids={picked.cell.result.sourceIds} empty="материалов нет — поэтому «?»" />
-          </p>
-        </aside>
-      )}
     </div>
   );
 }
 
 /** Строки физики и сверки в матрице: ключи, не совпадающие ни с одним утверждением. */
-const PHYS = "physics";
-const REVIEW = "review";
+export const PHYS = "physics";
+export const REVIEW = "review";
 
 /** Физика события версии: механизм, итог и каждая проверка — с основанием и материалами. */
-function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string }) {
+export function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string }) {
   const v = PHYS_VERDICT[p.verdict];
   return (
     <aside className="ach-detail" aria-live="polite" data-testid="physics-detail">
@@ -371,7 +351,7 @@ function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string 
  * Сверка версии криминалиста с уликами: слева направо — вывод алгоритма (есть всегда) и мнение ИИ (по кнопке).
  * ИИ получает версию и улики раздельно и не может смягчить вывод алгоритма — это проверяет страж на сервере.
  */
-function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void; tape: Tape }) {
+export function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void; tape: Tape }) {
   return (
     <aside className="ach-detail rev" aria-live="polite" data-testid="review-detail">
       <h3>{r.hypothesisId} · сверка с уликами</h3>
@@ -484,7 +464,7 @@ function ReviewBlock({ c, side, who, hint, testid }: { c: Case; side: ReviewSide
   );
 }
 
-function buildLines(c: Case, hypotheses: Hypothesis[], ach: AchMatrix): Line[] {
+export function buildLines(c: Case, hypotheses: Hypothesis[], ach: AchMatrix): Line[] {
   const lines = new Map<string, Line>();
   for (const h of hypotheses) {
     const row = ach.rows.find((r) => r.hypothesisId === h.id);

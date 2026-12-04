@@ -102,6 +102,9 @@ export function nameOf(c: Case, id: string | null | undefined): string {
     const hit = list.find((x) => x.id === id);
     if (hit) return hit.label.split(",")[0].trim();
   }
+  // у показаний и лабораторных результатов своего имени нет: называем их материалом, из которого они взяты
+  const via = c.statements.find((x) => x.id === id)?.sourceId ?? c.labResults.find((x) => x.id === id)?.sourceId;
+  if (via) return nameOf(c, via);
   return id;
 }
 

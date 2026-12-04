@@ -12,7 +12,7 @@ const ok = (cond, msg) => { console.log(`${cond ? "OK  " : "FAIL"} [ui] ${msg}`)
   const origin = new URL(BASE).origin;
   await page.route("**/*", (r) => (r.request().url().startsWith(origin) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort()));
   await page.goto(`${BASE}/?case=lab-305`);
-  await page.waitForSelector(".scene-root");
+  await page.waitForSelector(".scene-root", { state: "attached", timeout: 15000 });
   await page.waitForFunction(() => document.querySelector(".scene-root")?.dataset.mode !== "mesh", null, { timeout: 15000 }).catch(() => {});
   const mode = await page.getAttribute(".scene-root", "data-mode");
   const reason = (await page.getAttribute("[data-testid=scene-mode]", "title")) || "";
@@ -20,13 +20,14 @@ const ok = (cond, msg) => { console.log(`${cond ? "OK  " : "FAIL"} [ui] ${msg}`)
   ok(/скан|меш|mesh|файл|загруз/i.test(reason), `причина видна в подсказке режима: «${reason.slice(0, 80)}»`);
   await page.screenshot({ path: "tests/e2e/out/resilience-scene.png" });
 
-  await page.click("[data-testid=desk-timeline]");
+  await page.click("[data-testid=timeline-toggle]");
   await page.waitForTimeout(400);
   ok((await page.locator(".tracks-point").count()) === 6, "t = null: на шкале 6 точек, наблюдение без времени не рисуется");
   await page.click("[data-testid=tl-next]");
   ok((await page.textContent(".scene-clock")) === "19:40", "плеер шагает по наблюдениям со временем");
 
-  await page.click("[data-testid=desk-expert]");
+  await page.click("[data-testid=section-materials]");
+  await page.click("[data-testid=tool-expert]");
   await page.click("[data-testid=expert-run]");
   await page.waitForSelector("[data-testid=angles] tbody tr");
   ok(/недоступна/.test(await page.textContent("[data-testid=llm-state]")), "эксперт без Ollama: «модель недоступна», числа есть");
@@ -37,7 +38,7 @@ const ok = (cond, msg) => { console.log(`${cond ? "OK  " : "FAIL"} [ui] ${msg}`)
   await page.screenshot({ path: "tests/e2e/out/resilience-asset.png" });
   await page.keyboard.press("Escape");
 
-  await page.click("[data-testid=desk-statements]");
+  await page.click("[data-testid=tool-statements]");
   await page.click("[data-testid=example-claims]");
   await page.click("[data-testid=check-claims]");
   await page.waitForTimeout(700);

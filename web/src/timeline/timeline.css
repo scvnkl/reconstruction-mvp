@@ -2,7 +2,7 @@
 .tl { display: grid; gap: var(--space-2xs); background: var(--color-scrim); padding: var(--space-xs) var(--space-sm) var(--space-2xs); color: var(--color-stage-muted); }
 .tl-row { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
 .tl-row .scene-version { flex: 1; display: flex; gap: var(--space-xs); align-items: center; min-width: 0; justify-content: flex-end; }
-.tl-row .scene-version > span { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.tl-row .scene-version > span { font: 500 var(--text-xs)/1.5 var(--font-body); }
 .tl-row .scene-version select { max-width: 260px; }
 
 .tl-controls { display: flex; align-items: center; gap: var(--space-3xs); }
@@ -59,7 +59,7 @@
 
 .tl-row--status { justify-content: space-between; gap: var(--space-xs) var(--space-md); flex-wrap: wrap; }
 .tl-status { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; margin: 0; flex: 1 1 260px; color: var(--color-stage-ink); font-size: var(--text-xs); }
-.tl-status b { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; white-space: nowrap; }
+.tl-status b { font: 500 var(--text-xs)/1.5 var(--font-body); white-space: nowrap; }
 .tl-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-legend { display: flex; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; font: 400 var(--text-2xs)/1.5 var(--font-mono); white-space: nowrap; }
 .tl-legend li { display: flex; align-items: center; gap: var(--space-2xs); }
@@ -77,14 +77,14 @@
 .tracks-key { display: inline-block; width: 22px; height: 12px; }
 .tracks-key--point { width: 12px; border-radius: 50%; background: var(--color-ink); }
 .tracks-key--gap { background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); border: 1px solid var(--color-line); }
-.tracks-key--version { background: color-mix(in oklab, var(--color-red) 16%, transparent); border: 1px dashed var(--color-red); }
+.tracks-key--version { background: color-mix(in oklab, var(--color-ink) 10%, transparent); border: 1px dashed var(--color-ink); }
 .tracks-grid { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: var(--space-sm); }
 .tracks-names, .tracks-lanes { display: grid; grid-auto-rows: 28px; row-gap: 4px; }
 .tracks-lanes { position: relative; margin-right: 18px; }
 .tracks-names > :first-child, .tracks-lanes > :first-child { height: 14px; align-self: center; }
 .tracks-name { display: block; overflow: hidden; padding: 0; background: none; border: 0; color: var(--color-ink); font-size: var(--text-sm); line-height: 28px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.tracks-name[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--color-red); padding-left: 6px; }
-.tracks-name--sum { font: 400 var(--text-2xs)/14px var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-muted); }
+.tracks-name[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--color-marker); padding-left: 6px; }
+.tracks-name--sum { font: 500 var(--text-xs)/14px var(--font-body); color: var(--color-muted); }
 .tracks-lane { position: relative; border-bottom: 1px solid var(--color-line); cursor: crosshair; }
 .tracks-lane--sum { border: 1px solid var(--color-line); }
 .tracks-lane--sum .tl-seg--known { background: var(--color-ink); }
@@ -92,7 +92,7 @@
 .tracks-gap { position: absolute; top: 9px; height: 10px; background: repeating-linear-gradient(-45deg, #b9b1a3 0 1px, transparent 1px 5px); }
 .tracks-version {
   position: absolute; top: 2px; height: 24px; min-width: 10px; overflow: hidden; padding: 0 6px;
-  background: color-mix(in oklab, var(--color-red) 14%, transparent); border: 1px dashed var(--color-red); color: var(--color-red);
+  background: color-mix(in oklab, var(--color-ink) 8%, transparent); border: 1px dashed var(--color-ink); color: var(--color-ink);
   font: 400 var(--text-2xs)/22px var(--font-mono); letter-spacing: 0.04em; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto;
 }
 .tracks-version[data-how="at"] { width: 10px; padding: 0; margin-left: -5px; font-size: 0; }
@@ -102,20 +102,20 @@
 }
 .tracks-point svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 .tracks-point[data-reviewed="false"] { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-ink); border-style: dashed; }
-.tracks-point:hover, .tracks-point:focus-visible { background: var(--color-red); }
+.tracks-point:hover, .tracks-point:focus-visible { background: var(--color-marker); }
 .tracks-axis { position: relative; height: 16px; }
 .tracks-axis span { position: absolute; top: 0; transform: translateX(-50%); color: var(--color-muted); font: 400 var(--text-2xs)/16px var(--font-mono); white-space: nowrap; }
 .tracks-axis span:first-child { transform: none; }
 .tracks-axis span:last-child { transform: translateX(-100%); }
-.tracks-cursor { position: absolute; top: 0; bottom: 16px; z-index: 3; width: 2px; margin-left: -1px; background: var(--color-red); pointer-events: none; }
-.tracks-cursor span { position: absolute; bottom: -16px; left: -18px; padding: 0 3px; background: var(--color-red); color: var(--color-red-ink); font: 400 var(--text-2xs)/14px var(--font-mono); }
+.tracks-cursor { position: absolute; top: 0; bottom: 16px; z-index: 3; width: 2px; margin-left: -1px; background: var(--color-ink); pointer-events: none; }
+.tracks-cursor span { position: absolute; bottom: -16px; left: -18px; padding: 0 3px; background: var(--color-marker); color: var(--color-marker-ink); font: 400 var(--text-2xs)/14px var(--font-mono); }
 
 /* Событие выбранной версии на общей дорожке: красная скобка над полосой — где оно, даже если длится секунды. */
 .tl-event { position: absolute; top: 12px; height: 14px; margin-left: -2px; border: 2px solid var(--color-thread); border-bottom: 0; pointer-events: none; }
 
 /* Лупа события: те же секунды на всю ширину, шаг 0,02 с. */
 .tl-loupe { display: grid; grid-template-columns: auto 1fr 7.5em; align-items: center; gap: var(--space-sm); }
-.tl-loupe-label { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-thread); }
+.tl-loupe-label { font: 500 var(--text-xs)/1.5 var(--font-body); color: var(--color-thread); }
 .tl-loupe-track { position: relative; height: 18px; margin: 0 6px; border-bottom: var(--rule-hair) solid var(--color-stage-line);
   background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--color-stage-line) calc(10% - 1px) 10%); }
 .tl-loupe-track .tl-range { top: 0; height: 18px; }

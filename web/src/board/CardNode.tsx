@@ -1,4 +1,4 @@
-// Карточка на пробке: полароид, человек, листок показания, распечатка расчёта, стикер версии.
+// Карточка схемы связей: улика (с номером метки из сцены), человек, показание, расчёт, версия.
 // Булавка — единственная «ручка» xyflow: нить тянут от булавки к булавке.
 import { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
@@ -21,6 +21,8 @@ export type CardData = {
   computing?: boolean;
   onCompute?: () => void;
   score?: { score: number; rank: number; of: number; tie: boolean } | null;
+  /** Номер метки улики в сцене (жёлтая табличка): связывает карточку со сценой. */
+  marker?: number | null;
 };
 
 export type CardNodeType = Node<CardData, "card">;
@@ -71,6 +73,7 @@ function Body({ data }: { data: CardData }) {
           <div className="polaroid-photo" aria-hidden="true">
             <Icon glyph={card.glyph ?? "other"} />
             <span className="polaroid-kind label">{card.kicker}</span>
+            {data.marker != null && <span className="tag bcard-tag" title={`Метка ${data.marker} в сцене`}>{data.marker}</span>}
           </div>
           <h4 className="hand polaroid-caption">{card.title}</h4>
           {card.text && <p className="bcard-caveat">{card.text}</p>}
