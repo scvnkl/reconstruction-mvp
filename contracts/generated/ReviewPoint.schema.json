@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "sourceIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "text",
+    "sourceIds"
+  ],
+  "title": "ReviewPoint",
+  "type": "object"
+}

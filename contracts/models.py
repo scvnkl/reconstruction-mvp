@@ -948,6 +948,44 @@ class PhysicsReport(Model):
     facts: list[PhysicsFact] = Field(default_factory=list)
 
 
+# ---------------------------------------------------------------------------
+# Сверка версии криминалиста с уликами (задание 14): алгоритм и ИИ — отдельно
+# ---------------------------------------------------------------------------
+
+
+class ReviewPoint(Model):
+    text: str = Field(min_length=1)
+    sourceIds: list[Id] = Field(default_factory=list)
+
+
+class ReviewSide(Model):
+    """Вывод одной стороны сверки. Алгоритм — матрица ACH и физика события; ИИ — его прочтение тех же улик."""
+
+    verdict: Literal["consistent", "inconsistent", "gaps"] = Field(
+        description="consistent — улики согласуются с версией, inconsistent — версия расходится с уликами, gaps — опровержений нет, но и опоры мало")
+    summary: str
+    wrong: list[ReviewPoint] = Field(default_factory=list, description="где версия расходится с уликами")
+    supported: list[ReviewPoint] = Field(default_factory=list, description="что в версии подтверждают улики")
+    missing: list[str] = Field(default_factory=list, description="чего не хватает, чтобы решить")
+    mechanism: Mechanism | None = Field(default=None, description="механизм травмы: у алгоритма — механизм версии, у ИИ — тот, на который указывают улики")
+
+
+class VersionReview(Model):
+    """Сверка одной версии. Ничего не сохраняет в деле: вывод ИИ — предложение для эксперта, не решение."""
+
+    hypothesisId: Id
+    title: str
+    server: ReviewSide
+    ai: ReviewSide | None = None
+    llmStatus: Literal["ok", "off", "unavailable", "fallback"] | None = Field(default=None, description="None — ИИ не спрашивали")
+    llm: LlmInfo | None = None
+    guard: GuardInfo | None = None
+
+
+class ReviewRequest(Model):
+    hypothesisId: Id
+
+
 class RankedCheck(Model):
     checkId: Id
     label: str

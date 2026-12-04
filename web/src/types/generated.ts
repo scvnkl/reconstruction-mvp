@@ -57,6 +57,10 @@ export interface NitContracts {
   EventPlan: EventPlan;
   PhysicsCheck: PhysicsCheck;
   PhysicsFact: PhysicsFact;
+  VersionReview: VersionReview;
+  ReviewSide: ReviewSide;
+  ReviewPoint: ReviewPoint;
+  ReviewRequest: ReviewRequest;
   ThreadCreate: ThreadCreate;
   ThreadUpdate: ThreadUpdate;
   BpaRequest: BpaRequest;
@@ -1192,6 +1196,80 @@ export interface PhysicsFact {
     | "strike_lying"
   )[];
   text: string;
+}
+/**
+ * Сверка одной версии. Ничего не сохраняет в деле: вывод ИИ — предложение для эксперта, не решение.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "VersionReview".
+ */
+export interface VersionReview {
+  hypothesisId: string;
+  title: string;
+  server: ReviewSide;
+  ai: ReviewSide | null;
+  /**
+   * None — ИИ не спрашивали
+   */
+  llmStatus: ("ok" | "off" | "unavailable" | "fallback") | null;
+  llm: LlmInfo | null;
+  guard: GuardInfo | null;
+}
+/**
+ * Вывод одной стороны сверки. Алгоритм — матрица ACH и физика события; ИИ — его прочтение тех же улик.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewSide".
+ */
+export interface ReviewSide {
+  /**
+   * consistent — улики согласуются с версией, inconsistent — версия расходится с уликами, gaps — опровержений нет, но и опоры мало
+   */
+  verdict: "consistent" | "inconsistent" | "gaps";
+  summary: string;
+  /**
+   * где версия расходится с уликами
+   */
+  wrong: ReviewPoint[];
+  /**
+   * что в версии подтверждают улики
+   */
+  supported: ReviewPoint[];
+  /**
+   * чего не хватает, чтобы решить
+   */
+  missing: string[];
+  /**
+   * механизм травмы: у алгоритма — механизм версии, у ИИ — тот, на который указывают улики
+   */
+  mechanism:
+    | (
+        | "trip"
+        | "slip"
+        | "misstep"
+        | "fall_from_height"
+        | "push"
+        | "collapse"
+        | "strike_standing"
+        | "strike_sitting"
+        | "strike_lying"
+      )
+    | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewPoint".
+ */
+export interface ReviewPoint {
+  text: string;
+  sourceIds: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewRequest".
+ */
+export interface ReviewRequest {
+  hypothesisId: string;
 }
 /**
  * Нить, которую протянул человек: сразу confirmed.
