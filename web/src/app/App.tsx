@@ -9,6 +9,7 @@ import { useDesk } from "../panels/desk";
 import { CaseBrief } from "./CaseBrief";
 import { StartScreen } from "./StartScreen";
 import { TopBar } from "./TopBar";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { sceneTransition } from "./transitions";
 
 const caseFromUrl = () => new URLSearchParams(location.search).get("case");
@@ -79,10 +80,14 @@ export function App() {
             <div className="workbench">
               <CaseBrief view={view} onState={patchState} />
               <section className="workbench-scene" aria-label="Сцена">
-                <SceneView view={view} />
+                <ErrorBoundary where="scene">
+                  <SceneView view={view} />
+                </ErrorBoundary>
               </section>
             </div>
-            <Desk view={view} onState={patchState} />
+            <ErrorBoundary where="desk">
+              <Desk view={view} onState={patchState} />
+            </ErrorBoundary>
           </>
         ) : (
           <main className="workbench-loading" aria-busy="true">

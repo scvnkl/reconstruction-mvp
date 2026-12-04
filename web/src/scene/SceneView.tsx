@@ -25,6 +25,7 @@ import { assumedWalks, figuresAt } from "./people.ts";
 import { reenact } from "./reenact.ts";
 import { sortVersions } from "../ui/order.ts";
 import { useShownTime } from "./useShownTime.ts";
+import { reportError } from "../app/errors";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
 import { C } from "./palette";
@@ -218,7 +219,16 @@ export function SceneView({ view }: { view: CaseView }) {
     };
   }, [c.id, hypotheses]);
   const plan = physics?.plans.find((p) => p.hypothesisId === hyp?.id) ?? null;
-  const reen = useMemo(() => (hyp ? reenact(c, nav, hyp, origins, plan) : null), [c, nav, hyp, origins, plan]);
+  // реконструкция версии не должна ронять всю сцену: если расчёт упал, сцена показывает наблюдения, ошибка — в журнал
+  const reen = useMemo(() => {
+    if (!hyp) return null;
+    try {
+      return reenact(c, nav, hyp, origins, plan);
+    } catch (e) {
+      void reportError(e, `reenact ${hyp.id}`);
+      return null;
+    }
+  }, [c, nav, hyp, origins, plan]);
   // плеер замедляется до реального времени там, где кто-то движется: переходы между наблюдениями и событие версии
   const walks = useMemo(() => assumedWalks(c, nav), [c, nav]);
   useEffect(() => {

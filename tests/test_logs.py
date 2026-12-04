@@ -65,3 +65,15 @@ def test_read_log_filters_by_level(tmp_path):
     logs.event(logging.INFO, "a", "обычное")
     logs.event(logging.ERROR, "b", "ошибка")
     assert [r["msg"] for r in logs.read_log(tmp_path, level="error")] == ["ошибка"]
+
+
+def test_logs_tool_prints_error_by_code(tmp_path, capsys):
+    import importlib.util
+
+    logs.setup_logging(tmp_path)
+    logs.event(logging.ERROR, "server_error", "упало", errorId="abcd1234", exc=False)
+    spec = importlib.util.spec_from_file_location("logs_tool", logs.Path(__file__).resolve().parent.parent / "tools" / "logs.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    assert tool.main(["--var", str(tmp_path), "--id", "abcd1234"]) == 0
+    assert "упало" in capsys.readouterr().out
