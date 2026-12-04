@@ -1,24 +1,22 @@
 // Ошибки интерфейса — в журнал сервера (var/logs/nit.log), рядом с ошибками сервера: разбирать баги по одному журналу.
 // Ловим необработанные исключения и отказы промисов во всём окне; упавшую панель ловит ErrorBoundary.
-// Одинаковые ошибки подряд не шлём (сцена может падать каждый кадр), всего — не больше MAX_REPORTS за сеанс.
+// Повторы одной ошибки не шлём, а возвращаем код первого отчёта; шум браузера (ResizeObserver) не шлём вовсе
+// (ui/reportGate.ts). Всего — не больше 30 отчётов за сеанс.
 import { api } from "../api/client";
+import { createGate, isNoise } from "../ui/reportGate.ts";
 
-const MAX_REPORTS = 30;
-let sent = 0;
-let last = "";
+const gate = createGate(30);
 
-const caseId = () => new URLSearchParams(location.search).get("case") ?? undefined;
+const caseId = () => new URLSearchParams(location.search).get("case") ?? null;
 
-/** Отправить ошибку; вернуть код записи в журнале (или null, если сервер недоступен или ошибка — повтор). */
-export async function reportError(error: unknown, where: string): Promise<string | null> {
+/** Отправить ошибку; вернуть код записи в журнале (или null: шум, предел отчётов, сервер недоступен). */
+export function reportError(error: unknown, where: string): Promise<string | null> {
   const e = error instanceof Error ? error : new Error(String(error));
-  const sig = `${where}|${e.message}`;
-  if (sig === last || sent >= MAX_REPORTS) return null;
-  last = sig;
-  sent++;
-  console.error(`[нить] ${where}:`, e);
-  const ack = await api.reportError({ message: e.message.slice(0, 2000), stack: e.stack?.slice(0, 8000) ?? null, where, caseId: caseId() ?? null, url: location.pathname + location.search });
-  return ack?.errorId ?? null;
+  if (!isNoise(e.message)) console.error(`[нить] ${where}:`, e);
+  return gate.report(e.message, async () => {
+    const ack = await api.reportError({ message: e.message.slice(0, 2000), stack: e.stack?.slice(0, 8000) ?? null, where, caseId: caseId(), url: location.pathname + location.search });
+    return ack?.errorId ?? null;
+  });
 }
 
 export function installErrorReporting(): void {

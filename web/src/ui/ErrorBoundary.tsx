@@ -6,6 +6,8 @@ import { reportError } from "../app/errors";
 interface State {
   error: Error | null;
   code: string | null;
+  /** отчёт в журнал уже вернулся (с кодом или без) */
+  reported: boolean;
 }
 
 export const BROKEN_THREAD = String.raw`
@@ -16,20 +18,20 @@ export const BROKEN_THREAD = String.raw`
   ●───────────╯   ⁞    ╰──────────●`;
 
 export class ErrorBoundary extends Component<{ where: string; children: ReactNode }, State> {
-  state: State = { error: null, code: null };
+  state: State = { error: null, code: null, reported: false };
 
   static getDerivedStateFromError(error: Error): Partial<State> {
-    return { error };
+    return { error, code: null, reported: false };
   }
 
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     const e = new Error(error.message);
     e.stack = `${error.stack ?? ""}\n--- компоненты ---${info.componentStack ?? ""}`;
-    void reportError(e, this.props.where).then((code) => this.setState({ code }));
+    void reportError(e, this.props.where).then((code) => this.setState({ code, reported: true }));
   }
 
   render() {
-    const { error, code } = this.state;
+    const { error, code, reported } = this.state;
     if (!error) return this.props.children;
     return (
       <div className="panel-crash" role="alert" data-testid={`crash-${this.props.where}`}>
@@ -39,9 +41,13 @@ export class ErrorBoundary extends Component<{ where: string; children: ReactNod
         </p>
         <p className="muted">
           {error.message}
-          {code ? ` · код ошибки ${code}, он записан в журнал var/logs/nit.log` : " · сервер не ответил: ошибка только в консоли браузера"}
+          {code
+            ? ` · код ошибки ${code}, он записан в журнал var/logs/nit.log`
+            : reported
+              ? " · в журнал не записано (сервер не ответил или ошибок слишком много) — подробности в консоли браузера, F12"
+              : " · записываю в журнал…"}
         </p>
-        <button type="button" className="btn" onClick={() => this.setState({ error: null, code: null })}>
+        <button type="button" className="btn" onClick={() => this.setState({ error: null, code: null, reported: false })}>
           Поднять панель заново
         </button>
       </div>
