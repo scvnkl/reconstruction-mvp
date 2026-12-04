@@ -17,7 +17,9 @@ from backend.api.deps import case_or_404, get_settings, get_storage
 from backend.api.experts import _chem_results
 from backend.config import Settings
 from backend.experts import bpa
+from backend.experts import physics as ph
 from backend.rules.ach import build_matrix
+from backend.rules.events import build_report as physics_report
 from backend.rules.next_checks import rank_checks
 from backend.rules.verifier import RuleContext, check_claim
 from backend.storage import Storage
@@ -276,6 +278,38 @@ def _ach_section(case: Case, state: CaseState, n: Names, rules: RuleContext) -> 
     return out + [""]
 
 
+PHYS_VERDICT = {"consistent": "физически возможно", "gaps": "возможно, но не хватает данных", "inconsistent": "физически не согласуется"}
+PHYS_BASIS = {"evidence": "по уликам", "version": "по словам версии"}
+
+
+def _physics_section(case: Case, state: CaseState, n: Names) -> list[str]:
+    """Физика события каждой версии: механизм, проверки правдоподобия и что говорят улики без всякой версии."""
+    out = ["### Физика события (алгоритм)", ""]
+    rep = physics_report(case, state.hypotheses)
+    if rep.facts:
+        out += ["По уликам, без версий:", ""]
+        out += [f"- {f.text}" for f in rep.facts]
+        out.append("")
+    if not rep.plans:
+        return out
+    hyp = {h.id: h for h in state.hypotheses}
+    out += ["| Версия | Механизм | Итог | Что не сходится или не хватает |", "|---|---|---|---|"]
+    for p in rep.plans:
+        how = p.mechanismLabel + ("" if p.explicit else " (выведен сервером)") if p.mechanism else "не определён"
+        weak = [c.label for c in p.checks if c.status != "supported"]
+        out.append(f"| {p.hypothesisId}: {_cell(hyp[p.hypothesisId].title)} | {_cell(how)} | **{PHYS_VERDICT[p.verdict]}** "
+                   f"| {_cell(', '.join(weak) or '—')} |")
+    out += ["", "| Версия | Проверка | Итог | Основание | Почему | Материалы |", "|---|---|---|---|---|---|"]
+    for p in rep.plans:
+        for c in p.checks:
+            out.append(f"| {p.hypothesisId} | {c.label} | **{STATUS[c.status]}** | {PHYS_BASIS[c.basis]} | {_cell(c.reason)} "
+                       f"| {n.sources(c.sourceIds)} |")
+    out += ["", "«По уликам» — проверено расчётом брызг и наблюдениями; «по словам версии» — версия так утверждает, "
+            f"физика говорит лишь, возможно ли это. Модель тела — средний взрослый ({ph.BODY.mass:.0f} кг, "
+            f"{ph.BODY.stature:.2f} м)".replace(".", ",") + ".", ""]
+    return out
+
+
 def _checks_section(state: CaseState) -> list[str]:
     out = ["## 5. Что проверить дальше", ""]
     ranked = rank_checks(state.hypotheses, state.checks)
@@ -348,6 +382,7 @@ def build_report(case: Case, state: CaseState, settings: Settings, runs: list[di
         *_ai_section(runs, n),
         *_claims_section(case, state, n, rules),
         *_ach_section(case, state, n, rules),
+        *(_physics_section(case, state, n) if state.hypotheses else []),
         *_checks_section(state),
         *_limits_section(case, limits),
         *_journal_section(settings, runs, events),
