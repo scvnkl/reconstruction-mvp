@@ -1,6 +1,6 @@
 /* Телетайп агента: лента пишущей машинки на тёмном стекле сцены — моноширинный текст, каретка, рамка из ASCII. */
 .tty {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 260px; min-height: 140px;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 320px; min-height: 140px;
   background: var(--color-stage); color: var(--color-stage-ink);
   border: var(--rule-hair, 1px) solid var(--color-stage-line); border-radius: var(--radius, 2px);
   font: 400 var(--text-xs)/1.45 var(--font-mono);
@@ -11,8 +11,20 @@
 .tty-line { margin: 0; color: var(--color-stage-muted); }
 .tty-line--ok { color: var(--color-scan); }
 .tty-line--bad { color: #f0a08a; }
-.tty-think { margin: 6px 0 0; color: var(--color-stage-muted); opacity: .75; font-style: italic; white-space: pre-wrap; word-break: break-word; }
-.tty-answer { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; }
+.tty-detail, .tty-think { margin: 2px 0 0 2ch; color: var(--color-stage-muted); }
+.tty-detail summary, .tty-think summary { cursor: pointer; width: max-content; text-decoration: underline dotted; }
+.tty-detail pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; opacity: .8; }
+.tty-think p { margin: 2px 0 0; opacity: .75; font-style: italic; white-space: pre-wrap; word-break: break-word; }
+/* текст ответа: шрифт текста, а не кода — это заключение для человека */
+.tty-read { margin: 8px 0 0; display: grid; gap: 3px; font: 400 var(--text-sm, 14px)/1.45 var(--font-body); }
+.tty-read-line { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.tty-read-line--head { margin-top: 6px; font-weight: 600; color: var(--color-stage-ink); }
+.tty-read-line--head:first-child { margin-top: 0; }
+.tty-read-line--yes, .tty-read-line--no, .tty-read-line--ask { padding-left: 2ch; text-indent: -2ch; color: var(--color-stage-ink); opacity: .9; }
+.tty-read-line--yes::first-letter { color: var(--color-scan); }
+.tty-read-line--no::first-letter { color: #f0a08a; }
+.tty-read-line--ask { color: var(--color-scan); }
+.tty-read-line--wait { color: var(--color-stage-muted); font-style: italic; }
 .tty-caret { margin-left: 1px; animation: tty-blink 1s steps(1) infinite; color: var(--color-scan); }
 @keyframes tty-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tty-caret { animation: none; } }

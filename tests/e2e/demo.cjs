@@ -85,6 +85,8 @@ const ok = (cond, msg) => {
   await page.click("[data-testid=propose]");
   await page.waitForTimeout(800);
   if (MODE.startsWith("off")) ok(/ручной режим/.test(await page.textContent(".ach")), "детектив без ИИ: «ручной режим»");
+  const tape = await page.$("[data-testid=teletype-text]");
+  ok(!tape || !/[{}]|"\w+"\s*:/.test(await tape.textContent()), "лента детектива — текст, без JSON");
   await page.click("[data-testid=example-hypotheses]");
   await page.waitForSelector("[data-testid=score-H2]");
   await page.waitForTimeout(500);
@@ -123,6 +125,19 @@ const ok = (cond, msg) => {
   await page.waitForTimeout(400);
   ok(/Версия H2/.test(await page.textContent("[data-testid=version-band]")), "версия H2 на шкале подписана");
   await shot("4-rewind");
+
+  // Воспроизведение: несколько секунд подряд — сцена не падает (раньше через ~50 кадров React останавливал её, #185)
+  await page.click("[data-testid=play-event]");
+  await page.waitForTimeout(5000);
+  ok((await page.$("[data-testid=crash-scene]")) === null, "событие версии H2 играет 5 с — сцена не упала");
+  // остановить, если ещё играет, и запустить плеер заново
+  if ((await page.getAttribute("[data-testid=tl-play]", "aria-pressed")) === "true") await page.click("[data-testid=tl-play]");
+  const t1 = await page.evaluate(() => window.nitScene?.getState().t ?? null);
+  await page.click("[data-testid=tl-play]");
+  await page.waitForTimeout(4000);
+  const t2 = await page.evaluate(() => window.nitScene?.getState().t ?? null);
+  ok((await page.$("[data-testid=crash-scene]")) === null && t2 !== t1, `плеер играет 4 с — время идёт (${t1} → ${t2}), сцена цела`);
+  if ((await page.getAttribute("[data-testid=tl-play]", "aria-pressed")) === "true") await page.click("[data-testid=tl-play]");
 
   ok(external.length === 0, "внешних запросов нет" + (external.length ? ": " + [...new Set(external)].join(", ") : ""));
   ok(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
