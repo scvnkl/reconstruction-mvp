@@ -359,8 +359,10 @@ def head_fact(case: Case, pattern_id: str, r: BpaResult) -> PhysicsFact:
         if (hi >= a and lo <= b) or edge:
             compatible.append(mech)
     posture = "у лежащего или падающего (удар о пол, ступень)" if hi < 600 else "у сидящего" if hi < 1450 else "у стоящего"
-    text = (f"По брызгам {pattern_id} голова в момент удара была на высоте {_range(lo, hi)} над опорой "
-            f"({_range(*r.heightRangeMm)} над нулём дела): так бывает {posture}.")
+    # опора на нуле дела (пол) — второе число повторило бы первое
+    zero = f" ({_range(*r.heightRangeMm)} над нулём дела)" if abs(sup) >= 5 else ""
+    where = "над опорой" if zero else "над полом"
+    text = f"По брызгам {pattern_id} голова в момент удара была на высоте {_range(lo, hi)} {where}{zero}: так бывает {posture}."
     return PhysicsFact(patternId=pattern_id, headMm=[round(v, 1) for v in r.medianMm],
                        heightRangeMm=list(r.heightRangeMm), aboveSupportMm=[round(lo, 1), round(hi, 1)],
                        compatible=compatible, text=text)
