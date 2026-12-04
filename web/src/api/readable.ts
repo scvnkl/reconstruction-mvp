@@ -3,6 +3,8 @@
 // текст из ответа (названия версий, обоснования, что проверить, вывод сверки), связными строками, по мере генерации.
 // Разбор терпит обрыв на любом знаке: недописанная строка показывается как есть.
 
+import type { Check, ExpertResponse, Hypothesis } from "../types/generated";
+
 export type Seg = string | number;
 export interface Piece {
   path: Seg[];
@@ -107,6 +109,8 @@ export function scanJson(text: string): Piece[] {
 export interface ReadLine {
   tone: "head" | "text" | "yes" | "no" | "ask";
   text: string;
+  /** Короткая пометка перед строкой: статус вывода эксперта («вычислено», «гипотеза»). */
+  tag?: string;
 }
 
 const CATEGORY: Record<string, string> = { accident: "несчастный случай", crime: "преступление", other: "другое" };
@@ -169,8 +173,47 @@ export function reviewText(text: string): ReadLine[] {
   return lines.length ? lines : plain(text);
 }
 
+const FINDING: Record<string, string> = { fact: "факт", computed: "вычислено", hypothesis: "гипотеза", unknown: "неизвестно" };
+
+/** Строки ленты эксперта: выводы с пометкой статуса, чего расчёт не доказывает, предложенные нити. */
+export function expertText(text: string): ReadLine[] {
+  const pieces = scanJson(text);
+  const lines: ReadLine[] = [];
+  for (const [, ps] of group(pieces, "findings")) {
+    const t = str(field(ps, "text"));
+    if (!t) continue;
+    const tag = FINDING[str(field(ps, "status"))];
+    lines.push(tag ? { tone: "text", text: t, tag } : { tone: "text", text: t });
+  }
+  const limits = pieces.filter((p) => p.path[0] === "limitations" && str(p.value)).map((p) => str(p.value));
+  if (limits.length) {
+    lines.push({ tone: "head", text: "Чего это не доказывает" });
+    for (const t of limits) lines.push({ tone: "no", text: t });
+  }
+  for (const [, ps] of group(pieces, "proposedThreads")) {
+    const note = str(field(ps, "note"));
+    if (note) lines.push({ tone: "ask", text: `Нить на проверку: ${note}` });
+  }
+  return lines.length ? lines : plain(text);
+}
+
 /** Модель ещё не начала JSON (или пишет прозой): показываем прозу, но не код и не служебные знаки. */
 function plain(text: string): ReadLine[] {
   const before = text.split("{")[0].replace(/```[a-z]*/gi, "").trim();
   return before ? [{ tone: "text", text: before }] : [];
+}
+
+/**
+ * Итог без потока (старый сервер, учебный пример) — в том же виде, что пишет модель: лента напечатает его
+ * теми же строками. Только поля, которые лента показывает; служебных полей в нём нет.
+ */
+export function detectiveAnswer(hypotheses: Hypothesis[], checks: Check[] = []): string {
+  return JSON.stringify({
+    hypotheses: hypotheses.map((h) => ({ id: h.id, title: h.title, category: h.category, predictions: h.predictions.map((p) => ({ expect: p.expect, rationale: p.rationale })) })),
+    checks: checks.map((c) => ({ label: c.label, options: c.options })),
+  });
+}
+
+export function expertAnswer(r: Pick<ExpertResponse, "findings" | "limitations">): string {
+  return JSON.stringify({ findings: r.findings.map((f) => ({ text: f.text, status: f.status })), limitations: r.limitations });
 }
