@@ -80,12 +80,15 @@ def build_context(
     include_rest: bool = False,
     results: list[dict[str, Any]] | None = None,
     contradictions: list[dict[str, Any]] | None = None,
+    physics: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """{cards, threads, omitted[, results, contradictions]}.
+    """{cards, threads, omitted[, results, contradictions, physics]}.
 
     Порядок наполнения: focus → ближние по подтверждённым нитям (по слоям до depth) → остальное дело (include_rest).
     Карточки обрезаются по budget_chars; focus входит всегда. `results` (результаты экспертов) и `contradictions`
     (противоречия проверки показаний) не обрезаются и не зависят от нитей: детектив видит неудобные улики всегда.
+    `physics` — что физика говорит по уликам без всякой версии (высота головы в момент удара и какие механизмы так могут).
+    Версий (state.hypotheses) здесь нет никогда: улики детектив читает отдельно от предположений криминалиста.
     """
     threads = confirmed_threads(case, state)
     adj: dict[str, list[tuple[str, Thread]]] = {}
@@ -122,6 +125,8 @@ def build_context(
         extra["results"] = results
     if contradictions is not None:
         extra["contradictions"] = contradictions
+    if physics is not None:
+        extra["physics"] = physics
 
     thread_cards = [{"from": t.from_, "to": t.to, "kind": t.kind, "note": t.note} for t in used_threads.values()]
     used = _size(thread_cards) + _size(extra)
