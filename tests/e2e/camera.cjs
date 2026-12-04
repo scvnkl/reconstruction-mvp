@@ -208,8 +208,10 @@ const releaseTop = (page) =>
     await page.waitForFunction(() => window.nitCamera?.flying() && window.nitCamera.kind() === "tilt", null, { timeout: 8000 });
     await page.waitForTimeout(500);
     await page.locator('.scene-tag button[data-marker="ladder"]').click({ force: true });
-    await page.waitForTimeout(150);
-    ok(url(page).get("sel") === "ladder" && (await cam(page, "kind")) === "arc", "повторный выбор прерывает подвод: камера идёт к стремянке");
+    // новый перелёт начинается в ближайшем кадре сцены; на медленном рендере кадр бывает дольше 150 мс
+    await page.waitForFunction(() => window.nitCamera?.kind() === "arc", null, { timeout: 3000 }).catch(() => {});
+    const re = { sel: url(page).get("sel"), kind: await cam(page, "kind") };
+    ok(re.sel === "ladder" && re.kind === "arc", `повторный выбор прерывает подвод: камера идёт к стремянке (${JSON.stringify(re)})`);
     await settled(page);
 
     // мышь прерывает наклон там, где он есть

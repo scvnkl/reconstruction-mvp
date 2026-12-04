@@ -95,8 +95,9 @@ export async function switchPlaceView(next: PlaceView, then: string | null = nul
     }
     key = requestEntry(frame, then);
     useStage.setState({ mounted: true, warm: true });
-    // план виден, пока сцена не нарисовала кадр сверху
-    await until(() => !mine() || useEntry.getState().entry?.key !== key || useEntry.getState().entry?.phase !== "cut", fresh ? 6000 : 2500);
+    // план виден, пока сцена не нарисовала кадр сверху. Уход из раздела отменяет переход сразу: скрытая сцена
+    // кадров не рисует, и без этого переход доиграл бы сам, если вернуться в раздел до конца ожидания
+    await until(() => !here() || useEntry.getState().entry?.key !== key || useEntry.getState().entry?.phase !== "cut", fresh ? 6000 : 2500);
     if (!here()) return;
     useStage.setState({ blend: "to3d" });
     await pause(BLEND_MS);
