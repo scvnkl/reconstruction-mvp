@@ -17,7 +17,7 @@ export async function reportError(error: unknown, where: string): Promise<string
   last = sig;
   sent++;
   console.error(`[нить] ${where}:`, e);
-  const ack = await api.reportError({ message: e.message.slice(0, 2000), stack: e.stack?.slice(0, 8000), where, caseId: caseId(), url: location.pathname + location.search });
+  const ack = await api.reportError({ message: e.message.slice(0, 2000), stack: e.stack?.slice(0, 8000) ?? null, where, caseId: caseId() ?? null, url: location.pathname + location.search });
   return ack?.errorId ?? null;
 }
 
