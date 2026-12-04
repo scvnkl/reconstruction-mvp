@@ -124,6 +124,19 @@ const ok = (cond, msg) => {
   ok(/Версия H2/.test(await page.textContent("[data-testid=version-band]")), "версия H2 на шкале подписана");
   await shot("4-rewind");
 
+  // Воспроизведение: несколько секунд подряд — сцена не падает (раньше через ~50 кадров React останавливал её, #185)
+  await page.click("[data-testid=play-event]");
+  await page.waitForTimeout(5000);
+  ok((await page.$("[data-testid=crash-scene]")) === null, "событие версии H2 играет 5 с — сцена не упала");
+  // остановить, если ещё играет, и запустить плеер заново
+  if ((await page.getAttribute("[data-testid=tl-play]", "aria-pressed")) === "true") await page.click("[data-testid=tl-play]");
+  const t1 = await page.evaluate(() => window.nitScene?.getState().t ?? null);
+  await page.click("[data-testid=tl-play]");
+  await page.waitForTimeout(4000);
+  const t2 = await page.evaluate(() => window.nitScene?.getState().t ?? null);
+  ok((await page.$("[data-testid=crash-scene]")) === null && t2 !== t1, `плеер играет 4 с — время идёт (${t1} → ${t2}), сцена цела`);
+  if ((await page.getAttribute("[data-testid=tl-play]", "aria-pressed")) === "true") await page.click("[data-testid=tl-play]");
+
   ok(external.length === 0, "внешних запросов нет" + (external.length ? ": " + [...new Set(external)].join(", ") : ""));
   ok(errors.length === 0, "ошибок в консоли нет" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close();
