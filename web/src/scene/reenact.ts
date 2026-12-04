@@ -12,7 +12,7 @@
 // Время, путь и движения — предположение версии, сцена так их и подписывает.
 
 import type { Case, EventPlan, Hypothesis } from "../types/generated";
-import { type BodyPose, HEAD_R, LIE_HEAD, LIE_HIP, LIE_Y, add, bodyPoints, figurePose, lerpPose, lieBackPose, liePose, onGround, ry, smooth, standPose, sub } from "./body.ts";
+import { type BodyPose, HEAD_R, LIE_HEAD, LIE_HIP, LIE_Y, add, bodyPoints, figurePose, lerpPose, lieBackPose, liePose, onGround, ry, smooth, standPose, sub, toWorld } from "./body.ts";
 import { placeCenter, placeRect } from "./caseGeometry.ts";
 import {
   type FallSpec, type StrikeTiming, draggedPose, draggerPose, fallDuration, fallPose, groundWeight, jerky, phaseTimes,
@@ -104,6 +104,14 @@ export interface Reenactment {
 /** Сколько лежит или сидит без движения, прежде чем его начинают тащить, с. */
 const STILL_S = 4;
 const FALLS = new Set(["trip", "slip", "misstep", "fall_from_height", "push", "collapse"]);
+const STRIKE_AT: Record<string, string> = { sitting: "strike_sitting", standing: "strike_standing", lying: "strike_lying" };
+const SCENE_PHASES: Record<string, EventPlan["phases"]> = {
+  strike_standing: [
+    { kind: "buckle", label: "колени подламываются", durationS: 0.286 },
+    { kind: "topple", label: "валится вперёд", durationS: 0.668 },
+  ],
+  strike_sitting: [{ kind: "slump", label: "оседает", durationS: 0.5 }],
+};
 
 const shortName = (label: string) => label.split(",")[0].trim();
 const dir = (h: number): [number, number] => [Math.sin(h), Math.cos(h)];
@@ -167,14 +175,30 @@ const floorOf = (g: NavGrid) => (x: number, z: number) => heightAt(g, x, z);
 export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<string, Vec3> = {}, plan: EventPlan | null = null): Reenactment | null {
   const victimId = victimOf(c);
   const victim = c.objects.find((o) => o.id === victimId);
-  const impact = h.predictions.find((p) => p.expect && p.claim.kind === "blood_origin" && p.claim.placeId);
-  if (!plan?.mechanism || !victim || !impact || impact.claim.kind !== "blood_origin" || !impact.claim.placeId) return null;
-  const mech = plan.mechanism;
-  const imp = impact.claim;
-  const impPlace = imp.placeId as string;
+  const said = h.predictions.find((p) => p.expect && p.claim.kind === "blood_origin");
+  const claim = said?.claim.kind === "blood_origin" ? said.claim : null;
+  // Место удара — из плана сервера: версия его называет или, если молчит (так часто отвечает ИИ), — по расчёту брызг.
+  const impPlace = plan?.impactPlaceId ?? claim?.placeId ?? null;
+  if (!plan?.mechanism || !victim || !impPlace) return null;
+  // Удар: поза — по высоте головы из плана (сидя, стоя, лёжа). Если механизм версии с ней не сходится (сервер отмечает
+  // это проверкой «Высота головы при ударе»; так бывает у версий ИИ), сцена бьёт в той позе, где голова и была,
+  // а не сажает человека на пол с руками под полом.
+  let mech = plan.mechanism.startsWith("strike") && plan.posture ? STRIKE_AT[plan.posture] ?? plan.mechanism : plan.mechanism;
+  // сидеть можно только на стуле: без стула рядом голова на такой высоте — у стоящего на коленях или лежащего
+  if (mech === "strike_sitting" && plan.headMm?.length === 3 && !chairNear(c, plan.headMm)) {
+    mech = plan.headMm[1] - heightAt(g, plan.headMm[0], plan.headMm[2]) < 900 ? "strike_lying" : "strike_standing";
+  }
+  // фазы плана — для механизма сервера; у другой позы удара свои фазы (длительности — как у расчёта сервера по умолчанию)
+  if (mech !== plan.mechanism) plan = { ...plan, mechanism: mech as EventPlan["mechanism"], phases: SCENE_PHASES[mech] ?? [], curves: {}, params: {} };
+  const named = claim?.placeId === impPlace;
+  const imp = {
+    patternId: claim?.patternId ?? c.patterns.find((p) => p.kind === "impact")?.id ?? "",
+    heightMm: named ? claim.heightMm : null,
+  };
   const anchor = placeCenter(c, impPlace);
   if (!anchor) return null;
-  const band = (imp.heightMm ?? [1000, 1600]) as [number, number];
+  const planY = plan.headMm && plan.headMm.length === 3 ? plan.headMm[1] : null;
+  const band = (imp.heightMm ?? (planY !== null ? [planY - 100, planY + 100] : [1000, 1600])) as [number, number];
 
   // Голова в момент удара: из плана (сервер берёт точку расчёта брызг, если она в зоне версии и на её высоте);
   // без плана с головой — расчёт эксперта в интерфейсе, иначе середина зоны и высоты
@@ -195,7 +219,8 @@ export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<stri
   const atImpact = presence.find((cl) => cl.placeId === impPlace);
   const attackerClaim = atImpact ?? presence[0] ?? null;
   const viaOpening = plan.viaOpeningId ?? null;
-  const hasAttacker = !!attackerClaim || !!viaOpening;
+  // удар — всегда чья-то рука: если версия не называет, чья, бьёт «неизвестный» (входит через дверь или проём)
+  const hasAttacker = !!attackerClaim || !!viaOpening || mech.startsWith("strike");
   const attackerObj = attackerClaim ? c.objects.find((o) => o.id === attackerClaim.objectId) : null;
   const weapon = !!plan.weaponId;
 
@@ -350,6 +375,7 @@ export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<stri
     let pos: Vec3;
     let heading: number;
     let lean = 0;
+    let standRest: Rest | null = null;
     if (sitting) {
       // таз на сиденье, корпус наклонён так, чтобы голова оказалась в точке удара (сустав на 70 мм выше сиденья, до головы 750 мм)
       const seatY = chair ? Math.min(480, chair.maxMm[1] * 0.5) : floorAtHead;
@@ -368,6 +394,20 @@ export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<stri
     } else {
       pos = snapFree(g, [head[0], floorAtHead, head[2]], floorAtHead);
       heading = place(c, g, pos, "standing").heading;
+      // стоя после удара валится вперёд: нужен простор на длину тела — поворачиваем к ближайшей свободной стороне
+      const ahead = (plan.reachMm ?? 1200) + 150;
+      const turn = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI].find((dh) => {
+        const d = dir(heading + dh);
+        return !!lieAlong(g, [pos[0] + d[0] * ahead, floorAtHead, pos[2] + d[1] * ahead], d);
+      });
+      heading += turn ?? 0;
+      // где ляжет — заранее, и стоит он так, чтобы упасть туда без разворота (как «потерял сознание» у падений)
+      const d = dir(heading);
+      const hp: Vec3 = [pos[0] + d[0] * ahead, floorAtHead, pos[2] + d[1] * ahead];
+      standRest = lieAlong(g, hp, d) ?? lieWithHead(g, snapFree(g, hp, floorAtHead));
+      const u = dir(standRest.heading);
+      pos = freeAt(g, along2(along2(standRest.positionMm, u, LIE_HIP), u, -450));
+      heading = standRest.heading;
     }
     const toStart = route(g, start, sitting ? snapFree(g, pos, floorAtHead) : pos);
     const walkS = pathLength(toStart) > 300 ? walkSeconds(g, toStart) : 0;
@@ -414,10 +454,8 @@ export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<stri
       victimSegs.push({ from: strikeStart, to: Infinity, kind: "lie", pos, heading, note: "его бьют" });
       pool = head;
     } else {
-      // голова — на длине тела вперёд (удар сзади), колени подламываются, валится вперёд
-      const reach = plan.reachMm ?? 1200;
-      const headPt: Vec3 = [pos[0] + f[0] * (150 + reach), floorAtHead, pos[2] + f[1] * (150 + reach)];
-      rest = lieAlong(g, headPt, f) ?? lieWithHead(g, snapFree(g, headPt, floorAtHead));
+      // голова — на длине тела вперёд (удар сзади), колени подламываются, валится вперёд: куда — выбрано выше
+      rest = standRest ?? lieWithHead(g, snapFree(g, along2(pos, f, (plan.reachMm ?? 1200) + 150), floorAtHead));
       const spec: FallSpec = { mechanism: "collapse", plan, phases: phaseTimes(plan), end: onGround(endPose(rest, pos, heading, false), pos, heading, floorOf(g)), support: 0, seatY: LIE_Y };
       victimSegs.push({ from: strikeStart, to: T, kind: "stand", pos, heading, note: "его бьют" });
       down = T + fallDuration(plan);
@@ -494,6 +532,8 @@ export function reenact(c: Case, g: NavGrid, h: Hypothesis, origins: Record<stri
     if (last && r[0] <= last[1] + 3) last[1] = Math.max(last[1], r[1]);
     else spans.push([...r]);
   }
+  // момент удара плеер проходит в реальном времени, даже если на сцене больше ничего не движется
+  if (!spans.length) spans.push([T - 3, T + 3]);
   const clock = clockAt(c.startClock, T);
   const what = kind === "push" ? `толчок (${aName})` : kind === "strike" ? `удар${weapon ? " предметом" : ""} (${aName}), ударов: ${plan.blows ?? 2}` : plan.mechanismLabel;
   const places = [head, pool, ...actors.flatMap((a) => a.segments.filter((s) => Number.isFinite(s.from) && s.kind !== "walk").map((s) => s.pos))];
@@ -653,19 +693,39 @@ export function reenactAt(r: Reenactment, g: NavGrid, t: number | null, hTitle: 
     // падение начинается из того, как он шёл или стоял: переход — за первую фазу, но не дольше 0,2 с
     const prev = a.segments[i - 1];
     const blend = seg.kind === "fall" ? Math.min(0.2, seg.fall!.phases[0]?.to ?? 0.2) : BLEND_S;
-    if (prev && Number.isFinite(prev.to) && at - seg.from < blend && UPRIGHT.has(prev.kind) && (UPRIGHT.has(seg.kind) || seg.kind === "fall")) {
+    if (prev && Number.isFinite(prev.to) && at - seg.from < blend) {
       const pf = figureOf(r, g, a, prev, seg.from - 1e-6, hTitle);
       // стык проверяем в начале отрезка: если он уже пошёл (тащит, шагает), переход не обрывается на середине
       const f0 = figureOf(r, g, a, seg, seg.from, hTitle);
-      if (Math.hypot(pf.positionMm[0] - f0.positionMm[0], pf.positionMm[2] - f0.positionMm[2]) < 80) {
-        const w = smooth(0, blend, at - seg.from);
+      const w = smooth(0, blend, at - seg.from);
+      const near = Math.hypot(pf.positionMm[0] - f0.positionMm[0], pf.positionMm[2] - f0.positionMm[2]) < 80;
+      if (near && UPRIGHT.has(prev.kind) && (UPRIGHT.has(seg.kind) || seg.kind === "fall")) {
         f = { ...f, heading: turn(pf.heading, f.heading, w), body: lerpPose(pf.body ?? figurePose(pf), f.body ?? figurePose(f), w) };
+      } else if (!OWN_SEAM.has(seg.kind) && !OWN_SEAM.has(prev.kind) && jump(pf, f0) > 60) {
+        // любой другой стык с разрывом позы (лежал — потащили, ударил — пошёл прочь, шёл — поскользнулся;
+        // так бывает у непривычных версий ИИ): тело переходит из позы в позу, а не прыгает за кадр
+        f = {
+          ...f,
+          positionMm: [0, 1, 2].map((k) => pf.positionMm[k] + (f.positionMm[k] - pf.positionMm[k]) * w) as Vec3,
+          heading: turn(pf.heading, f.heading, w),
+          body: lerpPose(pf.body ?? figurePose(pf), f.body ?? figurePose(f), w),
+        };
       }
     }
     out.push(f);
   }
   // все позы — на пол и ступени
   return out.map((f) => grounded(g, f));
+}
+
+/** Отрезки, у которых стык уже продуман в motion.ts (падение, волочение, скатывание, стаскивание со стула). */
+const OWN_SEAM = new Set<SegKind>(["fall", "drag", "dragged", "slide", "pull", "pulled"] as SegKind[]);
+
+/** Наибольший сдвиг точки тела между двумя фигурами, мм. */
+function jump(a: Figure, b: Figure): number {
+  const pa = bodyPoints(figurePose(a)).map((q) => toWorld(q.p, a.positionMm, a.heading));
+  const pb = bodyPoints(figurePose(b)).map((q) => toWorld(q.p, b.positionMm, b.heading));
+  return Math.max(...pa.map((p, i) => Math.hypot(p[0] - pb[i][0], p[1] - pb[i][1], p[2] - pb[i][2])));
 }
 
 /** Сколько длится переход между отрезками на одном месте, с. */
