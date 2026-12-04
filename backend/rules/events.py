@@ -97,6 +97,28 @@ def _rect_dist(rect: list[float], x: float, z: float) -> float:
     return math.hypot(max(x0 - x, 0.0, x - x1), max(z0 - z, 0.0, z - z1))
 
 
+#: допуск досягаемости, мм: поза в момент удара и место опоры известны не точнее
+REACH_TOL = 200.0
+
+
+def reach_fit(near: float, far: float, reach: list[float] | tuple[float, float], tol: float = REACH_TOL) -> str:
+    """Достаёт ли голова от опоры до точки удара. Опора — место, а не точка: расстояние от near (ближний край)
+    до far (дальний угол). too_far — даже от ближнего края дальше досягаемости; too_near — даже от дальнего угла
+    ближе, чем голова оказывается; fits — ближний край уже в досягаемости; zone — достаёт, если стоял в дальней части."""
+    lo, hi = reach
+    if near > hi + tol:
+        return "too_far"
+    if far < lo - tol:
+        return "too_near"
+    return "fits" if near >= lo - tol else "zone"
+
+
+def _rect_far(rect: list[float], x: float, z: float) -> float:
+    """Расстояние от точки до самого дальнего угла прямоугольника, мм."""
+    x0, z0, x1, z1 = rect
+    return math.hypot(max(abs(x - x0), abs(x - x1)), max(abs(z - z0), abs(z - z1)))
+
+
 def _foot(f) -> list[float]:
     return [f.minMm[0], f.minMm[2], f.maxMm[0], f.maxMm[2]]
 
@@ -461,16 +483,28 @@ def _check_reach(case: Case, mech: str, ev: _Event, plan: dict, origins: dict[st
     rect, what = plan.get("causeRectMm"), plan.get("causeLabel")
     if not rr or not rect:
         return None
+    # опора — место (прямоугольник), а не точка: где именно стоял, неизвестно. Расстояние до точки удара — от
+    # ближайшего края места до дальнего угла; версия достаёт, если этот промежуток пересекает досягаемость головы
     d = _rect_dist(rect, hx, hz)
-    limit = rr[1] + 200
-    nums = {"distanceMm": round(d, 1), "reachMaxMm": round(rr[1], 1)}
-    if d <= limit:
+    far = _rect_far(rect, hx, hz)
+    nums = {"distanceMm": round(d, 1), "distanceMaxMm": round(far, 1), "reachMinMm": round(rr[0], 1), "reachMaxMm": round(rr[1], 1)}
+    mech_l = MECHANISM_LABEL[mech]
+    fit = reach_fit(d, far, rr)
+    if fit == "too_far":
+        return PhysicsCheck(id="reach", label=label, status="contradicted", basis=basis, sourceIds=src, numbers=nums,
+                            reason=f"От «{what}» до точки удара ({whose}) не меньше {_m(d)}, а при механизме «{mech_l}» "
+                                   f"голова оказывается не дальше {_m(rr[1])} от опоры. Удар головы там, где он был, этим падением не объяснить.")
+    if fit == "too_near":
+        return PhysicsCheck(id="reach", label=label, status="contradicted", basis=basis, sourceIds=src, numbers=nums,
+                            reason=f"От «{what}» до точки удара ({whose}) не больше {_m(far)}, а при механизме «{mech_l}» "
+                                   f"голова оказывается дальше — в {_range(*rr)} от опоры. Удар головы там, где он был, этим падением не объяснить.")
+    if fit == "fits":
         return PhysicsCheck(id="reach", label=label, status="supported", basis=basis, sourceIds=src, numbers=nums,
-                            reason=f"От «{what}» до точки удара ({whose}) {_m(d)}: при механизме «{MECHANISM_LABEL[mech]}» "
+                            reason=f"От «{what}» до точки удара ({whose}) {_m(d)}: при механизме «{mech_l}» "
                                    f"голова оказывается в {_range(*rr)} от опоры — достаёт.")
-    return PhysicsCheck(id="reach", label=label, status="contradicted", basis=basis, sourceIds=src, numbers=nums,
-                        reason=f"От «{what}» до точки удара ({whose}) {_m(d)}, а при механизме «{MECHANISM_LABEL[mech]}» "
-                               f"голова оказывается не дальше {_m(rr[1])} от опоры. Удар головы там, где он был, этим падением не объяснить.")
+    return PhysicsCheck(id="reach", label=label, status="supported", basis=basis, sourceIds=src, numbers=nums,
+                        reason=f"От «{what}» до точки удара ({whose}) {_range(d, far)} — смотря где именно стоял. При механизме "
+                               f"«{mech_l}» голова оказывается в {_range(*rr)} от опоры — достаёт, если стоял в дальней части места.")
 
 
 def _check_transport(case: Case, mech: str, ev: _Event, plan: dict, model: ph.FallModel | None) -> PhysicsCheck | None:
@@ -500,9 +534,10 @@ def _check_transport(case: Case, mech: str, ev: _Event, plan: dict, model: ph.Fa
         plan["slideS"] = round(max(0.8, s.duration), 3)
         nums.update(slideMm=round(s.distance * 1000, 1), v0Ms=round(v0, 2))
         if not s.stops:
+            speed = f"{v0:.1f}".replace(".", ",")
             return PhysicsCheck(id="transport", label=label, status="supported", basis="version", sourceIds=src, numbers=nums,
                                 reason=f"Нашли ниже по лестнице, в {_m(d)} от места удара: после падения тело скатывается по ступеням "
-                                       f"(наклон {math.degrees(slope):.0f}°, скорость после удара ~{v0:.1f} м/с) и доезжает до площадки.")
+                                       f"(наклон {math.degrees(slope):.0f}°, скорость после удара ~{speed} м/с) и доезжает до площадки.")
         return PhysicsCheck(id="transport", label=label, status="contradicted", basis="version", sourceIds=src, numbers=nums,
                             reason=f"Нашли ниже по лестнице, в {_m(d)}, но после падения тело остановится через ~{_m(s.distance * 1000)}.")
     if d <= SELF_MOVE:

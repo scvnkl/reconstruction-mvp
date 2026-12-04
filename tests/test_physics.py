@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from backend.experts import physics as ph
-from backend.rules.events import build_report, plan_event, origins_of
+from backend.rules.events import build_report, origins_of, plan_event, reach_fit
 from contracts import Hypothesis, load_case
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -190,6 +190,26 @@ def test_stairs_push_is_physically_possible_but_physics_does_not_decide(stairs_r
     assert all(c.status == "supported" for c in h2.checks)
     t = next(c for c in h2.checks if c.id == "transport")
     assert "скатывается" in t.reason and h2.slideS
+
+
+def test_reach_compares_the_whole_support_zone():
+    # голова падает в 1,9–2,25 м от опоры; опора — место 0,7…3,0 м от точки удара: достаёт из дальней части
+    assert reach_fit(740, 3000, (1910, 2250)) == "zone"
+    assert reach_fit(2000, 3000, (1910, 2250)) == "fits"
+    # даже ближний край дальше досягаемости (стремянка в 3 м, голова не дальше 1,6 м) — противоречие
+    assert reach_fit(3110, 4000, (1200, 1570)) == "too_far"
+    # даже дальний угол ближе, чем голова оказывается при таком падении, — тоже противоречие
+    assert reach_fit(100, 900, (1910, 2250)) == "too_near"
+    # допуск 0,2 м в обе стороны
+    assert reach_fit(1720, 1800, (1910, 2250)) == "fits" and reach_fit(2440, 3000, (1910, 2250)) == "fits"
+    assert reach_fit(1700, 1800, (1910, 2250)) == "zone" and reach_fit(2460, 3000, (1910, 2250)) == "too_far"
+
+
+def test_reach_text_matches_its_numbers(stairs_report):
+    r = next(c for c in stairs_report["H2"].checks if c.id == "reach")
+    n = r.numbers
+    assert n["distanceMm"] < n["reachMinMm"] <= n["distanceMaxMm"]
+    assert "смотря где именно стоял" in r.reason and "в дальней части" in r.reason
 
 
 def test_explicit_mechanism_is_checked_against_scene(lab):
