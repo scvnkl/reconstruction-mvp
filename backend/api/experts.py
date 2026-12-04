@@ -16,14 +16,18 @@ from backend.agents.chem_agent import explain_chem
 from backend.agents.detective_agent import propose_hypotheses
 from backend.agents.llm import LlmUnavailable
 from backend.agents.parser_agent import is_fallback, parse_statement
+from backend.agents.review_agent import review_version
 from backend.agents.runner import Runtime, thread_from_proposal
+from backend.api.analysis import version_reviews
 from backend.api.deps import case_or_404, get_runtime, get_storage, unprocessable
+from backend.api.names import Names
 from backend.experts import bpa, chem
+from backend.rules.events import build_report as physics_report
 from backend.rules.verifier import check_claim
 from backend.storage import Storage
 from contracts import (
     BpaRequest, Case, CaseState, ChemRequest, DetectiveResponse, Draft, ExpertResponse, ParseResponse,
-    PresumptiveResult, Thread,
+    PresumptiveResult, ReviewRequest, Thread, VersionReview,
 )
 
 router = APIRouter(prefix="/api/cases/{case_id}")
@@ -178,20 +182,50 @@ def _contradictions(case: Case, state: CaseState) -> list[dict[str, Any]]:
     return out
 
 
+def _physics_facts(case: Case) -> list[dict[str, Any]]:
+    """Физика по уликам без версий: высота головы в момент удара и механизмы, которые её дают."""
+    return [{"patternId": f.patternId, "text": f.text, "aboveSupportMm": f.aboveSupportMm, "compatible": f.compatible}
+            for f in physics_report(case, []).facts]
+
+
+def _evidence(case: Case, state: CaseState) -> dict[str, Any]:
+    """Улики без версий — один и тот же вход детектива на обоих этапах: предложить версии и сверить версию.
+
+    Версии криминалиста (state.hypotheses) сюда не входят: модель читает их отдельно и только на этапе сверки.
+    """
+    focus = [o.id for o in case.objects if o.kind == "person"] + [s.id for s in case.statements]
+    return ctx.build_context(case, state, focus, depth=DETECTIVE_DEPTH, include_rest=True, results=_expert_results(case),
+                             contradictions=_contradictions(case, state), physics=_physics_facts(case))
+
+
 @router.post("/detective/propose", response_model=DetectiveResponse, response_model_by_alias=True)
 def detective(case_id: str, storage: Storage = Depends(get_storage),
               rt: Runtime = Depends(get_runtime)) -> DetectiveResponse:
-    """Черновик версий и проверок. Версии не сохраняются: принятые эксперт отправляет в PUT hypotheses."""
+    """Этап А: черновик версий и проверок только по уликам. Версии не сохраняются: принятые эксперт отправляет в PUT hypotheses."""
     case, state = _case_state(storage, case_id)
-    focus = [o.id for o in case.objects if o.kind == "person"] + [s.id for s in case.statements]
-    context = ctx.build_context(case, state, focus, depth=DETECTIVE_DEPTH, include_rest=True,
-                                results=_expert_results(case), contradictions=_contradictions(case, state))
     try:
-        out = propose_hypotheses(case, context, rt)
+        out = propose_hypotheses(case, _evidence(case, state), rt)
     except LlmUnavailable as e:
         return DetectiveResponse(llmStatus=_status(e))
     _store_proposals(storage, case, out["proposedThreads"], "detective")
     return DetectiveResponse.model_validate(out)
+
+
+@router.post("/detective/review", response_model=VersionReview, response_model_by_alias=True)
+def detective_review(case_id: str, body: ReviewRequest, storage: Storage = Depends(get_storage),
+                     rt: Runtime = Depends(get_runtime)) -> VersionReview:
+    """Этап Б: сверить версию криминалиста с уликами. Вывод алгоритма есть всегда, мнение ИИ — отдельно и только
+    если модель доступна и страж его принял. Ничего не сохраняет: это подсказка эксперту, а не решение."""
+    case, state = _case_state(storage, case_id)
+    h = next((x for x in state.hypotheses if x.id == body.hypothesisId), None)
+    if h is None:
+        raise HTTPException(404, f"версия {body.hypothesisId} не найдена среди принятых")
+    review = next(r for r in version_reviews(case, state.hypotheses) if r.hypothesisId == h.id)
+    try:
+        out = review_version(case, h, review.server, _evidence(case, state), Names(case).claim, rt)
+    except LlmUnavailable as e:
+        return review.model_copy(update={"llmStatus": _status(e)})
+    return review.model_copy(update=out)
 
 
 def _case_state(storage: Storage, case_id: str) -> tuple[Case, CaseState]:

@@ -94,3 +94,37 @@ def test_examples_without_answers(tmp_path):
     assert c.put(f"/api/cases/{LAB}/hypotheses", json=hyp).status_code == 200
     assert c.put(f"/api/cases/{LAB}/clarifications", json=cl).status_code == 200
     assert c.get("/api/cases/nope/examples/hypotheses").status_code == 404
+
+
+def test_report_has_physics_of_each_version(tmp_path):
+    """Физика события в отчёте: итог по каждой версии, проверки с основанием и то, что говорят улики без версий."""
+    c = client(tmp_path)
+    load_fixtures(c)
+    md = c.get(f"/api/cases/{LAB}/report").text
+    phys = md.split("### Физика события (алгоритм)")[1].split("## 5.")[0]
+    assert "По уликам, без версий:" in phys and "1,13–1,17 м" in phys
+    plans = {p["hypothesisId"]: p for p in c.get(f"/api/cases/{LAB}/physics").json()["plans"]}
+    verdict = {"consistent": "физически возможно", "gaps": "возможно, но не хватает данных", "inconsistent": "физически не согласуется"}
+    for hid, p in plans.items():
+        row = next(x for x in phys.splitlines() if x.startswith(f"| {hid}: "))
+        assert f"**{verdict[p['verdict']]}**" in row, hid
+        for ch in p["checks"]:
+            assert any(x.startswith(f"| {hid} | {ch['label']} |") for x in phys.splitlines()), (hid, ch["id"])
+    # стремянка противоречит уликам по высоте головы и досягаемости — это видно в строке итога
+    h1 = next(x for x in phys.splitlines() if x.startswith("| H1: "))
+    assert "Высота головы при ударе" in h1 and "Досягаемость" in h1
+    assert "по уликам" in phys and "по словам версии" in phys
+
+
+def test_report_has_review_of_each_version(tmp_path):
+    """Сверка версий с уликами в отчёте: слова криминалиста, итог алгоритма и где именно версия расходится с уликами."""
+    c = client(tmp_path)
+    load_fixtures(c)
+    md = c.get(f"/api/cases/{LAB}/report").text
+    rev = md.split("### Сверка версий с уликами (алгоритм)")[1].split("## 5.")[0]
+    words = {"consistent": "согласуется с уликами", "gaps": "не хватает данных", "inconsistent": "не согласуется с уликами"}
+    for r in c.get(f"/api/cases/{LAB}/reviews").json():
+        row = next(x for x in rev.splitlines() if x.startswith(f"| {r['hypothesisId']}: "))
+        assert f"**{words[r['server']['verdict']]}**" in row and f"| {len(r['server']['wrong'])} |" in row
+    assert "полез на стремянку" in rev and "Где версия H1 расходится с уликами:" in rev
+    assert "Где версия H2" not in rev     # у согласующейся версии расхождений нет

@@ -163,6 +163,28 @@
 .ach-hint { margin-top: var(--space-2xs); font-size: var(--text-xs); }
 .ach-detail { display: grid; align-content: start; gap: var(--space-xs); padding: var(--space-sm); border: 1px solid var(--color-ink); background: var(--color-paper-2); font-size: var(--text-sm); }
 .ach-detail h3 { font-size: var(--text-lg); }
+/* Физика события: строка под предсказаниями, отделена чертой; подробности — в той же карточке справа */
+.ach-phys th, .ach-phys td { border-top: 2px solid var(--color-ink); padding-top: var(--space-2xs); }
+.ach-cell--phys { grid-template-columns: 1fr; }
+.ach-cell--inconsistent { background: color-mix(in oklab, var(--color-red) 6%, var(--color-paper)); }
+.ach-facts { margin-top: var(--space-xs); padding: var(--space-2xs) var(--space-xs); border-left: 2px solid var(--color-ink); font-size: var(--text-xs); }
+.ach-facts p { margin: 2px 0 0; }
+.phys-checks { display: grid; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
+.phys-checks li { display: grid; gap: 2px; padding-top: var(--space-2xs); border-top: 1px solid var(--color-line); }
+.phys-checks p { margin: 0; }
+.phys-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-xs); }
+.phys-basis { color: var(--color-muted); font: 400 var(--text-2xs)/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.phys-notes { margin: 0; padding-left: 1.1em; font-size: var(--text-xs); }
+.ach-review th, .ach-review td { padding-top: var(--space-2xs); }
+.rev-narrative { display: grid; gap: 2px; margin: 0; padding: var(--space-2xs) var(--space-xs); border-left: 2px solid var(--color-ink); font-style: italic; }
+.rev-narrative .phys-basis { font-style: normal; }
+.rev-side { display: grid; gap: var(--space-2xs); padding-top: var(--space-xs); border-top: 2px solid var(--color-ink); }
+.rev-side h4 { margin: 0; font-size: var(--text-md); }
+.rev-side h4 .muted { font-weight: 400; }
+.rev-side p { margin: 0; }
+.rev-side details summary { cursor: pointer; font-weight: 600; }
+.rev-title { font-size: var(--text-xs); }
+.rev-meta { font-size: var(--text-2xs); }
 
 /* Что проверить дальше */
 .next { display: grid; gap: var(--space-sm); max-width: 980px; margin: 0; padding-left: 1.4em; }

@@ -7,8 +7,8 @@ import { useScene } from "../state/scene";
 import type { Case, Hypothesis } from "../types/generated";
 import { type NavGrid, heightAt } from "./navigation.ts";
 import { C } from "./palette";
-import { type Figure, personColor, versionFigure } from "./people.ts";
-import { type Reenactment, reenactAt } from "./reenact.ts";
+import { type Figure, grounded, personColor, versionFigure } from "./people.ts";
+import { type Prop, type Reenactment, propsAt, reenactAt } from "./reenact.ts";
 import { poolTexture, roundDropTexture } from "./textures.ts";
 import { Person } from "./Person";
 import type { Vec3 } from "./units.ts";
@@ -76,6 +76,47 @@ function VersionBlood({ r, nav, t }: { r: Reenactment; nav: NavGrid; t: number }
   );
 }
 
+function Ghost({ position, rotation, args }: { position: Vec3; rotation?: Vec3; args: Vec3 }) {
+  return (
+    <mesh position={position} rotation={rotation} renderOrder={10}>
+      <boxGeometry args={args} />
+      <meshStandardMaterial color={C.ghost} transparent opacity={0.45} depthWrite={false} depthTest={false} />
+    </mesh>
+  );
+}
+
+/** Стремянка по версии (призрак): ступени поднимаются к тому, куда он смотрит, сзади — опорные ноги.
+ * Опрокидывается вокруг ребра основания в сторону tipYaw. */
+function VersionLadder({ prop, angle }: { prop: Prop; angle: number }) {
+  const H = prop.heightMm;
+  const steps = Math.max(2, Math.round(H / 220));
+  // ступени — на наклонной стойке от z = −250 (пол) до z = +100 (верх); опоры — до z = +350
+  const front = Math.atan2(350, H);
+  const back = Math.atan2(250, H);
+  const railLen = Math.hypot(350, H);
+  const backLen = Math.hypot(250, H);
+  const pivot = 320;
+  return (
+    <group position={prop.base} rotation={[0, prop.heading + prop.tipYaw, 0]}>
+      <group position={[0, 0, pivot]} rotation={[angle, 0, 0]}>
+        <group position={[0, 0, -pivot]} rotation={[0, -prop.tipYaw, 0]}>
+          {[-200, 200].map((x) => (
+            <group key={x}>
+              <Ghost position={[x, H / 2, -75]} rotation={[front, 0, 0]} args={[40, railLen, 70]} />
+              <Ghost position={[x, H / 2, 225]} rotation={[-back, 0, 0]} args={[35, backLen, 35]} />
+            </group>
+          ))}
+          {Array.from({ length: steps }, (_, i) => {
+            const y = (H * (i + 1)) / (steps + 0.4);
+            return <Ghost key={i} position={[0, y, -250 + (350 * y) / H]} args={[400, 30, 120]} />;
+          })}
+          <Ghost position={[0, H + 15, 120]} args={[460, 30, 260]} />
+        </group>
+      </group>
+    </group>
+  );
+}
+
 export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav: NavGrid; figures: Figure[]; hypotheses: Hypothesis[]; reen: Reenactment | null }) {
   const t = useScene((s) => s.t);
   const hid = useScene((s) => s.selectedHypothesisId);
@@ -84,7 +125,7 @@ export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav:
   const actors = h && reen && t !== null ? reenactAt(reen, nav, t, h.title) : [];
   const ghost = h && !reen ? versionFigure(c, nav, h, t) : null;
   // предполагаемая фигура того же человека не нужна, когда версия показывает его самого
-  const shown = figures.filter((f) => !(f.kind === "assumed" && actors.some((a) => a.objectId === f.objectId)));
+  const shown = figures.filter((f) => !(f.kind === "assumed" && actors.some((a) => a.objectId === f.objectId))).map((f) => grounded(nav, f));
   return (
     <>
       {shown.map((f) => (
@@ -100,6 +141,7 @@ export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav:
         </group>
       ))}
       {reen && h && t !== null && <VersionBlood r={reen} nav={nav} t={t} />}
+      {reen && h && t !== null && propsAt(reen, t).map(({ prop, angle }, i) => <VersionLadder key={i} prop={prop} angle={angle} />)}
       {ghost && (
         <>
           {ghost.route && <Route nav={nav} points={ghost.route} color={C.ghost} xray />}

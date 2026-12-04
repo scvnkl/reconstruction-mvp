@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "ReviewPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sourceIds": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "sourceIds"
+      ],
+      "title": "ReviewPoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Вывод одной стороны сверки. Алгоритм — матрица ACH и физика события; ИИ — его прочтение тех же улик.",
+  "properties": {
+    "verdict": {
+      "description": "consistent — улики согласуются с версией, inconsistent — версия расходится с уликами, gaps — опровержений нет, но и опоры мало",
+      "enum": [
+        "consistent",
+        "inconsistent",
+        "gaps"
+      ],
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "wrong": {
+      "description": "где версия расходится с уликами",
+      "items": {
+        "$ref": "#/$defs/ReviewPoint"
+      },
+      "type": "array"
+    },
+    "supported": {
+      "description": "что в версии подтверждают улики",
+      "items": {
+        "$ref": "#/$defs/ReviewPoint"
+      },
+      "type": "array"
+    },
+    "missing": {
+      "description": "чего не хватает, чтобы решить",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mechanism": {
+      "anyOf": [
+        {
+          "enum": [
+            "trip",
+            "slip",
+            "misstep",
+            "fall_from_height",
+            "push",
+            "collapse",
+            "strike_standing",
+            "strike_sitting",
+            "strike_lying"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "механизм травмы: у алгоритма — механизм версии, у ИИ — тот, на который указывают улики"
+    }
+  },
+  "required": [
+    "verdict",
+    "summary",
+    "wrong",
+    "supported",
+    "missing",
+    "mechanism"
+  ],
+  "title": "ReviewSide",
+  "type": "object"
+}

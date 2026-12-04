@@ -7,6 +7,7 @@
 // Только данные дела и состояния: смена case.json меняет людей без правки кода.
 
 import type { Case, Clarification, Hypothesis, Observation } from "../types/generated";
+import { type BodyPose, figurePose, onGround } from "./body.ts";
 import { placeCenter, placeRect } from "./caseGeometry.ts";
 import { type NavGrid, along, findPath, heightAt, isFree, pathLength, snapFree } from "./navigation.ts";
 import { clockAt, type Vec3 } from "./units.ts";
@@ -14,7 +15,8 @@ import { versionWaypoints, type Waypoint } from "./versions.ts";
 
 export type Pose = "standing" | "sitting" | "lying";
 export type FigureKind = "observed" | "assumed" | "stated" | "version";
-export type ActionKind = "strike" | "push" | "fall_back" | "fall_forward" | "slump" | "drag" | "dragged" | "reach";
+/** Что делает фигура реконструкции: падает, бьёт, её бьют, толкает, стаскивают со стула, тащит, её тащат, скатывается. */
+export type ActionKind = "fall" | "strike" | "struck" | "push" | "pulled" | "drag" | "dragged" | "slide";
 
 export interface Figure {
   key: string;
@@ -33,8 +35,10 @@ export interface Figure {
   note: string;
   /** Сидит на полу (стула рядом нет): ноги вытянуты вперёд. */
   onFloor?: boolean;
-  /** Действие с ходом k ∈ [0, 1] (реконструкция версии): удар, толчок, падение, оседание, волочение. */
+  /** Действие с ходом k ∈ [0, 1] (реконструкция версии): удар, толчок, падение, волочение. */
   action?: { kind: ActionKind; k: number };
+  /** Суставная поза (реконструкция версии): если задана, фигура строится по ней. */
+  body?: BodyPose;
   /** Лежит: наклон тела, рад (голова выше таза — плюс). Сидит: наклон корпуса вперёд, рад. */
   pitch?: number;
   lean?: number;
@@ -220,6 +224,13 @@ export function lyingIn(c: Case, g: NavGrid, placeId: string, origins: Record<st
   const origin = originInPlace(c, placeId, origins);
   const low = origin && origin[1] - heightAt(g, origin[0], origin[2]) < 600 ? origin : null;
   return lieWithHead(g, low ?? snapFree(g, anchor, anchor[1]));
+}
+
+/** Фигура, поставленная на пол и ступени: нога над ступенью выше сгибается в колене, рука или нога лежащего,
+ * ушедшая в ступень, ложится на неё. Стоящий и идущий не поднимаются целиком (опора — ступни), лежащий — да. */
+export function grounded(g: NavGrid, f: Figure): Figure {
+  const body = onGround(figurePose(f), f.positionMm, f.heading, (x, z) => heightAt(g, x, z), f.pose === "lying" ? 1 : 0);
+  return { ...f, body };
 }
 
 export function figuresAt(

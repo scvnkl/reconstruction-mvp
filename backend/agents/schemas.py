@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from contracts.models import ClaimDraft, DraftClaim, Finding, ThreadProposal, Unresolved
+from contracts.models import ClaimDraft, DraftClaim, Finding, Mechanism, ThreadProposal, Unresolved
 
 
 class _Loose(BaseModel):
@@ -39,6 +39,7 @@ class ModelHypothesis(_Loose):
     id: str
     title: str
     category: Literal["accident", "crime", "other"]
+    mechanism: Mechanism | None = None
     predictions: list[ModelPrediction] = Field(default_factory=list)
 
 
@@ -57,6 +58,22 @@ class DetectiveModelOutput(_Loose):
     hypotheses: list[ModelHypothesis] = Field(default_factory=list)
     checks: list[ModelCheck] = Field(default_factory=list)
     proposedThreads: list[ThreadProposal] = Field(default_factory=list)
+
+
+class ModelPoint(_Loose):
+    text: str
+    citations: list[str] = Field(default_factory=list)
+
+
+class ReviewModelOutput(_Loose):
+    """Сверка версии криминалиста с уликами: вердикт, где версия расходится с уликами, что подтверждено, чего не хватает."""
+
+    verdict: Literal["consistent", "inconsistent", "gaps"]
+    summary: str
+    wrong: list[ModelPoint] = Field(default_factory=list)
+    supported: list[ModelPoint] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    mechanism: Mechanism | None = None
 
 
 _DROP = {"discriminator", "title", "pattern", "$schema", "examples"}

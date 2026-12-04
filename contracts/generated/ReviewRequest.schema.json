@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hypothesisId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "hypothesisId"
+  ],
+  "title": "ReviewRequest",
+  "type": "object"
+}

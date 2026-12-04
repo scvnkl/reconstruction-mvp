@@ -37,7 +37,8 @@ class Runtime:
 
 
 # Имя агента в журнале → роль в настройках LLM_<РОЛЬ>_*.
-AGENT_ROLE = {"bpa": "bpa", "chem": "chem", "parser": "parse", "detective": "detective"}
+# Сверка версии с уликами — работа той же роли детектива (одна модель — одна роль).
+AGENT_ROLE = {"bpa": "bpa", "chem": "chem", "parser": "parse", "detective": "detective", "review": "detective"}
 
 
 @dataclass

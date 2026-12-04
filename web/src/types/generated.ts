@@ -53,6 +53,14 @@ export interface NitContracts {
   AchMatrix: AchMatrix;
   RankedCheck: RankedCheck;
   Clarification: Clarification;
+  PhysicsReport: PhysicsReport;
+  EventPlan: EventPlan;
+  PhysicsCheck: PhysicsCheck;
+  PhysicsFact: PhysicsFact;
+  VersionReview: VersionReview;
+  ReviewSide: ReviewSide;
+  ReviewPoint: ReviewPoint;
+  ReviewRequest: ReviewRequest;
   ThreadCreate: ThreadCreate;
   ThreadUpdate: ThreadUpdate;
   BpaRequest: BpaRequest;
@@ -462,6 +470,26 @@ export interface Hypothesis {
   category: ("accident" | "crime" | "other") | null;
   origin: "human" | "ai";
   predictions: Prediction[];
+  /**
+   * как получена травма; не задан — сервер выводит из предсказаний и обстановки
+   */
+  mechanism:
+    | (
+        | "trip"
+        | "slip"
+        | "misstep"
+        | "fall_from_height"
+        | "push"
+        | "collapse"
+        | "strike_standing"
+        | "strike_sitting"
+        | "strike_lying"
+      )
+    | null;
+  /**
+   * версия словами автора (криминалиста): что, по его мнению, произошло
+   */
+  narrative: string | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -1008,6 +1036,240 @@ export interface RankedCheck {
   label: string;
   diagnosticity: number;
   pairs: [string, string][];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PhysicsReport".
+ */
+export interface PhysicsReport {
+  plans: EventPlan[];
+  facts: PhysicsFact[];
+}
+/**
+ * Событие версии с физикой: механизм, причина, фазы, скорости и проверки правдоподобия. Числа считает сервер.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "EventPlan".
+ */
+export interface EventPlan {
+  hypothesisId: string;
+  mechanism:
+    | (
+        | "trip"
+        | "slip"
+        | "misstep"
+        | "fall_from_height"
+        | "push"
+        | "collapse"
+        | "strike_standing"
+        | "strike_sitting"
+        | "strike_lying"
+      )
+    | null;
+  mechanismLabel: string;
+  /**
+   * механизм назван в версии, а не выведен сервером
+   */
+  explicit: boolean;
+  victimId: string | null;
+  attackerId: string | null;
+  viaOpeningId: string | null;
+  weaponId: string | null;
+  impactPlaceId: string | null;
+  /**
+   * голова в момент удара по версии: точка расчёта брызг, если она в зоне версии
+   */
+  headMm: [number, number, number] | null;
+  headFromEvidence: boolean;
+  posture: ("standing" | "sitting" | "lying") | null;
+  /**
+   * мебель или предмет, из-за которого упал: стремянка, ступени, коробка
+   */
+  causeId: string | null;
+  causeLabel: string | null;
+  causeRectMm: [number, number, number, number] | null;
+  /**
+   * высота опоры перед падением (ступенька стремянки), мм
+   */
+  supportMm: number | null;
+  /**
+   * падает назад (навзничь), иначе вперёд
+   */
+  backward: boolean | null;
+  riseMm: number | null;
+  runMm: number | null;
+  phases: PhysicsPhase[];
+  /**
+   * ход поворота тела по фазе (0…1) в равные доли времени
+   */
+  curves: {
+    [k: string]: number[];
+  };
+  /**
+   * числа модели для сцены: углы начала и конца поворота (рад), смещения (мм)
+   */
+  params: {
+    [k: string]: number;
+  };
+  headSpeedMs: number | null;
+  comSpeedMs: number | null;
+  reachMm: number | null;
+  reachRangeMm: [number, number] | null;
+  /**
+   * скатывание или скольжение после удара, с
+   */
+  slideS: number | null;
+  dragS: number | null;
+  dragForceN: number | null;
+  dragPulls: number | null;
+  strikeWindupS: number | null;
+  strikeBlowS: number | null;
+  strikeRecoverS: number | null;
+  blows: number | null;
+  notes: string[];
+  checks: PhysicsCheck[];
+  verdict: "consistent" | "gaps" | "inconsistent";
+  summary: string;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PhysicsPhase".
+ */
+export interface PhysicsPhase {
+  /**
+   * фаза движения: catch, topple, slip, sit_drop, back_fall, climb, reach, lose_balance, flight, whip, shove, stagger, buckle
+   */
+  kind: string;
+  label: string;
+  durationS: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PhysicsCheck".
+ */
+export interface PhysicsCheck {
+  id: "head_height" | "fall_cause" | "reach" | "transport";
+  label: string;
+  status: "supported" | "contradicted" | "unknown";
+  /**
+   * evidence — по уликам (расчёт брызг, наблюдения), version — по утверждениям самой версии
+   */
+  basis: "evidence" | "version";
+  reason: string;
+  sourceIds: string[];
+  numbers: {
+    [k: string]: number;
+  };
+}
+/**
+ * Что физика говорит по уликам без всякой версии: голова в момент удара и какие механизмы так могут.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "PhysicsFact".
+ */
+export interface PhysicsFact {
+  patternId: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  headMm: [number, number, number];
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  heightRangeMm: [number, number];
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  aboveSupportMm: [number, number];
+  compatible: (
+    | "trip"
+    | "slip"
+    | "misstep"
+    | "fall_from_height"
+    | "push"
+    | "collapse"
+    | "strike_standing"
+    | "strike_sitting"
+    | "strike_lying"
+  )[];
+  text: string;
+}
+/**
+ * Сверка одной версии. Ничего не сохраняет в деле: вывод ИИ — предложение для эксперта, не решение.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "VersionReview".
+ */
+export interface VersionReview {
+  hypothesisId: string;
+  title: string;
+  server: ReviewSide;
+  ai: ReviewSide | null;
+  /**
+   * None — ИИ не спрашивали
+   */
+  llmStatus: ("ok" | "off" | "unavailable" | "fallback") | null;
+  llm: LlmInfo | null;
+  guard: GuardInfo | null;
+}
+/**
+ * Вывод одной стороны сверки. Алгоритм — матрица ACH и физика события; ИИ — его прочтение тех же улик.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewSide".
+ */
+export interface ReviewSide {
+  /**
+   * consistent — улики согласуются с версией, inconsistent — версия расходится с уликами, gaps — опровержений нет, но и опоры мало
+   */
+  verdict: "consistent" | "inconsistent" | "gaps";
+  summary: string;
+  /**
+   * где версия расходится с уликами
+   */
+  wrong: ReviewPoint[];
+  /**
+   * что в версии подтверждают улики
+   */
+  supported: ReviewPoint[];
+  /**
+   * чего не хватает, чтобы решить
+   */
+  missing: string[];
+  /**
+   * механизм травмы: у алгоритма — механизм версии, у ИИ — тот, на который указывают улики
+   */
+  mechanism:
+    | (
+        | "trip"
+        | "slip"
+        | "misstep"
+        | "fall_from_height"
+        | "push"
+        | "collapse"
+        | "strike_standing"
+        | "strike_sitting"
+        | "strike_lying"
+      )
+    | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewPoint".
+ */
+export interface ReviewPoint {
+  text: string;
+  sourceIds: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReviewRequest".
+ */
+export interface ReviewRequest {
+  hypothesisId: string;
 }
 /**
  * Нить, которую протянул человек: сразу confirmed.

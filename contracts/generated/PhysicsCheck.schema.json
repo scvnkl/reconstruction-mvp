@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "enum": [
+        "head_height",
+        "fall_cause",
+        "reach",
+        "transport"
+      ],
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "supported",
+        "contradicted",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "basis": {
+      "description": "evidence — по уликам (расчёт брызг, наблюдения), version — по утверждениям самой версии",
+      "enum": [
+        "evidence",
+        "version"
+      ],
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "sourceIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "numbers": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "status",
+    "basis",
+    "reason",
+    "sourceIds",
+    "numbers"
+  ],
+  "title": "PhysicsCheck",
+  "type": "object"
+}

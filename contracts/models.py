@@ -710,12 +710,21 @@ class Prediction(Model):
     citations: list[Id] = Field(default_factory=list)
 
 
+# Как получена травма: механизм падения или удара. Его физику считает сервер (backend/experts/physics.py).
+Mechanism = Literal[
+    "trip", "slip", "misstep", "fall_from_height", "push", "collapse",
+    "strike_standing", "strike_sitting", "strike_lying",
+]
+
+
 class Hypothesis(Model):
     id: Id
     title: str
     category: Literal["accident", "crime", "other"] | None = None
     origin: Literal["human", "ai"] = "human"
     predictions: list[Prediction] = Field(default_factory=list)
+    mechanism: Mechanism | None = Field(default=None, description="как получена травма; не задан — сервер выводит из предсказаний и обстановки")
+    narrative: str | None = Field(default=None, description="версия словами автора (криминалиста): что, по его мнению, произошло")
 
 
 class Check(Model):
@@ -857,6 +866,124 @@ class AchMatrix(Model):
     rows: list[AchRow]
     ranking: list[Id] = Field(description="по возрастанию счёта; первая — «наименее опровергнутая»")
     tie: bool = Field(default=False, description="у первых двух одинаковый счёт: «улики не различают версии»")
+
+
+# ---------------------------------------------------------------------------
+# Физика события версии (задание 14)
+# ---------------------------------------------------------------------------
+
+
+class PhysicsPhase(Model):
+    kind: str = Field(description="фаза движения: catch, topple, slip, sit_drop, back_fall, climb, reach, lose_balance, flight, whip, shove, stagger, buckle")
+    label: str
+    durationS: float = Field(ge=0)
+
+
+class PhysicsCheck(Model):
+    id: Literal["head_height", "fall_cause", "reach", "transport"]
+    label: str
+    status: Literal["supported", "contradicted", "unknown"]
+    basis: Literal["evidence", "version"] = Field(description="evidence — по уликам (расчёт брызг, наблюдения), version — по утверждениям самой версии")
+    reason: str
+    sourceIds: list[Id] = Field(default_factory=list)
+    numbers: dict[str, float] = Field(default_factory=dict)
+
+
+class EventPlan(Model):
+    """Событие версии с физикой: механизм, причина, фазы, скорости и проверки правдоподобия. Числа считает сервер."""
+
+    hypothesisId: Id
+    mechanism: Mechanism | None
+    mechanismLabel: str
+    explicit: bool = Field(description="механизм назван в версии, а не выведен сервером")
+    victimId: Id | None = None
+    attackerId: Id | None = None
+    viaOpeningId: Id | None = None
+    weaponId: Id | None = None
+    impactPlaceId: Id | None = None
+    headMm: Vec3 | None = Field(default=None, description="голова в момент удара по версии: точка расчёта брызг, если она в зоне версии")
+    headFromEvidence: bool = False
+    posture: Literal["standing", "sitting", "lying"] | None = None
+    causeId: Id | None = Field(default=None, description="мебель или предмет, из-за которого упал: стремянка, ступени, коробка")
+    causeLabel: str | None = None
+    causeRectMm: Rect | None = None
+    supportMm: float | None = Field(default=None, description="высота опоры перед падением (ступенька стремянки), мм")
+    backward: bool | None = Field(default=None, description="падает назад (навзничь), иначе вперёд")
+    riseMm: float | None = None
+    runMm: float | None = None
+    phases: list[PhysicsPhase] = Field(default_factory=list)
+    curves: dict[str, list[float]] = Field(default_factory=dict, description="ход поворота тела по фазе (0…1) в равные доли времени")
+    params: dict[str, float] = Field(default_factory=dict, description="числа модели для сцены: углы начала и конца поворота (рад), смещения (мм)")
+    headSpeedMs: float | None = None
+    comSpeedMs: float | None = None
+    reachMm: float | None = None
+    reachRangeMm: Annotated[list[float], Field(min_length=2, max_length=2)] | None = None
+    slideS: float | None = Field(default=None, description="скатывание или скольжение после удара, с")
+    dragS: float | None = None
+    dragForceN: float | None = None
+    dragPulls: int | None = None
+    strikeWindupS: float | None = None
+    strikeBlowS: float | None = None
+    strikeRecoverS: float | None = None
+    blows: int | None = None
+    notes: list[str] = Field(default_factory=list)
+    checks: list[PhysicsCheck] = Field(default_factory=list)
+    verdict: Literal["consistent", "gaps", "inconsistent"]
+    summary: str
+
+
+class PhysicsFact(Model):
+    """Что физика говорит по уликам без всякой версии: голова в момент удара и какие механизмы так могут."""
+
+    patternId: Id
+    headMm: Vec3
+    heightRangeMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+    aboveSupportMm: Annotated[list[float], Field(min_length=2, max_length=2)]
+    compatible: list[Mechanism]
+    text: str
+
+
+class PhysicsReport(Model):
+    plans: list[EventPlan] = Field(default_factory=list)
+    facts: list[PhysicsFact] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Сверка версии криминалиста с уликами (задание 14): алгоритм и ИИ — отдельно
+# ---------------------------------------------------------------------------
+
+
+class ReviewPoint(Model):
+    text: str = Field(min_length=1)
+    sourceIds: list[Id] = Field(default_factory=list)
+
+
+class ReviewSide(Model):
+    """Вывод одной стороны сверки. Алгоритм — матрица ACH и физика события; ИИ — его прочтение тех же улик."""
+
+    verdict: Literal["consistent", "inconsistent", "gaps"] = Field(
+        description="consistent — улики согласуются с версией, inconsistent — версия расходится с уликами, gaps — опровержений нет, но и опоры мало")
+    summary: str
+    wrong: list[ReviewPoint] = Field(default_factory=list, description="где версия расходится с уликами")
+    supported: list[ReviewPoint] = Field(default_factory=list, description="что в версии подтверждают улики")
+    missing: list[str] = Field(default_factory=list, description="чего не хватает, чтобы решить")
+    mechanism: Mechanism | None = Field(default=None, description="механизм травмы: у алгоритма — механизм версии, у ИИ — тот, на который указывают улики")
+
+
+class VersionReview(Model):
+    """Сверка одной версии. Ничего не сохраняет в деле: вывод ИИ — предложение для эксперта, не решение."""
+
+    hypothesisId: Id
+    title: str
+    server: ReviewSide
+    ai: ReviewSide | None = None
+    llmStatus: Literal["ok", "off", "unavailable", "fallback"] | None = Field(default=None, description="None — ИИ не спрашивали")
+    llm: LlmInfo | None = None
+    guard: GuardInfo | None = None
+
+
+class ReviewRequest(Model):
+    hypothesisId: Id
 
 
 class RankedCheck(Model):

@@ -46,6 +46,8 @@ STEPS: list[Step] = [
     Step("Разбор показаний Сомовой", "parse", "POST", "/statements/stmt_somova/parse"),
     Step("Принять уточнения (учебный пример)", None, "PUT", "/clarifications"),
     Step("Детектив: версии и проверки", "detective", "POST", "/detective/propose"),
+    Step("Принять версии (учебный пример)", None, "PUT", "/hypotheses"),
+    Step("Детектив: сверка версии H1 с уликами", "detective", "POST", "/detective/review", {"hypothesisId": "H1"}),
 ]
 
 
@@ -68,6 +70,8 @@ def run_steps(settings: Settings, case_id: str = CASE) -> list[Row]:
         body = step.body
         if step.method == "PUT" and step.path == "/clarifications":
             body = client.get(f"{base}/examples/clarifications").json()
+        if step.method == "PUT" and step.path == "/hypotheses":
+            body = client.get(f"{base}/examples/hypotheses").json()
         started = time.perf_counter()
         r = client.request(step.method, base + step.path, json=body)
         ms = int((time.perf_counter() - started) * 1000)

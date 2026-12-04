@@ -46,7 +46,7 @@ def test_warm_then_replay_from_cache(env: Path, monkeypatch: pytest.MonkeyPatch)
     calls.clear()
     # Детективу пустого ответа мало (нужно ≥ 3 версий): страж его отклонит, и прогрев честно не «зелёный».
     assert warm_cache.main(["--var", str(env)]) == 1
-    assert {r.model for r in calls} == {"test-model"} and len(calls) >= 8
+    assert {r.model for r in calls} == {"test-model"} and len(calls) >= 9
     cached = list((env / "cache" / "llm").glob("*.json"))
     assert len(cached) == len(calls)
     assert not (env / "lab-305" / "state.json").exists(), "прогрев не трогает состояние дела показа"
@@ -56,7 +56,7 @@ def test_warm_then_replay_from_cache(env: Path, monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(llm_mod, "http_transport", boom)
     rows = demo_scenario.run_steps(replace(Settings.from_env(), llm_mode="cache", var_dir=env / "replay"), "lab-305")
-    assert [r.llm_status for r in rows if r.step.role] == ["unavailable"] * 8, "в пустом var/replay кэша нет"
+    assert [r.llm_status for r in rows if r.step.role] == ["unavailable"] * 9, "в пустом var/replay кэша нет"
     demo_scenario.copy_cache(env, env / "replay2")
     rows = demo_scenario.run_steps(replace(Settings.from_env(), llm_mode="cache", var_dir=env / "replay2"), "lab-305")
     assert [r.llm_status for r in rows] == [r.llm_status for r in warmed], "из кэша — те же ответы, что при прогреве"
@@ -69,7 +69,7 @@ def test_demo_check_reports_missing_cache_as_failure(env: Path, monkeypatch: pyt
     code = demo_check.main(["--mode", "cache", "--port", "1"])
     out = capsys.readouterr().out
     assert code == 1
-    assert "кэш ответов ИИ: найдено 0 из 8" in out and "не нужна" in out
+    assert "кэш ответов ИИ: найдено 0 из 9" in out and "не нужна" in out
     assert "дело lab-305: файл проверен" in out
 
 
@@ -78,5 +78,5 @@ def test_demo_check_off_mode_needs_no_model(env: Path, monkeypatch: pytest.Monke
     code = demo_check.main(["--mode", "off", "--port", "1"])
     out = capsys.readouterr().out
     assert "ИИ выключен" in out
-    assert "найдено 0 из 8" in out and " ✗  кэш" not in out  # без ИИ пустой кэш — оговорка, не поломка
+    assert "найдено 0 из 9" in out and " ✗  кэш" not in out  # без ИИ пустой кэш — оговорка, не поломка
     assert code == (1 if " ✗ " in out else 0)

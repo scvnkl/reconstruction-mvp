@@ -80,7 +80,8 @@ def propose_hypotheses(case: Case, context: dict[str, Any], rt: Runtime | None =
                 predictions.append(Prediction(id=f"{hid}p{len(predictions) + 1}", claim=claim, expect=mp.expect,
                                               rationale=mp.rationale, citations=mp.citations))
             counts.append(len(predictions))
-            hypotheses.append(Hypothesis(id=hid, title=mh.title, category=mh.category, origin="ai", predictions=predictions))
+            hypotheses.append(Hypothesis(id=hid, title=mh.title, category=mh.category, origin="ai", predictions=predictions,
+                                         mechanism=mh.mechanism))
 
         errors += check_competition([h.category for h in hypotheses], counts)
 

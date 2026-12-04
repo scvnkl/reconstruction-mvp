@@ -14,14 +14,18 @@ from fastapi.responses import PlainTextResponse
 from backend.agents import audit
 from backend.agents.prompts import PROMPTS_DIR, load_prompt
 from backend.api.deps import case_or_404, get_settings, get_storage
+from backend.api.analysis import version_reviews
 from backend.api.experts import _chem_results
+from backend.api.names import TEST, Names, _num
 from backend.config import Settings
 from backend.experts import bpa
+from backend.experts import physics as ph
 from backend.rules.ach import build_matrix
+from backend.rules.events import build_report as physics_report
 from backend.rules.next_checks import rank_checks
 from backend.rules.verifier import RuleContext, check_claim
 from backend.storage import Storage
-from contracts import Case, CaseState, Result, t_to_clock
+from contracts import Case, CaseState, Result
 
 router = APIRouter(prefix="/api/cases/{case_id}")
 
@@ -34,12 +38,6 @@ STATUS = {
 }
 FINDING = {"fact": "факт", "computed": "вычислено", "hypothesis": "гипотеза", "unknown": "неизвестно"}
 MARK = {"C": "C — согласуется", "I": "I — опровергает", "?": "? — не проверено"}
-TEST = {
-    "kastle_meyer": "Кастле — Майера",
-    "luminol": "люминол",
-    "leucomalachite_green": "лейкомалахитовый зелёный",
-    "tetramethylbenzidine": "тетраметилбензидин",
-}
 PRESUMPTIVE = {"positive": "положительная", "negative": "отрицательная", "inconclusive": "неоднозначная",
                "conflict": "результаты расходятся", "none": "проб нет"}
 VERDICT = {"match": "совпадает", "possible": "возможно", "not_detected": "не обнаружено"}
@@ -56,65 +54,6 @@ EVENT = {
 def _cell(text: Any) -> str:
     """Текст в ячейке таблицы Markdown: без переводов строк и с экранированной чертой."""
     return str(text).replace("\n", " ").replace("|", "\\|")
-
-
-def _num(v: float, digits: int = 0) -> str:
-    s = f"{v:,.{digits}f}".replace(",", "\u00a0").replace(".", ",")
-    return s.replace("-", "−")
-
-
-class Names:
-    def __init__(self, case: Case):
-        self.case = case
-        self.by_id: dict[str, Any] = {k: item for k, (_, item) in case.index().items()}
-
-    def __call__(self, id_: str | None) -> str:
-        if id_ is None:
-            return "—"
-        item = self.by_id.get(id_)
-        label = getattr(item, "label", None) or getattr(item, "title", None)
-        return label.split(",")[0].strip() if label else id_
-
-    def clock(self, t: int | float) -> str:
-        try:
-            return t_to_clock(self.case, int(t))
-        except ValueError:
-            return f"{int(t)} с"
-
-    def sources(self, ids: list[str]) -> str:
-        """Материалы со ссылкой на оригинал: из отчёта до файла — один клик."""
-        out = []
-        for i in dict.fromkeys(ids):
-            s = self.by_id.get(i)
-            asset = getattr(s, "asset", None)
-            name = f"{self(i)} (`{i}`)"
-            out.append(f"[{name}](/api/cases/{self.case.id}/media/{asset})" if asset else name)
-        return ", ".join(out) if out else "—"
-
-    def claim(self, c: Any) -> str:
-        n = self
-        k = c.kind
-        if k == "at":
-            return f"{n(c.objectId)}: {n(c.placeId)} в {n.clock(c.t)}"
-        if k == "throughout":
-            return f"{n(c.objectId)}: всё время {n.clock(c.from_)}–{n.clock(c.to)} — {n(c.placeId)}"
-        if k == "sometime":
-            return f"{n(c.objectId)}: хотя бы раз {n.clock(c.from_)}–{n.clock(c.to)} — {n(c.placeId)}"
-        if k == "no_entry":
-            return f"{n(c.checkpointId)}: никто не вошёл {n.clock(c.from_)}–{n.clock(c.to)}"
-        if k == "clearance":
-            cond = "условия подтверждены" if c.conditionsConfirmed else "условия не подтверждены"
-            return f"{n(c.configId)} проходит через {n(c.openingId)} ({cond})"
-        if k == "blood_origin":
-            where = f" в зоне «{n(c.placeId)}»" if c.placeId else ""
-            return f"{n(c.patternId)}: источник{where} на высоте {_num(c.heightMm[0])}–{_num(c.heightMm[1])} мм"
-        if k == "drip_direction":
-            return f"{n(c.patternId)}: след ведёт из зоны «{n(c.fromPlaceId)}» в зону «{n(c.toPlaceId)}»"
-        if k == "substance_present":
-            return f"{n(c.sampleId)}: есть вещество {c.substanceId}"
-        if k == "presumptive_test":
-            return f"{n(c.sampleId)}: проба {TEST.get(c.test, c.test)} положительная"
-        return k
 
 
 # --- разделы ---------------------------------------------------------------------------
@@ -276,6 +215,59 @@ def _ach_section(case: Case, state: CaseState, n: Names, rules: RuleContext) -> 
     return out + [""]
 
 
+PHYS_VERDICT = {"consistent": "физически возможно", "gaps": "возможно, но не хватает данных", "inconsistent": "физически не согласуется"}
+PHYS_BASIS = {"evidence": "по уликам", "version": "по словам версии"}
+
+
+def _physics_section(case: Case, state: CaseState, n: Names) -> list[str]:
+    """Физика события каждой версии: механизм, проверки правдоподобия и что говорят улики без всякой версии."""
+    out = ["### Физика события (алгоритм)", ""]
+    rep = physics_report(case, state.hypotheses)
+    if rep.facts:
+        out += ["По уликам, без версий:", ""]
+        out += [f"- {f.text}" for f in rep.facts]
+        out.append("")
+    if not rep.plans:
+        return out
+    hyp = {h.id: h for h in state.hypotheses}
+    out += ["| Версия | Механизм | Итог | Что не сходится или не хватает |", "|---|---|---|---|"]
+    for p in rep.plans:
+        how = p.mechanismLabel + ("" if p.explicit else " (выведен сервером)") if p.mechanism else "не определён"
+        weak = [c.label for c in p.checks if c.status != "supported"]
+        out.append(f"| {p.hypothesisId}: {_cell(hyp[p.hypothesisId].title)} | {_cell(how)} | **{PHYS_VERDICT[p.verdict]}** "
+                   f"| {_cell(', '.join(weak) or '—')} |")
+    out += ["", "| Версия | Проверка | Итог | Основание | Почему | Материалы |", "|---|---|---|---|---|---|"]
+    for p in rep.plans:
+        for c in p.checks:
+            out.append(f"| {p.hypothesisId} | {c.label} | **{STATUS[c.status]}** | {PHYS_BASIS[c.basis]} | {_cell(c.reason)} "
+                       f"| {n.sources(c.sourceIds)} |")
+    out += ["", "«По уликам» — проверено расчётом брызг и наблюдениями; «по словам версии» — версия так утверждает, "
+            f"физика говорит лишь, возможно ли это. Модель тела — средний взрослый ({ph.BODY.mass:.0f} кг, "
+            f"{ph.BODY.stature:.2f} м)".replace(".", ",") + ".", ""]
+    return out
+
+
+REVIEW_VERDICT = {"consistent": "согласуется с уликами", "gaps": "не хватает данных", "inconsistent": "не согласуется с уликами"}
+
+
+def _review_section(case: Case, state: CaseState) -> list[str]:
+    """Итог сверки каждой версии с уликами — алгоритм: матрица и физика вместе. Мнение ИИ сюда не входит: это подсказка."""
+    out = ["### Сверка версий с уликами (алгоритм)", "", "| Версия | Слова криминалиста | Итог | Расхождений |", "|---|---|---|---|"]
+    hyp = {h.id: h for h in state.hypotheses}
+    reviews = version_reviews(case, state.hypotheses)
+    for r in reviews:
+        out.append(f"| {r.hypothesisId}: {_cell(r.title)} | {_cell(hyp[r.hypothesisId].narrative or '—')} "
+                   f"| **{REVIEW_VERDICT[r.server.verdict]}** | {len(r.server.wrong)} |")
+    out.append("")
+    for r in reviews:
+        if r.server.wrong:
+            out += [f"Где версия {r.hypothesisId} расходится с уликами:", ""]
+            out += [f"- {w.text}" for w in r.server.wrong]
+            out.append("")
+    return out + ["«Согласуется» ставится, только если что-то подтверждено материалами, а не словами версии. "
+                  "Мнение ИИ-детектива — в интерфейсе, по кнопке «Спросить ИИ»; в отчёт оно не входит.", ""]
+
+
 def _checks_section(state: CaseState) -> list[str]:
     out = ["## 5. Что проверить дальше", ""]
     ranked = rank_checks(state.hypotheses, state.checks)
@@ -348,6 +340,8 @@ def build_report(case: Case, state: CaseState, settings: Settings, runs: list[di
         *_ai_section(runs, n),
         *_claims_section(case, state, n, rules),
         *_ach_section(case, state, n, rules),
+        *(_physics_section(case, state, n) if state.hypotheses else []),
+        *(_review_section(case, state) if state.hypotheses else []),
         *_checks_section(state),
         *_limits_section(case, limits),
         *_journal_section(settings, runs, events),
