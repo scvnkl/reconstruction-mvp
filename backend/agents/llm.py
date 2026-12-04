@@ -61,6 +61,49 @@ class LlmReply:
 
 Transport = Callable[[LlmRequest], str]
 
+# Временные сбои облака (перегрузка, лимит запросов, обрыв связи) повторяем; ошибки ключа, модели и баланса — нет.
+RETRY_STATUS = (429, 500, 502, 503, 504)
+RETRY_PAUSES_S = (2.0, 5.0)
+RETRY_AFTER_MAX_S = 20.0
+_sleep = time.sleep
+
+
+def _post(url: str, body: dict[str, Any], headers: dict[str, str], timeout: float) -> httpx.Response:
+    """POST с повторами при временных сбоях. Долгий ответ (ReadTimeout) не повторяется: модель уже думала весь таймаут."""
+    for attempt, pause in enumerate((*RETRY_PAUSES_S, None)):
+        try:
+            r = httpx.post(url, json=body, headers=headers, timeout=timeout)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.RemoteProtocolError, httpx.ReadError):
+            if pause is None:
+                raise
+            _sleep(pause)
+            continue
+        if r.status_code not in RETRY_STATUS or pause is None:
+            return r
+        after = r.headers.get("retry-after", "")
+        _sleep(min(float(after), RETRY_AFTER_MAX_S) if after.replace(".", "", 1).isdigit() else pause)
+    raise AssertionError("недостижимо")
+
+
+def explain_status(code: int, text: str) -> str:
+    """Причина отказа сервера модели по-русски: что поправить в .env. Ключ в текст не попадает (его нет в ответе)."""
+    low = text.lower()
+    if code in (401, 403):
+        why = "ключ не принят: проверьте LLM_API_KEY или LLM_<РОЛЬ>_API_KEY и что ключ выпущен для этого адреса"
+    elif code == 402 or any(w in low for w in ("balance", "insufficient", "недостаточно", "баланс")):
+        why = "не хватает денег на балансе аккаунта"
+    elif code in (400, 404) and "model" in low:
+        why = "модель не найдена: проверьте id модели — берите его из каталога (например qwen-3-8-max), а не название со страницы"
+    elif code == 404:
+        why = "неверный адрес: в BASE_URL пишите https://proxy.gen-api.ru/v1, путь /chat/completions адаптер добавит сам"
+    elif code == 429:
+        why = "слишком много запросов: лимит сервиса, повторы не помогли"
+    elif code >= 500:
+        why = "сервер модели временно не отвечает, повторы не помогли"
+    else:
+        why = "сервер отклонил запрос"
+    return f"сервер модели вернул {code}: {why}. Ответ сервера: {text[:200]}"
+
 
 def http_transport(req: LlmRequest) -> str:
     """Один HTTP-запрос к локальному серверу; возвращает текст ответа модели."""
@@ -72,7 +115,7 @@ def http_transport(req: LlmRequest) -> str:
                 "model": req.model, "messages": messages, "stream": False, "format": req.schema,
                 "think": False, "options": {"temperature": 0, "seed": req.seed, "num_ctx": NUM_CTX},
             }
-            r = httpx.post(f"{base}/api/chat", json=body, timeout=req.timeout_s)
+            r = _post(f"{base}/api/chat", body, {}, req.timeout_s)
             r.raise_for_status()
             return r.json()["message"]["content"]
         if req.provider == "openai_compat":
@@ -84,16 +127,16 @@ def http_transport(req: LlmRequest) -> str:
             if _is_dashscope(base):
                 body["enable_thinking"] = False  # гибридные Qwen: без «размышлений», только ответ
             headers = _auth(req.api_key)
-            r = httpx.post(url, json=body, headers=headers, timeout=req.timeout_s)
+            r = _post(url, body, headers, req.timeout_s)
             if r.status_code == 400 and "response_format" in r.text:
                 # Сервер не умеет строгую JSON-схему: просим просто JSON-объект, схема уже есть в системном промпте.
-                r = httpx.post(url, json={**body, "response_format": {"type": "json_object"}}, headers=headers, timeout=req.timeout_s)
+                r = _post(url, {**body, "response_format": {"type": "json_object"}}, headers, req.timeout_s)
             r.raise_for_status()
             return r.json()["choices"][0]["message"]["content"]
     except httpx.TimeoutException as e:
         raise LlmUnavailable(f"модель не ответила за {req.timeout_s:g} с", "unavailable") from e
     except httpx.HTTPStatusError as e:
-        raise LlmUnavailable(f"сервер модели вернул {e.response.status_code}: {e.response.text[:200]}", "unavailable") from e
+        raise LlmUnavailable(explain_status(e.response.status_code, e.response.text), "unavailable") from e
     except httpx.HTTPError as e:
         raise LlmUnavailable(f"сервер модели недоступен ({req.base_url}): {e}", "unavailable") from e
     except (KeyError, IndexError, ValueError) as e:
