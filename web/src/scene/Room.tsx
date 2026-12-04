@@ -4,6 +4,7 @@ import { Edges, Html } from "@react-three/drei";
 import { memo, useMemo } from "react";
 import * as THREE from "three";
 import { sceneIdOf, useScene } from "../state/scene";
+import { AfterFirstFrame } from "./AfterFirstFrame";
 import type { Case } from "../types/generated";
 import { FurnitureModel, ItemModel } from "./models";
 import { C } from "./palette";
@@ -71,9 +72,11 @@ function ScaleL({ w, d }: { w: number; d: number }) {
           <meshStandardMaterial color={p.dark ? C.scaleDark : C.scaleLight} roughness={0.8} />
         </mesh>
       ))}
-      <Html position={[cx + width / 2 + 500, 0, cz + 140]} center className="scene-scale" zIndexRange={[10, 0]}>
-        1 м
-      </Html>
+      <AfterFirstFrame>
+        <Html position={[cx + width / 2 + 500, 0, cz + 140]} center className="scene-scale" zIndexRange={[10, 0]}>
+          1 м
+        </Html>
+      </AfterFirstFrame>
     </group>
   );
 }
@@ -102,9 +105,11 @@ function Zones({ c, roomArea }: { c: Case; roomArea: number }) {
               <Edges color={on ? C.zoneHover : C.zone} />
             </mesh>
             {on && (
-              <Html position={[0, 40, 0]} center className="scene-label">
-                {p.label}
-              </Html>
+              <AfterFirstFrame>
+                <Html position={[0, 40, 0]} center className="scene-label">
+                  {p.label}
+                </Html>
+              </AfterFirstFrame>
             )}
           </group>
         );

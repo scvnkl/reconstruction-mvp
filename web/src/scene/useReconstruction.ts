@@ -8,14 +8,19 @@ import { useScene } from "../state/scene";
 import type { CaseView, PhysicsReport } from "../types/generated";
 import { observationsNear } from "./caseGeometry.ts";
 import { buildNav, type NavGrid } from "./navigation.ts";
-import { assumedWalks, figuresAt, type Figure } from "./people.ts";
-import { reenact, type Reenactment } from "./reenact.ts";
+import { assumedWalks, figuresAt, versionFigure, type Figure } from "./people.ts";
+import { reenact, reenactAt, type Reenactment } from "./reenact.ts";
 import type { Vec3 } from "./units.ts";
 import { useShownTime } from "./useShownTime.ts";
 
 export interface Reconstruction {
   nav: NavGrid;
+  /** Люди по материалам в момент t: наблюдение, переход между наблюдениями, со слов. */
   figures: Figure[];
+  /** Участники события выбранной версии в момент t (реконструкция) — одни и те же для плана и 3D. */
+  actors: Figure[];
+  /** Версия без разыгранного события: одна фигура по точкам версии. */
+  ghost: Figure | null;
   reen: Reenactment | null;
   /** Наблюдения около t, которые в помещении не показать (проходная, коридор). */
   offscene: ReturnType<typeof observationsNear>;
@@ -37,7 +42,7 @@ export function useReconstruction(view: CaseView): Reconstruction {
   // точки происхождения брызг из расчёта эксперта: голова в момент удара и голова лежащего — там
   const origins = useMemo(() => Object.fromEntries(Object.entries(bpa).map(([k, r]) => [k, r.medianMm])) as Record<string, Vec3>, [bpa]);
   const shownT = useShownTime();
-  const figures = useMemo(() => figuresAt(c, nav, shownT, clarifications, origins), [c, nav, shownT, clarifications, origins]);
+  const observed = useMemo(() => figuresAt(c, nav, shownT, clarifications, origins), [c, nav, shownT, clarifications, origins]);
   const offscene = observationsNear(c, t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
   const hyp = hypotheses.find((h) => h.id === hid) ?? null;
@@ -62,6 +67,15 @@ export function useReconstruction(view: CaseView): Reconstruction {
       return null;
     }
   }, [c, nav, hyp, origins, plan]);
+
+  // Участники события версии в момент t. Считаются здесь, а не в слое 3D: план и сцена показывают одних и тех же людей
+  // в одних и тех же точках. Предполагаемая фигура того же человека не нужна, когда версия показывает его самого.
+  const actors = useMemo(() => (hyp && reen && shownT !== null ? reenactAt(reen, nav, shownT, hyp.title) : []), [hyp, reen, nav, shownT]);
+  const ghost = useMemo(() => (hyp && !reen ? versionFigure(c, nav, hyp, shownT) : null), [c, nav, hyp, reen, shownT]);
+  const figures = useMemo(
+    () => (actors.length ? observed.filter((f) => !(f.kind === "assumed" && actors.some((a) => a.objectId === f.objectId))) : observed),
+    [observed, actors],
+  );
 
   // плеер замедляется до реального времени там, где кто-то движется: переходы между наблюдениями и событие версии
   const walks = useMemo(() => assumedWalks(c, nav), [c, nav]);
@@ -98,5 +112,5 @@ export function useReconstruction(view: CaseView): Reconstruction {
     store.setPlaying(true);
   };
 
-  return { nav, figures, reen, offscene, playEvent };
+  return { nav, figures, actors, ghost, reen, offscene, playEvent };
 }

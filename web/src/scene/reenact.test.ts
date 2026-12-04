@@ -245,3 +245,27 @@ test("механизм удара не по высоте головы — сце
   const r = reenact(lab.c, lab.g, h, lab.origins, { ...plan, mechanism: "strike_standing" })!;
   assert.equal(r.mechanism, "strike_sitting"); // голова на высоте сидящего, стул рядом
 });
+
+test("план и сцена: у участника события версии есть короткое действие, у наблюдения — зона", () => {
+  for (const l of [lab, stairs]) {
+    for (const h of l.hyps) {
+      const { r } = l.version(h.id);
+      if (!r) continue;
+      scan(r, l.g, 0.5, (fs) => {
+        for (const f of fs) {
+          assert.equal(f.kind, "version");
+          assert.ok(f.doing && f.doing.length <= 40, `${h.id} ${f.name}: «${f.doing}» — короткая подпись для плана`);
+          assert.ok(!f.doing.includes("по версии"), "подпись без хвоста «по версии …»: вид знания пишет план");
+        }
+      });
+    }
+  }
+  // наблюдение «у рабочего стола»: точное место в зоне неизвестно — план показывает зону
+  const seen = found(lab, 7920, "lebedev");
+  assert.equal(seen.kind, "observed");
+  assert.equal(seen.zone, "lab_desk");
+  // лежит у стремянки: поза — из наблюдения, место — из расчёта брызг, зона — из наблюдения
+  const lying = found(lab, 12000, "lebedev");
+  assert.equal(lying.doing, "лежит");
+  assert.equal(lying.zone, "lab_ladder");
+});

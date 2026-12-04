@@ -19,13 +19,18 @@ export interface ModeStep {
   skipped: string[];
 }
 
+let webgl: boolean | null = null;
+
+/** Умеет ли браузер WebGL. Проверяется один раз: каждая проверка создаёт контекст, а их у страницы немного. */
 export function hasWebGL(): boolean {
+  if (webgl !== null) return webgl;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    webgl = Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
   } catch {
-    return false;
+    webgl = false;
   }
+  return webgl;
 }
 
 /** Цепочка режимов, начиная с заказанного в деле. Режим без файла или без трёх контрольных точек пропускается. */

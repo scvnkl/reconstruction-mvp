@@ -1,33 +1,58 @@
-/* Телетайп агента: лента пишущей машинки на тёмном стекле сцены — моноширинный текст, каретка, рамка из ASCII. */
+/* Лента агента: текст прямо на фоне страницы, как толкование эксперта, — без рамки и заливки.
+   Шапка — роль, что делает модель, время и пометки (кэш, учебный пример). Слева от текста — риска:
+   пунктир, пока это черновик; сплошная, когда страж принял; красная, когда не принял или оборвалось. */
 .tty {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 320px; min-height: 140px;
-  background: var(--color-stage); color: var(--color-stage-ink);
-  border: var(--rule-hair, 1px) solid var(--color-stage-line); border-radius: var(--radius, 2px);
-  font: 400 var(--text-xs)/1.45 var(--font-mono);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; min-height: 0; max-height: 340px;
+  color: var(--color-ink); font: 400 var(--text-sm)/1.55 var(--font-body);
 }
-.tty-head { display: flex; align-items: center; gap: 0; padding: 6px 10px 2px; color: var(--color-stage-muted); white-space: nowrap; overflow: hidden; }
-.tty-rule { flex: 1; min-width: 1ch; height: 1px; margin: 0 2px; border-top: 1px dashed var(--color-stage-line); }
-.tty-body { overflow-y: auto; padding: 4px 10px 8px; scrollbar-width: thin; }
-.tty-line { margin: 0; color: var(--color-stage-muted); }
-.tty-line--ok { color: var(--color-scan); }
-.tty-line--bad { color: #f0a08a; }
-.tty-detail, .tty-think { margin: 2px 0 0 2ch; color: var(--color-stage-muted); }
-.tty-detail summary, .tty-think summary { cursor: pointer; width: max-content; text-decoration: underline dotted; }
-.tty-detail pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; opacity: .8; }
-.tty-think p { margin: 2px 0 0; opacity: .75; font-style: italic; white-space: pre-wrap; word-break: break-word; }
-/* текст ответа: шрифт текста, а не кода — это заключение для человека */
-.tty-read { margin: 8px 0 0; display: grid; gap: 3px; font: 400 var(--text-sm, 14px)/1.45 var(--font-body); }
-.tty-read-line { margin: 0; white-space: pre-wrap; word-break: break-word; }
-.tty-read-line--head { margin-top: 6px; font-weight: 600; color: var(--color-stage-ink); }
-.tty-read-line--head:first-child { margin-top: 0; }
-.tty-read-line--yes, .tty-read-line--no, .tty-read-line--ask { padding-left: 2ch; text-indent: -2ch; color: var(--color-stage-ink); opacity: .9; }
-.tty-read-line--yes::first-letter { color: var(--color-scan); }
-.tty-read-line--no::first-letter { color: #f0a08a; }
-.tty-read-line--ask { color: var(--color-scan); }
-.tty-read-line--wait { color: var(--color-stage-muted); font-style: italic; }
-.tty-caret { margin-left: 1px; animation: tty-blink 1s steps(1) infinite; color: var(--color-scan); }
+.tty-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--text-xs); color: var(--color-muted); }
+.tty-who { color: var(--color-ink); font-size: var(--text-sm); font-weight: 650; }
+.tty-state { display: inline-flex; align-items: baseline; gap: 6px; }
+/* идёт запуск: точка рядом с состоянием */
+.tty[data-status="running"] .tty-state::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-ink); align-self: center;
+  animation: tty-pulse 1.2s ease-in-out infinite;
+}
+.tty[data-status="error"] .tty-state { color: var(--color-red); }
+.tty-time { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tty-meta { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.tty-chip { padding: 0 5px; border: 1px solid var(--color-line-2); color: var(--color-ink); }
+.tty-chip--example { border-color: var(--color-focus); color: var(--color-focus); }
+.tty-model { font-family: var(--font-mono); }
+
+.tty-body {
+  overflow-y: auto; min-height: 2.6em; max-width: 78ch; padding: 0 0 2px 12px;
+  border-left: 2px dashed var(--color-line-2); scrollbar-width: thin; overscroll-behavior: contain;
+}
+.tty[data-draft="ok"] .tty-body { border-left-style: solid; border-left-color: var(--color-ink); }
+.tty[data-draft="bad"] .tty-body, .tty[data-status="error"] .tty-body { border-left-color: var(--color-red); }
+.tty[data-draft="example"] .tty-body { border-left-style: solid; border-left-color: var(--color-focus); }
+.tty-draft { margin: 0 0 4px; font-size: var(--text-xs); color: var(--color-muted); }
+.tty-draft--ok { color: var(--color-success); }
+.tty-draft--bad { color: var(--color-red); }
+.tty-draft--example { color: var(--color-focus); }
+
+.tty-text { display: grid; gap: 3px; }
+.tty-line { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tty-line--head { margin-top: 8px; font-weight: 650; }
+.tty-line--head:first-child { margin-top: 0; }
+.tty-line--yes, .tty-line--no, .tty-line--ask { padding-left: 1.6ch; text-indent: -1.6ch; }
+.tty-mark { display: inline-block; width: 1.6ch; text-indent: 0; font: 700 var(--text-sm)/1 var(--font-mono); }
+.tty-line--yes .tty-mark { color: var(--color-success); }
+.tty-line--no .tty-mark { color: var(--color-red); }
+.tty-line--ask .tty-mark { color: var(--color-focus); }
+.tty-tag { display: inline-block; margin-right: 6px; padding: 0 4px; border: 1px solid var(--color-line-2); color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; text-indent: 0; }
+.tty-line--wait { color: var(--color-muted); font-style: italic; }
+/* курсор активной строки: тонкая каретка; мигает, только пока модель молчит */
+.tty-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.16em; background: var(--color-ink); }
+.tty[data-status="running"]:not([data-typing]) .tty-caret { animation: tty-blink 1s steps(1) infinite; }
+
+.tty-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--text-xs); color: var(--color-muted); }
+.tty-foot b { color: var(--color-ink); font-weight: 600; }
+.tty-foot--error { color: var(--color-red); font-size: var(--text-sm); }
+
 @keyframes tty-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tty-caret { animation: none; } }
-.tty-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border-top: 1px dashed var(--color-stage-line); color: var(--color-stage-ink); }
-.tty-foot b { color: var(--color-scan); font-weight: 500; }
-.tty[data-running="false"] .tty-head { color: var(--color-stage-ink); }
+@keyframes tty-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .tty-caret, .tty[data-status="running"] .tty-state::before { animation: none !important; }
+}

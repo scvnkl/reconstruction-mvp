@@ -111,12 +111,21 @@ span.crumb { color: var(--color-ink); font-weight: 600; }
 .siteplan-zones rect { fill: rgb(242 194 0 / 0.14); stroke: var(--color-ink); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .siteplan-zones text { fill: var(--color-ink); font-family: var(--font-body); font-weight: 600; }
 /* люди в момент t: сплошной контур — по материалам, пунктир — со слов или предположение, красный пунктир — версия */
-.siteplan-person circle { fill: rgb(255 255 255 / 0.9); stroke: var(--color-ink); stroke-width: 2; }
-.siteplan-person text { fill: var(--color-ink); font-family: var(--font-body); font-weight: 600; paint-order: stroke; stroke: #fbfcfb; stroke-width: 0.25em; stroke-linejoin: round; }
+.siteplan-person { --person: #d4c6b0; }
+.siteplan-person circle { fill: color-mix(in srgb, var(--person) 55%, #fff); stroke: var(--color-ink); stroke-width: 2; }
+.siteplan-person text { fill: var(--color-ink); font-family: var(--font-body); paint-order: stroke; stroke: #fbfcfb; stroke-width: 0.28em; stroke-linejoin: round; }
+.siteplan-person-name { font-weight: 650; }
+.siteplan-person-doing { fill: var(--color-muted); font-weight: 500; }
+.siteplan-person--version .siteplan-person-doing { fill: var(--color-red); }
+.siteplan-heading { stroke: var(--color-ink); stroke-width: 2; stroke-linecap: round; }
 .siteplan-person--assumed circle, .siteplan-person--stated circle { stroke-dasharray: 4 3; }
 .siteplan-person--stated circle { stroke: #8a6a12; }
-.siteplan-person--version circle { stroke: var(--color-red); stroke-dasharray: 5 3; }
+.siteplan-person--version circle { stroke: var(--color-red); stroke-dasharray: 5 3; stroke-width: 2.25; }
+.siteplan-person--version .siteplan-heading { stroke: var(--color-red); }
+/* место известно только до зоны: сама зона цветом человека */
+.siteplan-person-zone { fill: color-mix(in srgb, var(--person) 14%, transparent); stroke: color-mix(in srgb, var(--person) 70%, var(--color-ink)); stroke-width: 1; stroke-dasharray: 2 3; }
 .siteplan-route { fill: none; stroke: var(--color-muted); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.siteplan-person--version .siteplan-route { stroke: var(--color-red); opacity: 0.7; }
 .siteplan-dims line { stroke: var(--color-muted); stroke-width: 1; }
 .siteplan-dims text, .siteplan-scale text { fill: var(--color-muted); font-family: var(--font-mono); }
 .siteplan-scale rect { stroke: var(--color-ink); stroke-width: 0; }
@@ -135,6 +144,18 @@ button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale
 .plan-tag[data-focus] { box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 0 0 3px rgb(242 194 0 / 0.35); }
 /* выбранная метка: графитовое кольцо — тот же знак выбора, что в 3D */
 .plan-tag[data-on] { z-index: 2; transform: translate(calc(-50% + var(--dx)), -50%) scale(1.18); box-shadow: 0 0 0 2px #fbfcfb, 0 0 0 4px var(--color-ink); }
+/* «Показать на плане»: выбранная метка дважды расходится кольцом — глаз находит её на листе */
+.plan-tag[data-ping]::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-ink); border-radius: 3px; animation: plan-ping 900ms var(--ease-out) 2 both; pointer-events: none; }
+@keyframes plan-ping { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+/* действие у выбранной метки («Показать в 3D»): справа от номера, не закрывает его */
+.plan-tag-act {
+  --dx: calc(var(--twin, 0) * 28px);
+  position: absolute; z-index: 3; transform: translate(calc(var(--dx) + 22px), -50%);
+  padding: 3px 8px; background: var(--color-sheet); color: var(--color-ink); border: 1px solid var(--color-ink); border-radius: 2px;
+  font: 600 var(--text-xs)/1.2 var(--font-body); white-space: nowrap; pointer-events: auto; cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.plan-tag-act:hover { background: var(--color-ink); color: var(--color-sheet); }
 .siteplan[data-draw] + .plan-tags .plan-tag { animation: plan-pop 360ms var(--ease-out) both; animation-delay: calc(900ms + var(--i, 0) * 70ms); }
 /* легенда плана: только знаки, которые есть на этом чертеже */
 .plan-legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); margin: 0; padding: 4px var(--space-xs); list-style: none; background: rgb(255 255 255 / 0.92); border: 1px solid var(--color-line); color: var(--color-muted); font-size: var(--text-xs); }
@@ -145,6 +166,7 @@ button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale
 .plan-key--zone { width: 18px; height: 12px; background: rgb(242 194 0 / 0.14); border: 1.5px dashed var(--color-ink); }
 .plan-key--observed { border-radius: 50%; border: 2px solid var(--color-ink); background: #fff; }
 .plan-key--assumed { border-radius: 50%; border: 2px dashed var(--color-ink); background: #fff; }
+.plan-key--version { border-radius: 50%; border: 2px dashed var(--color-red); background: #fff; }
 .site-hint { color: var(--color-muted); font-size: var(--text-sm); margin-top: calc(-1 * var(--space-xs)); }
 @keyframes plan-draw { from { stroke-dashoffset: 1; fill-opacity: 0; } }
 @keyframes plan-fade { from { opacity: 0; } }
@@ -184,5 +206,5 @@ button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale
 @keyframes scene-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .siteplan-walls, .siteplan-furniture rect, .siteplan-stains circle, .plan-tag { animation: none !important; transition: none; }
+  .siteplan-walls, .siteplan-furniture rect, .siteplan-stains circle, .plan-tag, .plan-tag::after { animation: none !important; transition: none; }
 }

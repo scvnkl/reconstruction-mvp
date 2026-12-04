@@ -59,30 +59,43 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Запрос отменён (повторный запуск, другое дело, ушли из раздела): это не ошибка, показывать нечего. */
+export const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+
 /**
  * Потоковый вызов агента: события (этапы, текст модели, решение стража) уходят в onEvent по мере прихода,
  * итог — как у обычного метода. Сервер без потокового метода (старый) — обычный запрос, текст придёт разом.
+ * signal отменяет запрос: после отмены onEvent не вызывается ни разу — поздний кусочек старого ответа
+ * не попадает в ленту нового запуска.
  */
-async function stream<T>(path: string, body: unknown, onEvent: (e: AgentEvent) => void, fallback: () => Promise<T>): Promise<T> {
+async function stream<T>(path: string, body: unknown, onEvent: (e: AgentEvent) => void, fallback: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const res = await fetch(BASE + path + "/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
   if (res.status === 404 || res.status === 405 || !res.body) return fallback();
   if (!res.ok) throw new ApiError(res.status, res.statusText);
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const stop = () => void reader.cancel().catch(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
   let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    const parsed = parseSse(buffer + value);
-    buffer = parsed.rest;
-    for (const ev of parsed.events) {
-      if (ev.type === "result") return ev.data as T;
-      if (ev.type === "error") throw new ApiError(ev.status ?? 500, ev.detail ?? "ошибка сервера");
-      onEvent(ev);
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      signal?.throwIfAborted();
+      if (done) break;
+      const parsed = parseSse(buffer + value);
+      buffer = parsed.rest;
+      for (const ev of parsed.events) {
+        if (ev.type === "result") return ev.data as T;
+        if (ev.type === "error") throw new ApiError(ev.status ?? 500, ev.detail ?? "ошибка сервера");
+        onEvent(ev);
+      }
     }
+  } finally {
+    signal?.removeEventListener("abort", stop);
   }
   throw new ApiError(502, "поток оборвался до итога");
 }
@@ -92,8 +105,8 @@ const reportPath = (id: string) => `/cases/${encodeURIComponent(id)}/report`;
 export const reportUrl = (id: string) => BASE + reportPath(id);
 
 const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
-const post = <T>(path: string, body?: unknown) =>
-  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), signal });
 const put = <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
 export const api = {
@@ -102,18 +115,23 @@ export const api = {
   getCase: (id: string) => request<CaseView>(`/cases/${encodeURIComponent(id)}`),
 
   // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
-  runBpa: (id: string, body: BpaRequest) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body),
-  runChem: (id: string, body: ChemRequest) => post<ExpertResponse>(`${c(id)}/experts/chem`, body),
+  runBpa: (id: string, body: BpaRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body, signal),
+  runChem: (id: string, body: ChemRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/chem`, body, signal),
+  /** То же потоком: толкование эксперта видно по мере генерации, числа алгоритма — в итоге. */
+  runBpaLive: (id: string, body: BpaRequest, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) =>
+    stream<ExpertResponse>(`${c(id)}/experts/bpa`, body, onEvent, () => api.runBpa(id, body, signal), signal),
+  runChemLive: (id: string, body: ChemRequest, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) =>
+    stream<ExpertResponse>(`${c(id)}/experts/chem`, body, onEvent, () => api.runChem(id, body, signal), signal),
   parseStatement: (id: string, statementId: string) =>
     post<ParseResponse>(`${c(id)}/statements/${encodeURIComponent(statementId)}/parse`),
-  proposeHypotheses: (id: string) => post<DetectiveResponse>(`${c(id)}/detective/propose`),
+  proposeHypotheses: (id: string, signal?: AbortSignal) => post<DetectiveResponse>(`${c(id)}/detective/propose`, undefined, signal),
   /** То же потоком: текст модели виден по мере генерации. */
-  proposeHypothesesLive: (id: string, onEvent: (e: AgentEvent) => void) =>
-    stream<DetectiveResponse>(`${c(id)}/detective/propose`, undefined, onEvent, () => api.proposeHypotheses(id)),
+  proposeHypothesesLive: (id: string, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) =>
+    stream<DetectiveResponse>(`${c(id)}/detective/propose`, undefined, onEvent, () => api.proposeHypotheses(id, signal), signal),
   // Сверка версии с уликами: вывод алгоритма есть всегда, мнение ИИ — отдельно и только если модель доступна
-  reviewVersion: (id: string, hypothesisId: string) => post<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }),
-  reviewVersionLive: (id: string, hypothesisId: string, onEvent: (e: AgentEvent) => void) =>
-    stream<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }, onEvent, () => api.reviewVersion(id, hypothesisId)),
+  reviewVersion: (id: string, hypothesisId: string, signal?: AbortSignal) => post<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }, signal),
+  reviewVersionLive: (id: string, hypothesisId: string, onEvent: (e: AgentEvent) => void, signal?: AbortSignal) =>
+    stream<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }, onEvent, () => api.reviewVersion(id, hypothesisId, signal), signal),
   /** Ошибка интерфейса — в журнал сервера (var/logs/nit.log). Сама отправка ошибок не порождает. */
   reportError: (r: ClientErrorReport) =>
     fetch(BASE + "/logs/client", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r), keepalive: true })

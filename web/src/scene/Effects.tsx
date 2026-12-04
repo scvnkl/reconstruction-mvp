@@ -8,6 +8,7 @@ import type { Case, Thread } from "../types/generated";
 import { confirmedThreads, positionOf } from "./caseGeometry.ts";
 import { LOW_FPS, LOW_FPS_SECONDS } from "./modes";
 import { C } from "./palette";
+import { entryPending } from "./entry.ts";
 
 const SWEEP_S = 1.6;
 
@@ -19,7 +20,8 @@ export function ScanSweep({ c }: { c: Case }) {
   useFrame(({ clock }) => {
     const m = ref.current;
     if (!m) return;
-    if (start.current === null) start.current = clock.elapsedTime;
+    // при входе с плана сканирование не идёт: кадр сверху должен совпасть с планом, без лишнего света
+    if (start.current === null) start.current = entryPending() ? -Infinity : clock.elapsedTime;
     const k = (clock.elapsedTime - start.current) / SWEEP_S;
     m.visible = k < 1;
     m.position.x = k * w;
