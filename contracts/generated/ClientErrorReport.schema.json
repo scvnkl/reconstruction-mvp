@@ -1,0 +1,67 @@
+{
+  "additionalProperties": false,
+  "description": "Ошибка интерфейса для журнала сервера. Без личных данных и ключей: сообщение, стек, где случилось.",
+  "properties": {
+    "message": {
+      "maxLength": 2000,
+      "type": "string"
+    },
+    "stack": {
+      "anyOf": [
+        {
+          "maxLength": 8000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "where": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "панель или источник: scene, matrix, window, api…"
+    },
+    "caseId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "url": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "message",
+    "stack",
+    "where",
+    "caseId",
+    "url"
+  ],
+  "title": "ClientErrorReport",
+  "type": "object"
+}

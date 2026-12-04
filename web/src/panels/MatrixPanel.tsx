@@ -9,6 +9,9 @@ import type {
 import { describeClaim, MARK, MECHANISM, num, PHYS_BASIS, PHYS_VERDICT, RESULT, REVIEW_VERDICT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
+import { blankMatrix } from "../ui/blankMatrix.ts";
+import { byVersionId } from "../ui/order.ts";
+import { type Tape, Teletype, useTape } from "../ui/Teletype";
 
 interface Line {
   key: string;
@@ -23,6 +26,10 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   const [reviews, setReviews] = useState<VersionReview[] | null>(null);
   // ответы ИИ на «сверить версию»: по версии, пока версии не поменялись
   const [asked, setAsked] = useState<Record<string, VersionReview | "busy" | Error>>({});
+  // лента детектива: показываем, пока он пишет, и оставляем после итога, пока эксперт её не закроет
+  const live = useTape();
+  const [tapeShown, setTapeShown] = useState(false);
+  const reviewTape = useTape();
   const [pick, setPick] = useState<{ line: string; h: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -40,7 +47,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   }, [c.id, state.hypotheses]);
 
   const hyp = useMemo(() => new Map(state.hypotheses.map((h) => [h.id, h])), [state.hypotheses]);
-  const order = ach?.ranking ?? state.hypotheses.map((h) => h.id);
+  // столбцы — по номеру версии (H1, H2, …), чтобы версия не прыгала между столбцами; место по счёту — внизу столбца
+  const order = useMemo(() => byVersionId(state.hypotheses.map((h) => h.id)), [state.hypotheses]);
+  const place = useMemo(() => new Map((ach?.ranking ?? []).map((id, i) => [id, i + 1])), [ach]);
   const lines = useMemo(() => (ach ? buildLines(c, state.hypotheses, ach) : []), [c, state.hypotheses, ach]);
   const best = ach && !ach.tie ? ach.ranking[0] : null;
 
@@ -53,8 +62,10 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     setBusy(true);
     setNote(null);
     setError(null);
+    live.reset();
+    setTapeShown(true);
     try {
-      const r = await api.proposeHypotheses(c.id);
+      const r = await api.proposeHypothesesLive(c.id, live.onEvent);
       if (r.llmStatus !== "ok" || !r.hypotheses.length) {
         setNote("ИИ недоступен — ручной режим. Версии вносит эксперт; для показа можно загрузить учебный пример.");
       } else {
@@ -93,6 +104,11 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
         </button>
       )}
       {note && <span className="xp-llm xp-llm--manual">{note}</span>}
+      {tapeShown && !busy && (
+        <button type="button" className="btn btn--quiet" onClick={() => setTapeShown(false)} data-testid="teletype-close">
+          Скрыть ленту
+        </button>
+      )}
       {error && (
         <span className="panel-error" role="alert">
           {error}
@@ -100,12 +116,22 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       )}
     </div>
   );
+  const tapeView = tapeShown && <Teletype tape={live.tape} who="Детектив" running={busy} showTitles />;
 
   if (!state.hypotheses.length)
     return (
       <div className="ach">
         {bar}
-        <p className="panel-empty">Версий пока нет. Детектив обязан предложить не меньше трёх, включая несчастный случай; без модели их вносит эксперт.</p>
+        {tapeView}
+        {!busy && (
+          <figure className="ach-blank" data-testid="ach-blank">
+            <pre aria-hidden="true">{blankMatrix(c)}</pre>
+            <figcaption className="panel-empty">
+              Версий пока нет. Строки бланка — то, чем дело проверит каждую версию. Детектив обязан занять не меньше трёх
+              столбцов, один из них — несчастный случай (НС); без модели версии вносит эксперт.
+            </figcaption>
+          </figure>
+        )}
       </div>
     );
 
@@ -117,8 +143,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
 
   async function askAi(id: string) {
     setAsked((a) => ({ ...a, [id]: "busy" }));
+    reviewTape.reset();
     try {
-      const r = await api.reviewVersion(c.id, id);
+      const r = await api.reviewVersionLive(c.id, id, reviewTape.onEvent);
       setAsked((a) => ({ ...a, [id]: r }));
     } catch (e) {
       setAsked((a) => ({ ...a, [id]: e instanceof Error ? e : new Error(String(e)) }));
@@ -127,6 +154,7 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   return (
     <div className="ach" data-testid="ach">
       {bar}
+      {tapeView}
       <div className="ach-wrap">
         <table className="ach-table">
           <caption className="visually-hidden">Матрица версий: предсказания по строкам, версии по столбцам</caption>
@@ -239,14 +267,14 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
           <tfoot>
             <tr>
               <th scope="row">Несовместимо · счёт</th>
-              {order.map((id, i) => {
+              {order.map((id) => {
                 const row = ach?.rows.find((r) => r.hypothesisId === id);
                 return (
                   <td key={id} className="ach-score" data-testid={`score-${id}`}>
                     <span className="num">
                       {row?.inconsistent ?? "—"} · {row ? num(row.score, 1) : "—"}
                     </span>
-                    <span className="muted"> место {i + 1}</span>
+                    {place.has(id) && <span className="muted"> место {place.get(id)}</span>}
                     {id === best && <span className="ach-best">наименее опровергнутая</span>}
                   </td>
                 );
@@ -267,7 +295,7 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
       </div>
       {pickedPlan && <PhysicsDetail c={c} p={pickedPlan} title={hyp.get(pickedPlan.hypothesisId)?.title} />}
       {pickedReview && (
-        <ReviewDetail c={c} r={pickedReview} h={hyp.get(pickedReview.hypothesisId)} ai={asked[pickedReview.hypothesisId]} onAsk={() => askAi(pickedReview.hypothesisId)} />
+        <ReviewDetail c={c} r={pickedReview} h={hyp.get(pickedReview.hypothesisId)} ai={asked[pickedReview.hypothesisId]} onAsk={() => askAi(pickedReview.hypothesisId)} tape={reviewTape.tape} />
       )}
       {picked && pick && (
         <aside className="ach-detail" aria-live="polite" data-testid="cell-detail">
@@ -340,7 +368,7 @@ function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string 
  * Сверка версии криминалиста с уликами: слева направо — вывод алгоритма (есть всегда) и мнение ИИ (по кнопке).
  * ИИ получает версию и улики раздельно и не может смягчить вывод алгоритма — это проверяет страж на сервере.
  */
-function ReviewDetail({ c, r, h, ai, onAsk }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void }) {
+function ReviewDetail({ c, r, h, ai, onAsk, tape }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void; tape: Tape }) {
   return (
     <aside className="ach-detail rev" aria-live="polite" data-testid="review-detail">
       <h3>{r.hypothesisId} · сверка с уликами</h3>
@@ -364,7 +392,7 @@ function ReviewDetail({ c, r, h, ai, onAsk }: { c: Case; r: VersionReview; h?: H
             </button>
           </>
         )}
-        {ai === "busy" && <p className="muted">Жду детектива…</p>}
+        {ai === "busy" && <Teletype tape={tape} who="Сверка версии" running />}
         {ai instanceof Error && (
           <p className="panel-error" role="alert">
             {ai.message}

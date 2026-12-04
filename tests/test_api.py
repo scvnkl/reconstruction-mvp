@@ -201,9 +201,13 @@ def test_state_write_is_atomic(tmp_path, monkeypatch):
         raise OSError("диск отказал")
 
     monkeypatch.setattr(storage_mod.os, "replace", broken_replace)
-    with pytest.raises(OSError):
-        client.post(f"/api/cases/{LAB}/threads", json={"from": "belov", "to": "stand", "note": "вторая"})
+    r = client.post(f"/api/cases/{LAB}/threads", json={"from": "belov", "to": "stand", "note": "вторая"})
     monkeypatch.undo()
+    # ошибка не роняет сервер: ответ 500 с кодом, стек — в журнале под тем же кодом
+    assert r.status_code == 500 and r.json()["errorId"] in r.json()["detail"]
+    from backend.logs import read_log
+    logged = read_log(tmp_path / "var", error_id=r.json()["errorId"])
+    assert logged and "диск отказал" in logged[0]["trace"]
 
     assert state_file(tmp_path).read_text(encoding="utf-8") == before        # старый файл цел
     assert [p.name for p in state_file(tmp_path).parent.iterdir() if p.name.endswith(".tmp")] == []

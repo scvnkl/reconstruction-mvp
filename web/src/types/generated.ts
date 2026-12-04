@@ -72,6 +72,9 @@ export interface NitContracts {
   DetectiveResponse: DetectiveResponse;
   HypothesesUpdate: HypothesesUpdate;
   RunsResponse: RunsResponse;
+  AgentEvent: AgentEvent;
+  ClientErrorReport: ClientErrorReport;
+  ClientErrorAck: ClientErrorAck;
   Claim: Claim;
   ClaimDraft: ClaimDraft;
 }
@@ -1402,4 +1405,65 @@ export interface RunsResponse {
   events: {
     [k: string]: unknown;
   }[];
+}
+/**
+ * Событие потокового ответа агента (text/event-stream): этап, кусочек текста модели, решение стража, итог, ошибка.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "AgentEvent".
+ */
+export interface AgentEvent {
+  type: "stage" | "delta" | "guard" | "result" | "error";
+  text: string | null;
+  /**
+   * delta: ответ модели или её рассуждение
+   */
+  kind: ("answer" | "think") | null;
+  /**
+   * delta: ответ из кэша, а не живой
+   */
+  cached: boolean | null;
+  attempt: number | null;
+  agent: string | null;
+  model: string | null;
+  passed: boolean | null;
+  errors: string[] | null;
+  /**
+   * result: тело обычного ответа того же метода
+   */
+  data: {
+    [k: string]: unknown;
+  } | null;
+  /**
+   * error: HTTP-код, как у обычного ответа
+   */
+  status: number | null;
+  detail: string | null;
+  /**
+   * error: код записи в журнале var/logs/nit.log
+   */
+  errorId: string | null;
+}
+/**
+ * Ошибка интерфейса для журнала сервера. Без личных данных и ключей: сообщение, стек, где случилось.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClientErrorReport".
+ */
+export interface ClientErrorReport {
+  message: string;
+  stack: string | null;
+  /**
+   * панель или источник: scene, matrix, window, api…
+   */
+  where: string | null;
+  caseId: string | null;
+  url: string | null;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ClientErrorAck".
+ */
+export interface ClientErrorAck {
+  errorId: string;
 }

@@ -9,6 +9,7 @@ import { type NavGrid, heightAt } from "./navigation.ts";
 import { C } from "./palette";
 import { type Figure, grounded, personColor, versionFigure } from "./people.ts";
 import { type Prop, type Reenactment, propsAt, reenactAt } from "./reenact.ts";
+import { useShownTime } from "./useShownTime.ts";
 import { poolTexture, roundDropTexture } from "./textures.ts";
 import { Person } from "./Person";
 import type { Vec3 } from "./units.ts";
@@ -118,7 +119,7 @@ function VersionLadder({ prop, angle }: { prop: Prop; angle: number }) {
 }
 
 export function TimeLayer({ c, nav, figures, hypotheses, reen }: { c: Case; nav: NavGrid; figures: Figure[]; hypotheses: Hypothesis[]; reen: Reenactment | null }) {
-  const t = useScene((s) => s.t);
+  const t = useShownTime();
   const hid = useScene((s) => s.selectedHypothesisId);
   const h = hypotheses.find((x) => x.id === hid);
   // реконструкция события, если версия его описывает; иначе — одна фигура-призрак, как раньше

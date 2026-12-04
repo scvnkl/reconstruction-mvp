@@ -23,6 +23,8 @@ export interface SceneStore {
   playing: boolean;
   /** Отрезки, где в сцене кто-то движется: плеер проходит их в реальном времени, а не 5 мин/с. */
   slowSpans: [number, number][];
+  /** Событие выбранной версии: от первого движения до конца, и момент удара (секунды дела). Под ним — лупа плеера. */
+  versionEvent: { hypothesisId: string; from: number; to: number; impactT: number } | null;
   /** Куда перелететь камере (мм дела): событие версии. n — счётчик, чтобы повторный показ той же точки тоже срабатывал. */
   focus: { at: [number, number, number]; radius: number; from?: [number, number]; n: number } | null;
   select: (id: string | null) => void;
@@ -37,6 +39,7 @@ export interface SceneStore {
   setCinema: (on: boolean) => void;
   setPlaying: (on: boolean) => void;
   setSlowSpans: (spans: [number, number][]) => void;
+  setVersionEvent: (e: SceneStore["versionEvent"]) => void;
   focusOn: (at: [number, number, number], radius?: number, from?: [number, number]) => void;
 }
 
@@ -56,6 +59,7 @@ export const useScene = create<SceneStore>((set) => ({
   cinema: false,
   playing: false,
   slowSpans: [],
+  versionEvent: null,
   focus: null,
   select: (id) => set({ selectedId: id }),
   hover: (id) => set({ hoveredId: id }),
@@ -69,6 +73,7 @@ export const useScene = create<SceneStore>((set) => ({
   setCinema: (on) => set({ cinema: on }),
   setPlaying: (on) => set({ playing: on }),
   setSlowSpans: (spans) => set({ slowSpans: spans }),
+  setVersionEvent: (e) => set({ versionEvent: e }),
   focusOn: (at, radius = 1000, from) => set((s) => ({ focus: { at, radius, from, n: (s.focus?.n ?? 0) + 1 } })),
 }));
 

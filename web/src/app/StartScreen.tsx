@@ -1,7 +1,9 @@
-// Вход в дело: список дел и «Атлас улик» — три учебных ASCII-этюда (не материалы дела).
-import { useRef, useState } from "react";
+// Вход в дело: список дел и «Атлас улик» — три ASCII-этюда по выбранному делу. Выбор в этюде открывает дело
+// там, куда он ведёт: материал на доске, момент на плеере, проба у химика (atlas.ts).
+import { useMemo, useRef, useState } from "react";
 import type { CaseView } from "../types/generated";
 import { AsciiEtude, type AsciiEtudeHandle } from "./AsciiEtude";
+import { type AtlasGo, etudesFor } from "./atlas.ts";
 import { ETUDES } from "./etudes";
 import { plural } from "./ru";
 
@@ -14,16 +16,17 @@ function facts(v: CaseView): string {
   ].join(", ");
 }
 
-function Atlas() {
+function Atlas({ view, onGo }: { view: CaseView | null; onGo: (id: string, g: AtlasGo) => void }) {
+  const etudes = useMemo(() => (view ? etudesFor(view) : ETUDES), [view]);
   const [tab, setTab] = useState(0);
   const [picked, setPicked] = useState<number[]>(ETUDES.map(() => 0));
   const art = useRef<AsciiEtudeHandle>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const etude = ETUDES[tab];
+  const etude = etudes[tab];
   const index = picked[tab];
   const choose = (i: number) => setPicked((p) => p.map((x, j) => (j === tab ? i : x)));
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
-    const n = ETUDES.length;
+    const n = etudes.length;
     const j = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (j < 0) return;
     e.preventDefault();
@@ -37,7 +40,7 @@ function Atlas() {
         Атлас улик
       </h2>
       <div className="atlas-tabs" role="tablist" aria-label="Этюды">
-        {ETUDES.map((e, i) => (
+        {etudes.map((e, i) => (
           <button
             key={e.scene}
             ref={(b) => {
@@ -63,12 +66,12 @@ function Atlas() {
               <span>
                 Табл. 0{tab + 1} / {etude.plate}
               </span>
-              <span className="specimen">Учебный образец</span>
+              <span className="specimen">{view ? `Дело ${view.case.id}` : "Учебный образец"}</span>
             </div>
             <div className="drawing">
               <i className="reg tl" aria-hidden="true" />
               <i className="reg tr" aria-hidden="true" />
-              <AsciiEtude ref={art} scene={etude.scene} index={index} onSelect={choose} />
+              <AsciiEtude ref={art} scene={etude.scene} index={index} onSelect={choose} legends={etude.legends} />
               <i className="reg bl" aria-hidden="true" />
               <i className="reg br" aria-hidden="true" />
             </div>
@@ -118,6 +121,11 @@ function Atlas() {
               {option.noteLabel}
             </p>
             <p className="note">{option.note}</p>
+            {view && option.go && (
+              <button type="button" className="btn atlas-go" onClick={() => onGo(view.case.id, option.go!)} data-testid="atlas-go">
+                {GO_LABEL[option.go.kind]} ↗
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -125,7 +133,12 @@ function Atlas() {
   );
 }
 
-export function StartScreen({ views, error, onOpen }: { views: CaseView[]; error: string | null; onOpen: (id: string) => void }) {
+const GO_LABEL: Record<AtlasGo["kind"], string> = { select: "Открыть в деле", time: "Поставить плеер сюда", tab: "Открыть в деле" };
+
+export function StartScreen({ views, error, onOpen, onAtlas }: { views: CaseView[]; error: string | null; onOpen: (id: string) => void; onAtlas: (id: string, g: AtlasGo) => void }) {
+  // «Атлас» показывает дело, на которое смотрят в списке (наведение, фокус); по умолчанию — первое
+  const [atlasCase, setAtlasCase] = useState<string | null>(null);
+  const atlasView = views.find((v) => v.case.id === atlasCase) ?? views[0] ?? null;
   return (
     <main className="start">
       <div className="intro">
@@ -155,7 +168,15 @@ export function StartScreen({ views, error, onOpen }: { views: CaseView[]; error
           <ul className="case-list">
             {views.map((v, i) => (
               <li key={v.case.id} style={{ "--i": i } as React.CSSProperties} className="settle">
-                <button type="button" className="case-row" onClick={() => onOpen(v.case.id)} data-open-case={v.case.id}>
+                <button
+                  type="button"
+                  className="case-row"
+                  onClick={() => onOpen(v.case.id)}
+                  onMouseEnter={() => setAtlasCase(v.case.id)}
+                  onFocus={() => setAtlasCase(v.case.id)}
+                  aria-current={atlasView?.case.id === v.case.id ? "true" : undefined}
+                  data-open-case={v.case.id}
+                >
                   <span className="case-code label">Дело {v.case.id}</span>
                   <span className="case-title">{v.case.title}</span>
                   <span className="case-summary">{v.case.summary}</span>
@@ -167,7 +188,7 @@ export function StartScreen({ views, error, onOpen }: { views: CaseView[]; error
           </ul>
           {views[0] && <p className="disclaimer">{views[0].case.disclaimer}</p>}
         </section>
-        <Atlas />
+        <Atlas view={atlasView} onGo={onAtlas} />
       </div>
     </main>
   );

@@ -13,8 +13,8 @@ export interface AsciiEtudeHandle {
   pluck: (i: number) => void;
 }
 
-export const AsciiEtude = forwardRef<AsciiEtudeHandle, { scene: EtudeScene; index: number; onSelect: (i: number) => void }>(
-  function AsciiEtude({ scene, index, onSelect }, handle) {
+export const AsciiEtude = forwardRef<AsciiEtudeHandle, { scene: EtudeScene; index: number; onSelect: (i: number) => void; legends?: string[] }>(
+  function AsciiEtude({ scene, index, onSelect, legends }, handle) {
     const host = useRef<HTMLDivElement>(null);
     const el = useRef<NitAsciiElement | null>(null);
     const onSelectRef = useRef(onSelect);
@@ -38,6 +38,11 @@ export const AsciiEtude = forwardRef<AsciiEtudeHandle, { scene: EtudeScene; inde
       el.current?.setAttribute("index", String(index));
       if (el.current?.getAttribute("scene") !== scene) el.current?.setAttribute("scene", scene);
     }, [scene, index]);
+
+    useEffect(() => {
+      if (legends?.length) el.current?.setAttribute("legends", JSON.stringify(legends));
+      else el.current?.removeAttribute("legends");
+    }, [legends]);
 
     useImperativeHandle(handle, () => ({ pluck: (i: number) => el.current?.select(i) }), []);
 

@@ -121,6 +121,15 @@
     "RunsResponse": {
       "$ref": "#/$defs/RunsResponse"
     },
+    "AgentEvent": {
+      "$ref": "#/$defs/AgentEvent"
+    },
+    "ClientErrorReport": {
+      "$ref": "#/$defs/ClientErrorReport"
+    },
+    "ClientErrorAck": {
+      "$ref": "#/$defs/ClientErrorAck"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -168,6 +177,9 @@
     "DetectiveResponse",
     "HypothesesUpdate",
     "RunsResponse",
+    "AgentEvent",
+    "ClientErrorReport",
+    "ClientErrorAck",
     "Claim",
     "ClaimDraft"
   ],
@@ -272,6 +284,184 @@
         "cells"
       ],
       "title": "AchRow",
+      "type": "object"
+    },
+    "AgentEvent": {
+      "additionalProperties": false,
+      "description": "Событие потокового ответа агента (text/event-stream): этап, кусочек текста модели, решение стража, итог, ошибка.",
+      "properties": {
+        "type": {
+          "enum": [
+            "stage",
+            "delta",
+            "guard",
+            "result",
+            "error"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "answer",
+                "think"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "delta: ответ модели или её рассуждение"
+        },
+        "cached": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "delta: ответ из кэша, а не живой"
+        },
+        "attempt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "errors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "data": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "result: тело обычного ответа того же метода"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "error: HTTP-код, как у обычного ответа"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "errorId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "error: код записи в журнале var/logs/nit.log"
+        }
+      },
+      "required": [
+        "type",
+        "text",
+        "kind",
+        "cached",
+        "attempt",
+        "agent",
+        "model",
+        "passed",
+        "errors",
+        "data",
+        "status",
+        "detail",
+        "errorId"
+      ],
+      "title": "AgentEvent",
       "type": "object"
     },
     "AtClaim": {
@@ -1329,6 +1519,86 @@
         "conditionsConfirmed"
       ],
       "title": "ClearanceClaim",
+      "type": "object"
+    },
+    "ClientErrorAck": {
+      "additionalProperties": false,
+      "properties": {
+        "errorId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "errorId"
+      ],
+      "title": "ClientErrorAck",
+      "type": "object"
+    },
+    "ClientErrorReport": {
+      "additionalProperties": false,
+      "description": "Ошибка интерфейса для журнала сервера. Без личных данных и ключей: сообщение, стек, где случилось.",
+      "properties": {
+        "message": {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        "stack": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "where": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "панель или источник: scene, matrix, window, api…"
+        },
+        "caseId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "message",
+        "stack",
+        "where",
+        "caseId",
+        "url"
+      ],
+      "title": "ClientErrorReport",
       "type": "object"
     },
     "Config": {

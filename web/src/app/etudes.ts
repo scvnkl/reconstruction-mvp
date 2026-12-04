@@ -1,5 +1,17 @@
-// Тексты к ASCII-этюдам (комплект «Атлас улик»). Это учебные постановочные рисунки, не материалы дела.
+// Тексты к ASCII-этюдам (комплект «Атлас улик»). ETUDES — запасные учебные тексты, пока дела не загрузились;
+// настоящие этюды собирает из дела atlas.ts, и выбор в них открывает дело в нужном месте.
+import type { AtlasGo } from "./atlas.ts";
+
 export type EtudeScene = "board" | "film" | "scope";
+
+export interface EtudeOption {
+  code: string;
+  label: string;
+  noteLabel: string;
+  note: string;
+  /** Куда ведёт выбор (этюды по делу). */
+  go?: AtlasGo;
+}
 
 export interface Etude {
   scene: EtudeScene;
@@ -11,7 +23,9 @@ export interface Etude {
   title: string;
   description: string;
   gesture: string;
-  options: { code: string; label: string; noteLabel: string; note: string }[];
+  options: EtudeOption[];
+  /** Подписи булавок на рисунке доски. */
+  legends?: string[];
 }
 
 const o = (code: string, label: string, noteLabel: string, note: string) => ({ code, label, noteLabel, note });

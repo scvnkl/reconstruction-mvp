@@ -23,6 +23,9 @@ import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { buildNav } from "./navigation.ts";
 import { assumedWalks, figuresAt } from "./people.ts";
 import { reenact } from "./reenact.ts";
+import { sortVersions } from "../ui/order.ts";
+import { useShownTime } from "./useShownTime.ts";
+import { reportError } from "../app/errors";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
 import { C } from "./palette";
@@ -201,7 +204,8 @@ export function SceneView({ view }: { view: CaseView }) {
   const clarifications = view.state.clarifications;
   // точки происхождения брызг из расчёта эксперта: голова в момент удара и голова лежащего — там
   const origins = useMemo(() => Object.fromEntries(Object.entries(store.bpa).map(([k, r]) => [k, r.medianMm])) as Record<string, Vec3>, [store.bpa]);
-  const figures = useMemo(() => figuresAt(c, nav, store.t, clarifications, origins), [c, nav, store.t, clarifications, origins]);
+  const shownT = useShownTime();
+  const figures = useMemo(() => figuresAt(c, nav, shownT, clarifications, origins), [c, nav, shownT, clarifications, origins]);
   const offscene = observationsNear(c, store.t).filter((o) => !o.positionMm);
   const hypotheses = view.state.hypotheses;
   const hyp = hypotheses.find((h) => h.id === store.selectedHypothesisId) ?? null;
@@ -215,18 +219,40 @@ export function SceneView({ view }: { view: CaseView }) {
     };
   }, [c.id, hypotheses]);
   const plan = physics?.plans.find((p) => p.hypothesisId === hyp?.id) ?? null;
-  const reen = useMemo(() => (hyp ? reenact(c, nav, hyp, origins, plan) : null), [c, nav, hyp, origins, plan]);
+  // реконструкция версии не должна ронять всю сцену: если расчёт упал, сцена показывает наблюдения, ошибка — в журнал
+  const reen = useMemo(() => {
+    if (!hyp) return null;
+    try {
+      return reenact(c, nav, hyp, origins, plan);
+    } catch (e) {
+      void reportError(e, `reenact ${hyp.id}`);
+      return null;
+    }
+  }, [c, nav, hyp, origins, plan]);
   // плеер замедляется до реального времени там, где кто-то движется: переходы между наблюдениями и событие версии
   const walks = useMemo(() => assumedWalks(c, nav), [c, nav]);
   useEffect(() => {
     const spans: [number, number][] = [...walks.map((w) => [w.from - 1, w.to + 1] as [number, number]), ...(reen?.spans ?? [])];
     store.setSlowSpans(spans.sort((a, b) => a[0] - b[0]));
   }, [walks, reen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Другая версия — плеер встаёт в начало её события (чуть раньше первого движения), камера — на место события.
+  // Пересчёт той же версии (пришёл расчёт брызг, обновилась физика) плеер не трогает.
+  const shownEvent = useRef<string | null>(null);
+  useEffect(() => {
+    const ev = reen ? { hypothesisId: reen.hypothesisId, from: eventStart(reen), to: Math.max(...reen.spans.map((s) => s[1]), reen.impactT + 3), impactT: reen.impactT } : null;
+    store.setVersionEvent(ev);
+    if (ev && ev.hypothesisId !== shownEvent.current) {
+      store.setPlaying(false);
+      store.setT(ev.from);
+      store.focusOn(reen!.view.center, reen!.view.radius, reen!.view.from);
+    }
+    shownEvent.current = ev?.hypothesisId ?? null;
+  }, [reen]); // eslint-disable-line react-hooks/exhaustive-deps
   const playEvent = () => {
     if (!reen) return;
     // камера — на всё место события (удар, падение, куда тело попало); время — чуть раньше первого движения
     store.focusOn(reen.view.center, reen.view.radius, reen.view.from);
-    store.setT(Math.max(0, reen.spans[0][0] - 2));
+    store.setT(eventStart(reen));
     store.setPlaying(true);
   };
 
@@ -378,7 +404,7 @@ export function SceneView({ view }: { view: CaseView }) {
             <span>Версия</span>
             <select value={store.selectedHypothesisId ?? ""} onChange={(e) => store.selectHypothesis(e.target.value || null)}>
               <option value="">не показывать</option>
-              {hypotheses.map((h) => (
+              {sortVersions(hypotheses).map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.id}: {h.title}
                 </option>
@@ -412,4 +438,9 @@ export function SceneView({ view }: { view: CaseView }) {
       <SelectedCard view={view} />
     </div>
   );
+}
+
+/** Начало события версии на плеере: за 2 с до первого движения. */
+function eventStart(r: { spans: [number, number][]; impactT: number }): number {
+  return Math.max(0, Math.min(r.impactT, ...r.spans.map((s) => s[0])) - 2);
 }

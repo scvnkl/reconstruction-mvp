@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Generic, TypeVar
 
-from backend.agents import audit
+from backend.agents import audit, progress
 from backend.agents.llm import LlmBadOutput, LlmClient, LlmReply
 from backend.agents.prompts import Prompt
 from backend.config import Settings
@@ -81,6 +81,9 @@ def run_guarded(
             user + "\n\nПредыдущий ответ отклонён проверкой. Исправь эти ошибки и ответь заново, "
             "не добавляя ничего нового:\n- " + "\n- ".join(errors[:10])
         )
+        progress.emit({"type": "stage", "attempt": attempt, "agent": agent, "model": client.model,
+                       "text": f"Модель {client.model} пишет ответ" if attempt == 1 else
+                               "Страж вернул ответ на исправление — модель пишет заново"})
         try:
             reply = client.complete(system, text, schema, prompt.version)
             verdict = validate(reply.data)
@@ -89,6 +92,8 @@ def run_guarded(
             verdict = Verdict(None, [f"ответ не JSON: {e}"])
         last_reply = reply
         ok = verdict.value is not None and not verdict.errors
+        progress.emit({"type": "guard", "attempt": attempt, "passed": ok, "errors": verdict.errors[:5],
+                       "text": "Страж принял ответ" if ok else f"Страж нашёл нарушения: {len(verdict.errors)}"})
         first_rejected = first_rejected or (attempt == 1 and not ok)
         final = ok or attempt == 2
         outcome = "accepted" if ok else ("salvaged" if verdict.salvage is not None else "fallback") if final else "retry"

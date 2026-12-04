@@ -109,3 +109,18 @@
 .tracks-axis span:last-child { transform: translateX(-100%); }
 .tracks-cursor { position: absolute; top: 0; bottom: 16px; z-index: 3; width: 2px; margin-left: -1px; background: var(--color-red); pointer-events: none; }
 .tracks-cursor span { position: absolute; bottom: -16px; left: -18px; padding: 0 3px; background: var(--color-red); color: var(--color-red-ink); font: 400 var(--text-2xs)/14px var(--font-mono); }
+
+/* Событие выбранной версии на общей дорожке: красная скобка над полосой — где оно, даже если длится секунды. */
+.tl-event { position: absolute; top: 12px; height: 14px; margin-left: -2px; border: 2px solid var(--color-thread); border-bottom: 0; pointer-events: none; }
+
+/* Лупа события: те же секунды на всю ширину, шаг 0,02 с. */
+.tl-loupe { display: grid; grid-template-columns: auto 1fr 7.5em; align-items: center; gap: var(--space-sm); }
+.tl-loupe-label { font: 400 var(--text-2xs)/1.5 var(--font-mono); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-thread); }
+.tl-loupe-track { position: relative; height: 18px; margin: 0 6px; border-bottom: var(--rule-hair) solid var(--color-stage-line);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--color-stage-line) calc(10% - 1px) 10%); }
+.tl-loupe-track .tl-range { top: 0; height: 18px; }
+.tl-loupe-impact { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--color-thread); pointer-events: none; }
+.tl-loupe-impact::after { content: "удар"; position: absolute; top: -2px; left: 4px; font: 400 var(--text-2xs)/1 var(--font-mono); color: var(--color-thread); }
+.tl-loupe-clock { font: 500 var(--text-xs)/1 var(--font-mono); color: var(--color-stage-ink); text-align: right; }
+.tl-loupe-clock[data-inside="false"] { color: var(--color-stage-muted); }
+.tl-loupe-cursor { top: -3px; height: 24px; }

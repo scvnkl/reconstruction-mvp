@@ -222,3 +222,26 @@ test("скорость головы при ударе — как в расчёт
     assert.ok(Math.abs(v - plan.headSpeedMs) <= 0.4 * plan.headSpeedMs, `${id}: ${v.toFixed(1)} м/с, сервер ${plan.headSpeedMs} м/с`);
   }
 });
+
+// --- версии ИИ (задание 16): ИИ часто не называет место удара и того, кто бил ---
+
+test("версия без прогноза о брызгах разыгрывается по месту из плана сервера", () => {
+  const { h, plan } = lab.version("H2");
+  const quiet = { ...h, predictions: h.predictions.filter((p: { claim: { kind: string } }) => p.claim.kind !== "blood_origin") };
+  const r = reenact(lab.c, lab.g, quiet, lab.origins, plan);
+  assert.ok(r, "событие есть");
+  assert.ok(r!.spans.length > 0 && r!.actors.length === 2);
+});
+
+test("удар без названного нападающего: бьёт «неизвестный», у плеера есть отрезок события", () => {
+  const { h, plan } = lab.version("H3");
+  const r = reenact(lab.c, lab.g, h, lab.origins, { ...plan, mechanism: "strike_lying", posture: "lying" })!;
+  assert.ok(r.actors.some((a) => a.role === "attacker" && a.name === "неизвестный"), r.actors.map((a) => a.name).join(", "));
+  assert.ok(r.spans.length > 0 && r.spans[0][0] < r.impactT && r.spans[0][1] > r.impactT);
+});
+
+test("механизм удара не по высоте головы — сцена бьёт в той позе, где была голова, а не сажает на пол", () => {
+  const { h, plan } = lab.version("H3");
+  const r = reenact(lab.c, lab.g, h, lab.origins, { ...plan, mechanism: "strike_standing" })!;
+  assert.equal(r.mechanism, "strike_sitting"); // голова на высоте сидящего, стул рядом
+});

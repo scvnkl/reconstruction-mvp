@@ -28,6 +28,7 @@ python -m pytest -q                                     # все тесты Pyth
 python tools/check_case.py cases/lab-305/case.json      # после любой правки данных дела
 uvicorn backend.app:app --reload                        # сервер API на :8000
 python tools/llm_ping.py                                # живая проверка моделей ролей (ключ из .env)
+python tools/logs.py --errors                           # журнал сервера и интерфейса: ошибки с кодами
 cd web && npm install && npm run dev                    # интерфейс на :5173, /api проксируется на :8000
 cd web && npm run build                                 # проверка типов и сборка
 python -m contracts.export && (cd web && npm run gen:types)   # только интегратор, после правки контракта

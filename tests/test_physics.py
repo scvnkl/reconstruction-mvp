@@ -237,3 +237,17 @@ def test_facts_from_evidence_alone(lab, stairs):
 def test_scene_fixture_is_up_to_date():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "physics_fixture.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_version_silent_about_place_gets_scene_place_from_evidence_but_is_judged_by_its_words(lab):
+    """ИИ часто называет механизм, но не место удара. Сцене место нужно: сервер берёт его по расчёту брызг
+    и пишет об этом. Проверки при этом те же, что без места: молчание версии ничего не доказывает."""
+    origins = origins_of(lab)
+    h = Hypothesis(id="H9", title="удар сидящему", origin="ai", mechanism="strike_sitting")
+    p = plan_event(lab, h, origins)
+    assert p.impactPlaceId == "lab_desk" and p.headFromEvidence and p.headMm is not None
+    assert "по расчёту брызг pat_wall_impact" in p.notes[0]
+    bare = plan_event(lab, h, {})          # без расчёта брызг места нет — как раньше
+    assert bare.impactPlaceId is None
+    assert [c.id for c in p.checks] == [c.id for c in plan_event(lab, h, origins).checks]
+    assert all(c.basis == "evidence" for c in p.checks if c.id == "head_height")
