@@ -7,6 +7,7 @@
   result — итог: ровно то тело, что вернул бы обычный метод;
   error  — ошибка с HTTP-кодом и, для 500, кодом записи в журнале.
 Интерфейс показывает текст сразу, а не после минуты ожидания. Сохраняет и решает всё то же, что обычный метод.
+Потоком идут детектив (версии, сверка) и эксперты (брызги, химия): одна лента, один порядок проверки.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from backend.agents.runner import Runtime
 from backend.api import experts
 from backend.api.deps import get_runtime, get_storage
 from backend.storage import Storage
-from contracts import ReviewRequest
+from contracts import BpaRequest, ChemRequest, ReviewRequest
 
 router = APIRouter(prefix="/api/cases/{case_id}")
 
@@ -83,3 +84,17 @@ def review_stream(case_id: str, body: ReviewRequest, storage: Storage = Depends(
                   rt: Runtime = Depends(get_runtime)) -> StreamingResponse:
     """Как POST /detective/review, но потоком."""
     return sse(lambda: experts.detective_review(case_id, body, storage, rt), "review")
+
+
+@router.post("/experts/bpa/stream")
+def bpa_stream(case_id: str, body: BpaRequest, storage: Storage = Depends(get_storage),
+               rt: Runtime = Depends(get_runtime)) -> StreamingResponse:
+    """Как POST /experts/bpa, но потоком: толкование эксперта видно по мере того, как модель его пишет."""
+    return sse(lambda: experts.run_bpa(case_id, body, storage, rt), "bpa")
+
+
+@router.post("/experts/chem/stream")
+def chem_stream(case_id: str, body: ChemRequest, storage: Storage = Depends(get_storage),
+                rt: Runtime = Depends(get_runtime)) -> StreamingResponse:
+    """Как POST /experts/chem, но потоком."""
+    return sse(lambda: experts.run_chem(case_id, body, storage, rt), "chem")
