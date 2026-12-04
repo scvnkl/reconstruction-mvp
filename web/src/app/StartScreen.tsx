@@ -1,15 +1,18 @@
 // Вход в дело (версия «Протокол»): реестр дел и схема места происшествия выбранного дела — чертёж по данным дела.
 // Номер метки на схеме — вход в дело сразу с этой уликой: номер переезжает на план дела, а оттуда — в 3D.
 // Под схемой — с чего начать: три входа из atlas.ts открывают дело там, куда ведут (материал, момент, проба).
+// Ниже показательных — свои дела и «Новое дело из скана» (задание 21): их можно удалить, показательные — нет.
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import type { CaseView } from "../types/generated";
+import type { CaseView, ScanImportResponse } from "../types/generated";
 import { type AtlasGo, etudesFor } from "./atlas.ts";
+import { NewCase } from "./NewCase";
 import { plural } from "./ru";
 import { SitePlan } from "./SitePlan";
 
-function facts(v: CaseView): string {
+function facts(v: CaseView, own = false): string {
   const c = v.case;
+  if (own && c.sources.length === 0) return `комната из скана: ${plural(c.furniture.length, ["предмет", "предмета", "предметов"])}`;
   return [
     plural(c.sources.length, ["материал", "материала", "материалов"]),
     plural(c.stains.length, ["пятно", "пятна", "пятен"]),
@@ -19,13 +22,16 @@ function facts(v: CaseView): string {
 
 /** С чего начать по делу: три входа из «Атласа» (atlas.ts) — где сходится больше всего нитей, самый длинный пропуск, первая проба. */
 function Leads({ view, onGo }: { view: CaseView; onGo: (id: string, g: AtlasGo) => void }) {
+  // у дела из скана ещё нет материалов: подсказки «с чего начать» пустые, их не показываем
+  if (view.case.sources.length === 0) return null;
   const [board, film, scope] = etudesFor(view);
   const gap = film.options.find((o) => o.code === "––") ?? film.options[0];
-  const rows: { what: string; option: (typeof gap) }[] = [
+  const rows = [
     { what: "Больше всего связей", option: board.options[0] },
     { what: "Самый длинный пропуск", option: gap },
     { what: "Пробы для химика", option: scope.options[0] },
-  ];
+  ].filter((r): r is { what: string; option: NonNullable<typeof gap> } => !!r.option);
+  if (rows.length === 0) return null;
   return (
     <dl className="leads">
       {rows.map(({ what, option }) => (
@@ -52,15 +58,55 @@ const GO_LABEL: Record<AtlasGo["kind"], string> = { select: "Показать в
 
 export function StartScreen({
   views,
+  own = new Set<string>(),
   error,
   onOpen,
   onAtlas,
+  onCreated,
+  onDelete,
 }: {
   views: CaseView[];
+  own?: Set<string>;
   error: string | null;
   onOpen: (id: string, sel?: string) => void;
   onAtlas: (id: string, g: AtlasGo) => void;
+  onCreated?: (r: ScanImportResponse) => Promise<void>;
+  onDelete?: (id: string) => Promise<void>;
 }) {
+  // удаление в два нажатия: первое спрашивает, второе удаляет
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const demo = views.filter((v) => !own.has(v.case.id));
+  const mine = views.filter((v) => own.has(v.case.id));
+  const row = (v: CaseView, i: number, isOwn: boolean) => (
+    <li key={v.case.id} style={{ "--i": i } as React.CSSProperties} className="settle">
+      <button
+        type="button"
+        className="case-row"
+        onClick={() => onOpen(v.case.id)}
+        onMouseEnter={() => setAtlasCase(v.case.id)}
+        onFocus={() => setAtlasCase(v.case.id)}
+        aria-current={atlasView?.case.id === v.case.id ? "true" : undefined}
+        data-open-case={v.case.id}
+      >
+        <span className="case-code code">{isOwn ? "Своё дело" : v.case.id.toUpperCase()}</span>
+        <span className="case-title">{v.case.title}</span>
+        <span className="case-summary">{v.case.summary}</span>
+        <span className="case-facts label">{facts(v, isOwn)}</span>
+        <span className="case-open">Открыть дело</span>
+      </button>
+      {isOwn && onDelete && (
+        <button
+          type="button"
+          className="case-delete"
+          data-testid="case-delete"
+          onClick={() => (confirmDel === v.case.id ? void onDelete(v.case.id).then(() => setConfirmDel(null)) : setConfirmDel(v.case.id))}
+          onBlur={() => setConfirmDel((c) => (c === v.case.id ? null : c))}
+        >
+          {confirmDel === v.case.id ? "Удалить насовсем?" : "Удалить дело"}
+        </button>
+      )}
+    </li>
+  );
   // «Атлас» показывает дело, на которое смотрят в списке (наведение, фокус); по умолчанию — первое
   const [atlasCase, setAtlasCase] = useState<string | null>(null);
   // номер, по которому нажали: он и переезжает в дело
@@ -81,28 +127,19 @@ export function StartScreen({
             </p>
           )}
           {!error && views.length === 0 && <p className="start-loading">Загружаю дела…</p>}
-          <ul className="case-list">
-            {views.map((v, i) => (
-              <li key={v.case.id} style={{ "--i": i } as React.CSSProperties} className="settle">
-                <button
-                  type="button"
-                  className="case-row"
-                  onClick={() => onOpen(v.case.id)}
-                  onMouseEnter={() => setAtlasCase(v.case.id)}
-                  onFocus={() => setAtlasCase(v.case.id)}
-                  aria-current={atlasView?.case.id === v.case.id ? "true" : undefined}
-                  data-open-case={v.case.id}
-                >
-                  <span className="case-code code">{v.case.id.toUpperCase()}</span>
-                  <span className="case-title">{v.case.title}</span>
-                  <span className="case-summary">{v.case.summary}</span>
-                  <span className="case-facts label">{facts(v)}</span>
-                  <span className="case-open">Открыть дело</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {views[0] && <p className="disclaimer">{views[0].case.disclaimer}</p>}
+          <ul className="case-list">{demo.map((v, i) => row(v, i, false))}</ul>
+          {demo[0] && <p className="disclaimer">{demo[0].case.disclaimer}</p>}
+          {(mine.length > 0 || onCreated) && (
+            <div className="own-cases">
+              <h2 className="own-title">Свои дела</h2>
+              {mine.length > 0 ? (
+                <ul className="case-list">{mine.map((v, i) => row(v, i, true))}</ul>
+              ) : (
+                <p className="own-empty">Своих дел пока нет. Показательные дела не меняются — материалы добавляются только в свои.</p>
+              )}
+              {onCreated && <NewCase onCreated={onCreated} onOpen={(id) => onOpen(id)} />}
+            </div>
+          )}
         </section>
         {atlasView && c && (
           <section className="site" aria-labelledby="site-title">
@@ -127,7 +164,11 @@ export function StartScreen({
                 </span>
               </figcaption>
             </figure>
-            <p className="site-hint">Нажмите номер метки — дело откроется с этой уликой на плане.</p>
+            <p className="site-hint">
+              {c.stains.length > 0
+                ? "Нажмите номер метки — дело откроется с этой уликой на плане."
+                : "Меток пока нет: это комната из скана. Откройте дело, чтобы осмотреть её на плане и в 3D."}
+            </p>
             <Leads view={atlasView} onGo={onAtlas} />
           </section>
         )}

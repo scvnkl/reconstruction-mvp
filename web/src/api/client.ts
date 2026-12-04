@@ -10,6 +10,7 @@ import type {
   CardPosition,
   CaseSummary,
   CaseView,
+  ScanImportResponse,
   ChemRequest,
   Check,
   ClaimCheckResponse,
@@ -113,6 +114,16 @@ export const api = {
   health: () => request<Health>("/health"),
   listCases: () => request<CaseSummary[]>("/cases"),
   getCase: (id: string) => request<CaseView>(`/cases/${encodeURIComponent(id)}`),
+  /** Своё дело из скана помещения: файл .nitscan уходит телом запроса, комнату строит сервер. */
+  importScan: (title: string, file: Blob, signal?: AbortSignal) =>
+    request<ScanImportResponse>(`/cases/import-scan?title=${encodeURIComponent(title)}`, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": "application/octet-stream" },
+      signal,
+    }),
+  /** Удалить своё дело (показательное сервер не удалит: 403). */
+  deleteCase: (id: string) => request<null>(c(id), { method: "DELETE" }),
 
   // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
   runBpa: (id: string, body: BpaRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body, signal),
