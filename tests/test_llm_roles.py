@@ -24,6 +24,7 @@ from llm_fakes import ScriptedTransport, make_settings
 
 FAKE_KEY = "sk-test-not-a-real-key-0000"
 CLOUD = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+GENAPI = "https://proxy.gen-api.ru/v1"
 
 @pytest.fixture
 def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyPatch:
@@ -200,3 +201,73 @@ def test_schemas_keep_fields_named_like_schema_keywords() -> None:
 
     for m in (DetectiveModelOutput, ExpertModelOutput, ParserModelOutput):
         walk(model_schema(m))
+
+
+# --- повторы и понятные ошибки (GenAPI и другие облака) ---------------------------------------------
+
+
+def test_temporary_errors_are_retried_then_succeed(monkeypatch: pytest.MonkeyPatch) -> None:
+    pauses: list[float] = []
+    monkeypatch.setattr(llm_mod, "_sleep", pauses.append)
+    busy = httpx.Response(429, headers={"retry-after": "3"}, json={"error": "rate limit"})
+    post = FakePost(httpx.Response(502, text="bad gateway"), busy, _ok('{"ok": true}'))
+    monkeypatch.setattr(llm_mod.httpx, "post", post)
+    assert http_transport(_req(GENAPI, FAKE_KEY)) == '{"ok": true}'
+    assert len(post.calls) == 3 and pauses == [2.0, 3.0]   # вторая пауза — из Retry-After
+
+
+def test_connection_drop_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(llm_mod, "_sleep", lambda s: None)
+    calls = {"n": 0}
+
+    def flaky(url: str, json: dict[str, Any], headers: dict[str, str] | None = None, timeout: float = 0) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ConnectError("сеть моргнула")
+        r = _ok('{"ok": true}')
+        r.request = httpx.Request("POST", url)
+        return r
+
+    monkeypatch.setattr(llm_mod.httpx, "post", flaky)
+    assert http_transport(_req(GENAPI, FAKE_KEY)) == '{"ok": true}' and calls["n"] == 2
+
+
+def test_long_answer_timeout_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = {"n": 0}
+
+    def slow(*a: Any, **k: Any) -> httpx.Response:
+        calls["n"] += 1
+        raise httpx.ReadTimeout("долго")
+
+    monkeypatch.setattr(llm_mod.httpx, "post", slow)
+    with pytest.raises(LlmUnavailable, match="не ответила за"):
+        http_transport(_req(GENAPI, FAKE_KEY))
+    assert calls["n"] == 1
+
+
+@pytest.mark.parametrize("code, body, words", [
+    (401, {"error": "Unauthorized"}, "ключ не принят"),
+    (402, {"error": "Insufficient balance"}, "балансе"),
+    (400, {"error": {"message": "Invalid model name passed in model=Qwen 3.8 Max"}}, "id модели"),
+    (404, {"error": "page not found"}, "BASE_URL"),
+])
+def test_errors_say_what_to_fix_without_key(monkeypatch: pytest.MonkeyPatch, code: int, body: dict, words: str) -> None:
+    monkeypatch.setattr(llm_mod.httpx, "post", FakePost(httpx.Response(code, json=body)))
+    with pytest.raises(LlmUnavailable) as e:
+        http_transport(_req(GENAPI, FAKE_KEY))
+    assert str(code) in str(e.value) and words in str(e.value) and FAKE_KEY not in str(e.value)
+
+
+def test_all_roles_can_share_one_genapi_key_with_own_models(clean_env: pytest.MonkeyPatch) -> None:
+    """Все роли через GenAPI: общий адрес и ключ, у каждой роли своя модель."""
+    clean_env.setenv("LLM_PROVIDER", "openai_compat")
+    clean_env.setenv("LLM_BASE_URL", GENAPI)
+    clean_env.setenv("LLM_MODEL", "model-common")
+    clean_env.setenv("LLM_API_KEY", FAKE_KEY)
+    clean_env.setenv("LLM_DETECTIVE_MODEL", "qwen-3-8-max")
+    clean_env.setenv("LLM_DETECTIVE_TIMEOUT_S", "240")
+    s = Settings.from_env()
+    d, b = s.for_role("detective"), s.for_role("bpa")
+    assert (d.llm_base_url, d.llm_model, d.llm_api_key, d.llm_timeout_s) == (GENAPI, "qwen-3-8-max", FAKE_KEY, 240.0)
+    assert (b.llm_provider, b.llm_base_url, b.llm_model, b.llm_api_key) == ("openai_compat", GENAPI, "model-common", FAKE_KEY)
+    assert FAKE_KEY not in repr(s)
