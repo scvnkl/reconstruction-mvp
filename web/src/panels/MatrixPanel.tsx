@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { useScene } from "../state/scene";
-import type { AchCell, AchMatrix, Case, CaseState, EventPlan, Hypothesis, PhysicsReport, Prediction, RankedCheck } from "../types/generated";
-import { describeClaim, MARK, num, PHYS_BASIS, PHYS_VERDICT, RESULT } from "../ui/labels";
+import type {
+  AchCell, AchMatrix, Case, CaseState, EventPlan, Hypothesis, PhysicsReport, Prediction, RankedCheck, ReviewSide, VersionReview,
+} from "../types/generated";
+import { describeClaim, MARK, MECHANISM, num, PHYS_BASIS, PHYS_VERDICT, RESULT, REVIEW_VERDICT } from "../ui/labels";
 import { SourceChips } from "../ui/SourceChip";
 import { Status } from "../ui/Status";
 
@@ -18,6 +20,9 @@ interface Line {
 export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; onState: (fn: (s: CaseState) => CaseState) => void }) {
   const [ach, setAch] = useState<AchMatrix | null>(null);
   const [phys, setPhys] = useState<PhysicsReport | null>(null);
+  const [reviews, setReviews] = useState<VersionReview[] | null>(null);
+  // ответы ИИ на «сверить версию»: по версии, пока версии не поменялись
+  const [asked, setAsked] = useState<Record<string, VersionReview | "busy" | Error>>({});
   const [pick, setPick] = useState<{ line: string; h: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -30,6 +35,8 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
     api.ach(c.id).then(setAch, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     // физика — отдельный расчёт сервера: без неё матрица работает как раньше
     api.physics(c.id).then(setPhys, () => setPhys(null));
+    api.reviews(c.id).then(setReviews, () => setReviews(null));
+    setAsked({});
   }, [c.id, state.hypotheses]);
 
   const hyp = useMemo(() => new Map(state.hypotheses.map((h) => [h.id, h])), [state.hypotheses]);
@@ -105,6 +112,18 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   const picked = pick && lines.find((l) => l.key === pick.line)?.by[pick.h];
   const plan = (id: string) => phys?.plans.find((p) => p.hypothesisId === id);
   const pickedPlan = pick?.line === PHYS ? plan(pick.h) : undefined;
+  const review = (id: string) => reviews?.find((r) => r.hypothesisId === id);
+  const pickedReview = pick?.line === REVIEW ? review(pick.h) : undefined;
+
+  async function askAi(id: string) {
+    setAsked((a) => ({ ...a, [id]: "busy" }));
+    try {
+      const r = await api.reviewVersion(c.id, id);
+      setAsked((a) => ({ ...a, [id]: r }));
+    } catch (e) {
+      setAsked((a) => ({ ...a, [id]: e instanceof Error ? e : new Error(String(e)) }));
+    }
+  }
   return (
     <div className="ach" data-testid="ach">
       {bar}
@@ -186,6 +205,36 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
                 })}
               </tr>
             )}
+            {reviews && (
+              <tr className="ach-review">
+                <th scope="row">
+                  Сверка с уликами <span className="muted">— итог: матрица и физика вместе; ИИ — отдельно, по кнопке</span>
+                </th>
+                {order.map((id) => {
+                  const r = review(id);
+                  if (!r) return <td key={id} className="ach-none">—</td>;
+                  const v = REVIEW_VERDICT[r.server.verdict];
+                  const on = pick?.line === REVIEW && pick.h === id;
+                  return (
+                    <td key={id}>
+                      <button
+                        type="button"
+                        className={`ach-cell ach-cell--phys ach-cell--${r.server.verdict}`}
+                        aria-pressed={on}
+                        onClick={() => setPick(on ? null : { line: REVIEW, h: id })}
+                        aria-label={`${id}: сверка с уликами — ${v.text}. Подробнее`}
+                        data-review={id}
+                      >
+                        <Status tone={v.tone} text={v.text} />
+                        <small>
+                          {r.server.wrong.length ? `расхождений: ${r.server.wrong.length}` : `подтверждений: ${r.server.supported.length}`}
+                        </small>
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr>
@@ -217,6 +266,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
         )}
       </div>
       {pickedPlan && <PhysicsDetail c={c} p={pickedPlan} title={hyp.get(pickedPlan.hypothesisId)?.title} />}
+      {pickedReview && (
+        <ReviewDetail c={c} r={pickedReview} h={hyp.get(pickedReview.hypothesisId)} ai={asked[pickedReview.hypothesisId]} onAsk={() => askAi(pickedReview.hypothesisId)} />
+      )}
       {picked && pick && (
         <aside className="ach-detail" aria-live="polite" data-testid="cell-detail">
           <h3>
@@ -239,8 +291,9 @@ export function MatrixPanel({ c, state, onState }: { c: Case; state: CaseState; 
   );
 }
 
-/** Строка физики в матрице: ключ, не совпадающий ни с одним утверждением. */
+/** Строки физики и сверки в матрице: ключи, не совпадающие ни с одним утверждением. */
 const PHYS = "physics";
+const REVIEW = "review";
 
 /** Физика события версии: механизм, итог и каждая проверка — с основанием и материалами. */
 function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string }) {
@@ -280,6 +333,123 @@ function PhysicsDetail({ c, p, title }: { c: Case; p: EventPlan; title?: string 
       )}
       <p className="muted">«По уликам» — проверено расчётом брызг и наблюдениями; «по словам версии» — версия так утверждает, физика говорит лишь, возможно ли это.</p>
     </aside>
+  );
+}
+
+/**
+ * Сверка версии криминалиста с уликами: слева направо — вывод алгоритма (есть всегда) и мнение ИИ (по кнопке).
+ * ИИ получает версию и улики раздельно и не может смягчить вывод алгоритма — это проверяет страж на сервере.
+ */
+function ReviewDetail({ c, r, h, ai, onAsk }: { c: Case; r: VersionReview; h?: Hypothesis; ai?: VersionReview | "busy" | Error; onAsk: () => void }) {
+  return (
+    <aside className="ach-detail rev" aria-live="polite" data-testid="review-detail">
+      <h3>{r.hypothesisId} · сверка с уликами</h3>
+      <p className="muted">{r.title}</p>
+      {h?.narrative && (
+        <blockquote className="rev-narrative">
+          <span className="phys-basis">версия криминалиста</span>
+          {h.narrative}
+        </blockquote>
+      )}
+      <ReviewBlock c={c} who="Алгоритм" hint="матрица версий и физика события" side={r.server} testid="review-server" />
+      <section className="rev-side" data-testid="review-ai">
+        <h4>
+          ИИ-детектив <span className="muted">— отдельное мнение, не вывод</span>
+        </h4>
+        {ai === undefined && (
+          <>
+            <p className="muted">ИИ получит версию и улики раздельно и скажет, в чём криминалист не прав. Смягчить вывод алгоритма ему не даст страж.</p>
+            <button type="button" className="btn btn--quiet" onClick={onAsk} data-testid="review-ask">
+              Спросить ИИ: права ли версия
+            </button>
+          </>
+        )}
+        {ai === "busy" && <p className="muted">Жду детектива…</p>}
+        {ai instanceof Error && (
+          <p className="panel-error" role="alert">
+            {ai.message}
+          </p>
+        )}
+        {ai && ai !== "busy" && !(ai instanceof Error) && <AiAnswer c={c} r={ai} />}
+      </section>
+    </aside>
+  );
+}
+
+function AiAnswer({ c, r }: { c: Case; r: VersionReview }) {
+  if (r.llmStatus === "off" || r.llmStatus === "unavailable")
+    return <p className="xp-llm xp-llm--manual">ИИ недоступен — ручной режим. Остаётся вывод алгоритма выше.</p>;
+  if (!r.ai)
+    return (
+      <p className="xp-llm xp-llm--manual">
+        Страж отклонил ответ ИИ{r.guard?.errors[0] ? `: ${r.guard.errors[0]}` : ""}. Остаётся вывод алгоритма выше.
+      </p>
+    );
+  return (
+    <>
+      <ReviewBlock c={c} side={r.ai} />
+      <p className="muted rev-meta">
+        {r.llm ? `модель ${r.llm.model}, промпт ${r.llm.promptVersion}${r.llm.cached ? ", из кэша" : ""}` : ""}
+        {r.guard && !r.guard.passed ? " · страж убрал часть пунктов" : ""}
+      </p>
+    </>
+  );
+}
+
+function ReviewBlock({ c, side, who, hint, testid }: { c: Case; side: ReviewSide; who?: string; hint?: string; testid?: string }) {
+  const v = REVIEW_VERDICT[side.verdict];
+  const body = (
+    <>
+      <p>
+        <Status tone={v.tone} text={v.text} /> {side.summary}
+      </p>
+      {side.mechanism && <p className="muted">механизм: {MECHANISM[side.mechanism] ?? side.mechanism}</p>}
+      {!!side.wrong.length && (
+        <>
+          <b className="rev-title">Где версия расходится с уликами</b>
+          <ul className="phys-checks">
+            {side.wrong.map((w) => (
+              <li key={w.text}>
+                <p>{w.text}</p>
+                {!!w.sourceIds.length && <SourceChips c={c} ids={w.sourceIds} />}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!!side.supported.length && (
+        <details>
+          <summary>Что подтверждают материалы ({side.supported.length})</summary>
+          <ul className="phys-checks">
+            {side.supported.map((w) => (
+              <li key={w.text}>
+                <p>{w.text}</p>
+                {!!w.sourceIds.length && <SourceChips c={c} ids={w.sourceIds} />}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!side.missing.length && (
+        <details>
+          <summary>Чего не хватает ({side.missing.length})</summary>
+          <ul className="phys-notes">
+            {side.missing.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+  if (!who) return body;
+  return (
+    <section className="rev-side" data-testid={testid}>
+      <h4>
+        {who} <span className="muted">— {hint}</span>
+      </h4>
+      {body}
+    </section>
   );
 }
 

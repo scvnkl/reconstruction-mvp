@@ -22,6 +22,7 @@ import type {
   Thread,
   ThreadCreate,
   ThreadUpdate,
+  VersionReview,
 } from "../types/generated";
 
 export class ApiError extends Error {
@@ -74,6 +75,8 @@ export const api = {
   parseStatement: (id: string, statementId: string) =>
     post<ParseResponse>(`${c(id)}/statements/${encodeURIComponent(statementId)}/parse`),
   proposeHypotheses: (id: string) => post<DetectiveResponse>(`${c(id)}/detective/propose`),
+  // Сверка версии с уликами: вывод алгоритма есть всегда, мнение ИИ — отдельно и только если модель доступна
+  reviewVersion: (id: string, hypothesisId: string) => post<VersionReview>(`${c(id)}/detective/review`, { hypothesisId }),
 
   // Проверка утверждений: Claim с секундами или ClaimDraft со временем «ЧЧ:ММ» (переводит сервер)
   checkClaims: (id: string, claims: unknown[]) => post<ClaimCheckResponse>(`${c(id)}/claims/check`, { claims }),
@@ -81,6 +84,7 @@ export const api = {
     put<HypothesesUpdate>(`${c(id)}/hypotheses`, { hypotheses, checks }),
   ach: (id: string) => request<AchMatrix>(`${c(id)}/ach`),
   physics: (id: string) => request<PhysicsReport>(`${c(id)}/physics`),
+  reviews: (id: string) => request<VersionReview[]>(`${c(id)}/reviews`),
   nextChecks: (id: string) => request<RankedCheck[]>(`${c(id)}/next-checks`),
 
   // Нити: state.threads перекрывает case.board.threads по id

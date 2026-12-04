@@ -38,6 +38,26 @@ export const PHYS_VERDICT: Record<"consistent" | "gaps" | "inconsistent", { text
   inconsistent: { text: "физически не согласуется", tone: "bad" },
 };
 
+/** Механизм травмы словами (как на сервере, backend/rules/events.py). */
+export const MECHANISM: Record<string, string> = {
+  trip: "споткнулся и упал вперёд",
+  slip: "поскользнулся и упал навзничь",
+  misstep: "оступился на ступенях",
+  fall_from_height: "упал с высоты (стремянка)",
+  push: "толкнули, упал",
+  collapse: "потерял сознание и упал",
+  strike_standing: "удар по голове стоящему",
+  strike_sitting: "удар по голове сидящему",
+  strike_lying: "удар по голове лежащему",
+};
+
+/** Итог сверки версии с уликами — у алгоритма и у ИИ одни и те же слова. */
+export const REVIEW_VERDICT: Record<"consistent" | "gaps" | "inconsistent", { text: string; tone: Tone }> = {
+  consistent: { text: "согласуется с уликами", tone: "ok" },
+  gaps: { text: "не хватает данных", tone: "unknown" },
+  inconsistent: { text: "не согласуется с уликами", tone: "bad" },
+};
+
 /** На чём стоит проверка физики: улики (брызги, наблюдения) или только слова самой версии. */
 export const PHYS_BASIS: Record<"evidence" | "version", string> = {
   evidence: "по уликам",
