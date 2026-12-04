@@ -1,13 +1,14 @@
 // «План / 3D» раздела «Место происшествия»: переключение вида и «Показать в 3D / на плане» у улики.
 // В 3D с плана первый кадр сцены — вид сверху, совпадающий с планом (scene/entry.ts, cinema.planTop). План лежит
 // поверх, пока этот кадр не нарисован, затем растворяется, и камера наклоняется к обзору или подходит к улике.
-// Обратно план проявляется поверх сцены. Выбор, момент и версия не трогаются. При «уменьшить движение» —
+// Обратно — в обратном порядке: камера облетает к южной стороне и поднимается в тот же кадр сверху, затем план
+// проявляется поверх него. Выбор, момент и версия не трогаются. При «уменьшить движение» —
 // сразу целевой кадр, без смешения и наклона. Новое переключение отменяет незаконченное, уход из раздела — тоже.
 import { create } from "zustand";
 import { setView } from "../app/navigate";
 import { reducedMotion } from "../app/transitions";
 import type { PlanFrame } from "../scene/cinema.ts";
-import { clearEntry, entryPhase, jumpEntry, requestEntry, useEntry } from "../scene/entry.ts";
+import { clearEntry, entryPhase, exiting, jumpEntry, requestEntry, requestExit, useEntry } from "../scene/entry.ts";
 import { hasWebGL } from "../scene/modes";
 import { useScene } from "../state/scene";
 import type { PlaceView } from "../state/route.ts";
@@ -18,8 +19,9 @@ export interface Stage {
   mounted: boolean;
   /** Скрытая сцена рисует кадры: готовит первый кадр перед показом. */
   warm: boolean;
-  /** Смешение: to3d — план растворяется поверх сцены, toPlan — проявляется поверх неё. */
-  blend: "to3d" | "toPlan" | null;
+  /** Смешение: to3d — план растворяется поверх сцены, toPlan — проявляется поверх неё;
+   * prePlan — план уже разложен (его можно измерить), но прозрачен, пока камера выравнивается под него. */
+  blend: "to3d" | "toPlan" | "prePlan" | null;
   /** Куда идёт переключение: переключатель показывает его сразу. */
   target: PlaceView | null;
   /** Улика, которую только что показали на плане: метка коротко пульсирует. */
@@ -71,15 +73,33 @@ export async function switchPlaceView(next: PlaceView, then: string | null = nul
       const e = useEntry.getState().entry;
       if (e && (e.phase === "cut" || e.phase === "ready")) clearEntry();
       if (from === "3d" && !reducedMotion()) {
+        // камера выравнивается под план: облёт и подъём в кадр сверху, совпадающий с ним
+        if (can3d() && useStage.getState().mounted) {
+          useStage.setState({ blend: "prePlan" });
+          await until(() => !here() || measurePlan() !== null, 600);
+          if (!here()) return;
+          const frame = measurePlan();
+          if (frame) {
+            key = requestExit(frame);
+            await until(() => !here() || useEntry.getState().entry?.key !== key || useEntry.getState().entry?.phase === "top", 4500);
+            if (!here()) return;
+          }
+        }
         useStage.setState({ blend: "toPlan" });
         await pause(BLEND_MS);
         if (!here()) return;
       }
       setView("place", "plan");
+      if (key) entryPhase(key, "done");
       done = true;
       return;
     }
-    if (from === "3d") return void (done = true);
+    if (from === "3d") {
+      // передумали посреди выхода в план — камера возвращается туда, где была
+      const e = useEntry.getState().entry;
+      if (e && exiting()) entryPhase(e.key, "go");
+      return void (done = true);
+    }
     // без объёмной сцены вид «3D» — план сверху с объяснением (SceneView)
     if (!can3d()) {
       setView("place", "3d");
@@ -130,8 +150,10 @@ export function showIn3d(id: string): void {
 /** «Показать на плане»: план проявляется, выбранная метка коротко пульсирует. */
 export function showOnPlan(id: string): void {
   useScene.getState().select(id);
-  useStage.setState((s) => ({ ping: { id, n: (s.ping?.n ?? 0) + 1 } }));
-  void switchPlaceView("plan");
+  // кольцо — когда план уже на экране: до этого камера выравнивается под него и план прозрачен
+  void switchPlaceView("plan").then(() => {
+    if (useWorkspace.getState().placeView === "plan") useStage.setState((s) => ({ ping: { id, n: (s.ping?.n ?? 0) + 1 } }));
+  });
 }
 
 // для сквозных тестов: идёт ли переключение
