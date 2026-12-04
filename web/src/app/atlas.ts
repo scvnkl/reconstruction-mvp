@@ -8,13 +8,15 @@ import type { CaseView } from "../types/generated";
 import { labelOf } from "../scene/caseGeometry.ts";
 import { clockAt } from "../scene/units.ts";
 import { anchors, segments } from "../timeline/certainty.ts";
-import type { DeskTab } from "../panels/desk.ts";
 import type { Etude, EtudeOption } from "./etudes.ts";
 
+/** Куда ведёт вход: шкала времени (раздел «Место происшествия»), экспертиза (раздел «Материалы дела»), «Что проверить» (раздел «Версии»). */
+export type AtlasTab = "timeline" | "expert" | "next";
+
 export type AtlasGo =
-  | { kind: "select"; id: string; tab?: DeskTab }
+  | { kind: "select"; id: string; tab?: AtlasTab }
   | { kind: "time"; t: number; objectId?: string }
-  | { kind: "tab"; tab: DeskTab };
+  | { kind: "tab"; tab: AtlasTab };
 
 const short = (s: string, n = 28) => {
   const first = s.split(",")[0].trim();

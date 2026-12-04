@@ -1,25 +1,31 @@
-// Оболочка: вход в дело (список и атлас) и рабочий экран (доска и опись слева, сцена справа).
-// Дело в адресе (?case=…), назад и вперёд в браузере работают. Переход между экранами — затемнение и наезд.
-import { useCallback, useEffect, useState } from "react";
+// Оболочка: реестр дел и рабочее место внутри дела (четыре раздела и контекстная панель).
+// Где человек работает — в адресе (?case=…&s=…&v=…&sel=…&h=…&t=…&cell=…): «Назад» браузера ведёт туда же,
+// куда кнопка возврата. Переход между экранами — затемнение и наезд; выбранная метка переезжает.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
-import { SceneView } from "../scene/SceneView";
 import type { CaseState, CaseSummary, CaseView, Health } from "../types/generated";
-import { Desk } from "../panels/Desk";
-import { useDesk } from "../panels/desk";
-import { CaseBrief } from "./CaseBrief";
+import { useInspector } from "../state/inspector";
+import { EMPTY_ROUTE, isReturnPoint, parseRoute, routeSearch, type Route } from "../state/route.ts";
+import { useScene } from "../state/scene";
+import { useWorkspace } from "../state/workspace";
+import { CaseWorkspace } from "../workspace/CaseWorkspace";
+import type { AtlasGo } from "./atlas.ts";
+import { applyRoute, resetCase, restorePanel, syncUrl } from "./navigate";
 import { StartScreen } from "./StartScreen";
 import { TopBar } from "./TopBar";
-import { ErrorBoundary } from "../ui/ErrorBoundary";
-import { useScene } from "../state/scene";
-import type { AtlasGo } from "./atlas.ts";
 import { sceneTransition } from "./transitions";
-
-const caseFromUrl = () => new URLSearchParams(location.search).get("case");
 
 export function App() {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [views, setViews] = useState<Record<string, CaseView>>({});
-  const [current, setCurrent] = useState<string | null>(caseFromUrl);
+  const [current, setCurrent] = useState<string | null>(() => {
+    // первый вход по ссылке: раздел, вид, выбор, версия и момент — из адреса
+    const r = parseRoute(location.search);
+    if (r.caseId) applyRoute(r);
+    return r.caseId;
+  });
+  const currentRef = useRef(current);
+  currentRef.current = current;
   const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,7 +35,7 @@ export function App() {
     return v;
   }, []);
 
-  /** Решение на доске (нить, раскладка) уже записано сервером: обновляем копию дела, её видят доска и сцена. */
+  /** Решение эксперта (связь, раскладка, уточнение) уже записано сервером: обновляем копию дела. */
   const patchState = useCallback(
     (fn: (s: CaseState) => CaseState) => {
       if (!current) return;
@@ -49,40 +55,74 @@ export function App() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [load]);
 
+  // «Назад» и «Вперёд» браузера: другое дело — с чистого листа, то же дело — раздел, вид, выбор и ячейка из адреса
   useEffect(() => {
-    const onPop = () => sceneTransition(() => setCurrent(caseFromUrl()));
+    const onPop = () => {
+      const r = parseRoute(location.search);
+      const w = useWorkspace.getState();
+      const back = w.returnTo;
+      // вернулись туда, откуда уходили в сцену: та же прокрутка и та же панель, что у кнопки возврата
+      if (back && isReturnPoint(back.route, r)) {
+        w.saveScroll(r.section, back.scroll);
+        w.setReturn(null);
+        applyRoute(r);
+        restorePanel(back);
+        return;
+      }
+      if (r.caseId !== currentRef.current)
+        void sceneTransition(() => {
+          setCurrent(r.caseId);
+          resetCase();
+          if (r.caseId) applyRoute(r);
+        });
+      else if (r.caseId) applyRoute(r);
+    };
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, []);
 
+  // выбор метки и версии догоняют адрес без новой записи в истории
+  useEffect(
+    () =>
+      useScene.subscribe((s, prev) => {
+        if (s.selectedId !== prev.selectedId || s.selectedHypothesisId !== prev.selectedHypothesisId) syncUrl();
+      }),
+    [],
+  );
+
+  /** Открыть дело (или реестр). sel — сразу выбрать объект и открыть его карточку: с плана реестра. */
   const go = useCallback(
-    async (id: string | null) => {
-      if (id === current) return;
+    async (id: string | null, at?: Partial<Route>) => {
+      if (id === current && !at) return;
       if (id && !views[id]) await load(id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-      history.pushState(null, "", id ? `?case=${encodeURIComponent(id)}` : location.pathname);
+      const r: Route = { ...EMPTY_ROUTE, ...at, caseId: id };
+      history.pushState(null, "", routeSearch(r) || location.pathname);
       await sceneTransition(() => {
         setCurrent(id);
-        useDesk.getState().setTab(null);
+        resetCase();
+        if (!id) return;
+        applyRoute(r);
+        if (r.sel) useInspector.getState().open({ kind: "object", id: r.sel });
       });
     },
     [current, views, load],
   );
 
-  /** Выбор в этюде «Атласа»: открыть дело и встать туда, куда ведёт выбор (материал, момент, вкладка). */
+  /** Выбор в «С чего начать»: открыть дело там, куда ведёт выбор (объект, момент, экспертиза, что проверить). */
   const goAtlas = useCallback(
     async (id: string, g: AtlasGo) => {
-      await go(id);
-      const scene = useScene.getState();
-      const desk = useDesk.getState();
       if (g.kind === "select") {
-        scene.select(g.id);
-        if (g.tab) desk.setTab(g.tab);
+        if (g.tab === "expert") await go(id, { section: "materials", view: "expert", sel: g.id });
+        else await go(id, { sel: g.id });
       } else if (g.kind === "time") {
-        scene.setPlaying(false);
-        scene.setT(g.t);
-        if (g.objectId) scene.select(g.objectId);
-        desk.setTab("timeline");
-      } else desk.setTab(g.tab);
+        await go(id, { section: "place", t: Math.round(g.t), sel: g.objectId ?? null });
+        useWorkspace.getState().setTimelineOpen(true);
+      } else if (g.tab === "next") await go(id, { section: "versions", view: "next" });
+      else if (g.tab === "expert") await go(id, { section: "materials", view: "expert" });
+      else {
+        await go(id, { section: "place" });
+        useWorkspace.getState().setTimelineOpen(true);
+      }
     },
     [go],
   );
@@ -94,29 +134,17 @@ export function App() {
   const view = current ? views[current] : null;
   return (
     <div className="shell">
-      <TopBar cases={cases} caseId={current} title={view?.case.title ?? null} health={health} onHome={() => go(null)} onOpen={go} />
+      <TopBar cases={cases} caseId={current} title={view?.case.title ?? null} health={health} onHome={() => go(null)} onOpen={(id) => go(id)} />
       {current ? (
         view ? (
-          <>
-            <div className="workbench">
-              <CaseBrief view={view} onState={patchState} />
-              <section className="workbench-scene" aria-label="Сцена">
-                <ErrorBoundary where="scene">
-                  <SceneView view={view} />
-                </ErrorBoundary>
-              </section>
-            </div>
-            <ErrorBoundary where="desk">
-              <Desk view={view} onState={patchState} />
-            </ErrorBoundary>
-          </>
+          <CaseWorkspace key={view.case.id} view={view} onState={patchState} />
         ) : (
           <main className="workbench-loading" aria-busy="true">
             {error ? `Не удалось открыть дело: ${error}` : "Открываю дело…"}
           </main>
         )
       ) : (
-        <StartScreen views={cases.map((c) => views[c.id]).filter(Boolean)} error={error} onOpen={go} onAtlas={goAtlas} />
+        <StartScreen views={cases.map((c) => views[c.id]).filter(Boolean)} error={error} onOpen={(id, sel) => go(id, sel ? { sel } : undefined)} onAtlas={goAtlas} />
       )}
     </div>
   );
