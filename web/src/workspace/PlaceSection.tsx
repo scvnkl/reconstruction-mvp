@@ -75,7 +75,7 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   return (
     <div className="place" data-view={placeView}>
       <div className="place-stage" data-testid="place-stage" data-blend={blend ?? undefined} style={{ "--blend-ms": `${BLEND_MS}ms` } as CSSProperties}>
-        <div className="place-plan" hidden={on3d && blend !== "toPlan"} data-testid="place-plan">
+        <div className="place-plan" hidden={on3d && blend !== "toPlan" && blend !== "prePlan"} data-testid="place-plan">
           <SitePlan
             c={c}
             selectedId={selected}

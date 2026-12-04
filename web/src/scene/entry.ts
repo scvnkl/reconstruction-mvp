@@ -3,10 +3,12 @@
 // нарисован, отвечает ready; раздел растворяет план поверх этого кадра и даёт go — камера наклоняется
 // к обзору или к улике (then). jump — сразу целевой кадр (сокращение движения, план не измерить).
 // Каждый вход со своим ключом: повторное переключение или другой выбор не смешивают входы.
+// Выход в план — обратный порядок: раздел меряет план и просит back; камера наклоняется в кадр сверху и отвечает top;
+// раздел проявляет план поверх этого кадра. Передумали (снова «3D») — go: камера возвращается туда, где была.
 import { create } from "zustand";
 import type { PlanFrame } from "./cinema.ts";
 
-export type EntryPhase = "cut" | "ready" | "go" | "jump" | "done";
+export type EntryPhase = "cut" | "ready" | "go" | "jump" | "back" | "top" | "done";
 
 export interface Entry {
   key: number;
@@ -29,6 +31,14 @@ function start(frame: PlanFrame | null, then: string | null, phase: EntryPhase):
 export const requestEntry = (frame: PlanFrame, then: string | null) => start(frame, then, "cut");
 /** Сразу целевой кадр, без наклона. */
 export const jumpEntry = (then: string | null) => start(null, then, "jump");
+/** Выход в план: камера наклоняется в кадр сверху по плану (frame) и отвечает top. */
+export const requestExit = (frame: PlanFrame) => start(frame, null, "back");
+
+/** Идёт выход в план: камера летит в кадр сверху или уже стоит в нём под проявляющимся планом. */
+export const exiting = () => {
+  const p = useEntry.getState().entry?.phase;
+  return p === "back" || p === "top";
+};
 
 /** Перевести вход key в phase; чужой (устаревший) ключ ничего не меняет. */
 export function entryPhase(key: number, phase: EntryPhase): void {
