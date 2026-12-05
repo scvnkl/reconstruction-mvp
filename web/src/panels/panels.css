@@ -242,6 +242,9 @@
 .ach-cell .status { justify-self: start; }
 .chips { max-width: 100%; }
 .panel-bar > .muted { font-size: var(--text-sm); }
+/* Подсказка о форме отчёта — в одну строку: когда рядом открывается материал, панель сужается,
+   и перенос сдвинул бы текст отчёта под ней (место чтения должно остаться тем же). */
+.panel-bar > .report-form { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ach-detail { min-width: 0; overflow-wrap: anywhere; }
 .ach-detail .chips, .claim-result .chips { display: flex; min-width: 0; }
 .chip, .chip-name { min-width: 0; }

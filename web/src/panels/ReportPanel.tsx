@@ -50,8 +50,12 @@ export function ReportPanel({ caseId, state, refs = null }: { caseId: string; st
         <button type="button" className="btn btn--quiet" onClick={load} disabled={busy}>
           {busy ? "Собираю…" : "Обновить"}
         </button>
-        <span className="muted" data-testid="report-form">
-          Форма: {REGION_INFO[region].form}. Стандарт меняется в шапке. Для PDF — «Сохранить как PDF» в окне печати.
+        <span
+          className="muted report-form"
+          title="Стандарт региона меняется в шапке. Для PDF выберите в окне печати «Сохранить как PDF»."
+          data-testid="report-form"
+        >
+          Форма: {REGION_INFO[region].form}
         </span>
         {error && (
           <span className="panel-error" role="alert">
