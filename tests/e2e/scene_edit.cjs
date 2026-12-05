@@ -22,6 +22,10 @@ const ok = (cond, msg) => {
   console.log(`${cond ? "OK  " : "FAIL"} ${msg}`);
   if (!cond) failed++;
 };
+const pickRegion = async (page, r) => {
+  await page.click("[data-testid=region]");
+  await page.click(`[data-testid=region-list] [data-region="${r}"]`);
+};
 
 /** Миллиметры плана → точка экрана (та же матрица SVG, что у щелчка). */
 const planPoint = (page, x, z) =>
@@ -62,7 +66,21 @@ const centre = (f) => [(f.minMm[0] + f.maxMm[0]) / 2, (f.minMm[2] + f.maxMm[2]) 
   const shape = (id) => page.getAttribute(`[data-testid=place-plan] .plan-tag[data-marker="${id}"]`, "data-shape");
   ok((await shape("pat_wall_impact")) === "sticker", "брызги на стене — наклейка");
   ok((await shape("pat_floor_drips")) === "tent" && (await shape("mug")) === "tent", "капли на полу и кружка на мойке — треугольник");
-  await page.selectOption("[data-testid=region]", "us");
+  // переключатель стандарта: свой список с флагами (в пунктах <select> картинок не бывает)
+  await page.click("[data-testid=region]");
+  await page.waitForSelector("[data-testid=region-list]");
+  const flags = await page.$$eval("[data-testid=region-list] [role=option]", (els) => els.map((e) => `${e.dataset.region}:${e.querySelector("svg.flag")?.dataset.flag ?? "-"}`));
+  ok(flags.join(" ") === "ru:ru us:us eu:eu cn:cn", `у каждого региона в списке свой флаг (${flags.join(" ")})`);
+  ok((await page.getAttribute("[data-testid=region-list] [data-region=ru]", "aria-selected")) === "true" && (await page.getAttribute("[data-testid=region] svg.flag", "data-flag")) === "ru", "выбран РФ: флаг России на кнопке и галочка в списке");
+  await page.keyboard.press("Escape");
+  ok((await page.locator("[data-testid=region-list]").count()) === 0 && (await page.evaluate(() => document.activeElement?.dataset.testid)) === "region", "Esc закрывает список, фокус на кнопке");
+  // клавиатура: ↓ открывает, ↓ ↓ — к ЕС, Enter выбирает
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  ok((await page.getAttribute("[data-testid=region]", "data-region")) === "eu" && (await page.getAttribute("[data-testid=region] svg.flag", "data-flag")) === "eu", "с клавиатуры выбран ЕС, на кнопке флаг ЕС");
+  await pickRegion(page, "us");
   await page.waitForTimeout(300);
   const dims = await page.locator("[data-testid=place-plan] .siteplan-dims text").allTextContents();
   ok(dims.some((t) => /′/.test(t)), `США: размеры плана в футах (${dims.join(", ")})`);
@@ -72,12 +90,12 @@ const centre = (f) => [(f.minMm[0] + f.maxMm[0]) / 2, (f.minMm[2] + f.maxMm[2]) 
   await page.goto(`${BASE}/?case=lab-305&s=report`);
   await page.waitForSelector("[data-testid=report-form]", { timeout: 20000 });
   ok(/Crime Scene Report/.test(await page.locator("[data-testid=report-form]").textContent()), "США: форма отчёта NIJ");
-  await page.selectOption("[data-testid=region]", "cn");
+  await pickRegion(page, "cn");
   await page.waitForFunction(() => /现场勘验笔录/.test(document.querySelector("[data-testid=report-form]")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
   ok(/现场勘验笔录/.test(await page.locator("[data-testid=report-form]").textContent()), "Китай: форма 现场勘验笔录");
   const md = await page.evaluate(async () => (await fetch("/api/cases/lab-305/report?standard=cn")).text());
   ok(/年/.test(md) && /物证/.test(md), "Китай: дата 年月日 и таблички 物证 в отчёте");
-  await page.selectOption("[data-testid=region]", "ru");
+  await pickRegion(page, "ru");
 
   // 4. показательное дело: мебель не переставляется
   await page.goto(`${BASE}/?case=lab-305&s=place&v=plan`);

@@ -1,7 +1,9 @@
 // Шапка: марка «Нить», путь «Реестр дел › Лаборатория 305» (дело переключается здесь же) и состояние ИИ.
 // Состояние ИИ — одной короткой строкой; модели ролей — в подсказке: это справка, а не рабочий инструмент.
-import { usePrefs } from "../state/prefs.ts";
+import { useEffect, useRef, useState } from "react";
+import { usePrefs, type Region } from "../state/prefs.ts";
 import type { CaseSummary, Health } from "../types/generated";
+import { RegionFlag } from "./RegionFlag.tsx";
 import { REGION_INFO, REGION_ORDER } from "./regions.ts";
 
 type RoleState = { provider?: string; model?: string; available?: boolean };
@@ -91,22 +93,114 @@ export function TopBar({
   );
 }
 
+/** Список стандартов с флагами. Свой, а не <select>: в пунктах нативного списка картинок не бывает. Клавиатура — как у списка:
+ *  ↓/↑ открывают и ходят по пунктам, Enter и пробел выбирают, Esc закрывает и возвращает фокус на кнопку. */
+function RegionPicker() {
+  const { region, setRegion } = usePrefs();
+  const info = REGION_INFO[region];
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<Region>(region);
+  const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  useEffect(() => {
+    if (open) box.current?.querySelector<HTMLElement>(`[role=option][data-region="${active}"]`)?.focus();
+  }, [open, active]);
+
+  const show = (at: Region = region) => {
+    setActive(at);
+    setOpen(true);
+  };
+  const choose = (r: Region) => {
+    setRegion(r);
+    setOpen(false);
+    btn.current?.focus();
+  };
+  const step = (d: number) => setActive(REGION_ORDER[(REGION_ORDER.indexOf(active) + d + REGION_ORDER.length) % REGION_ORDER.length]);
+  const onList = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      step(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      setActive(REGION_ORDER[e.key === "Home" ? 0 : REGION_ORDER.length - 1]);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose(active);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      btn.current?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
+
+  return (
+    <div className="mast-region" ref={box}>
+      <span className="label" id="region-label">
+        Стандарт
+      </span>
+      <button
+        ref={btn}
+        type="button"
+        className="region-btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls="region-list"
+        aria-labelledby="region-label region-current"
+        title={`Метки улик, единицы и форма отчёта: ${info.name}, ${info.form}`}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            show();
+          }
+        }}
+        data-testid="region"
+        data-region={region}
+      >
+        <RegionFlag region={region} />
+        <span id="region-current">{info.short}</span>
+        <span className="region-caret" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="region-list" id="region-list" role="listbox" aria-label="Стандарт региона" onKeyDown={onList} data-testid="region-list">
+          {REGION_ORDER.map((r) => (
+            <li
+              key={r}
+              role="option"
+              tabIndex={-1}
+              aria-selected={r === region}
+              data-region={r}
+              onClick={() => choose(r)}
+              onPointerMove={() => r !== active && setActive(r)}
+            >
+              <RegionFlag region={r} />
+              <b>{REGION_INFO[r].short}</b>
+              <span className="region-name">{REGION_INFO[r].name}</span>
+              <span className="region-tick" aria-hidden="true" />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Стандарт региона и тема: действуют сразу на всё — метки улик, единицы на плане, форму отчёта, цвета. */
 function Prefs() {
-  const { theme, region, setTheme, setRegion } = usePrefs();
-  const info = REGION_INFO[region];
+  const { theme, setTheme } = usePrefs();
   return (
     <div className="mast-prefs">
-      <label className="mast-region" title={`Метки улик, единицы и форма отчёта: ${info.name}, ${info.form}`}>
-        <span className="label">Стандарт</span>
-        <select value={region} onChange={(e) => setRegion(e.target.value as typeof region)} data-testid="region">
-          {REGION_ORDER.map((r) => (
-            <option key={r} value={r}>
-              {REGION_INFO[r].short}
-            </option>
-          ))}
-        </select>
-      </label>
+      <RegionPicker />
       <button
         type="button"
         className="mast-theme"

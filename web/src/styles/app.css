@@ -17,7 +17,8 @@ html, body, #root { height: 100%; }
 .shell { display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100%; }
 
 /* Шапка: марка, путь «Реестр дел › дело», состояние ИИ — строка прибора */
-.mast { position: relative; display: flex; align-items: center; gap: var(--space-lg); padding-inline: var(--gutter); background: var(--color-sheet); }
+/* шапка выше рабочей области: её выпадающий список (стандарт региона) ложится поверх плана, 3D и значков нитей (1001) */
+.mast { position: relative; z-index: 1100; display: flex; align-items: center; gap: var(--space-lg); padding-inline: var(--gutter); background: var(--color-sheet); }
 .crumbs { min-width: 0; border-left: 1px solid var(--color-line); padding-left: var(--space-lg); }
 .crumbs ol { display: flex; align-items: center; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; }
 .crumbs li { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
@@ -43,12 +44,34 @@ span.crumb { color: var(--color-ink); font-weight: 600; }
 .case-switch select:hover { background: var(--color-paper-2); }
 .mast-end { margin-left: auto; color: var(--color-muted); text-align: right; white-space: nowrap; cursor: help; }
 .mast-prefs { display: flex; align-items: center; gap: var(--space-xs); padding-left: var(--space-md); border-left: 1px solid var(--color-line); }
-.mast-region { display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-muted); }
-.mast-region select, .mast-theme {
+.mast-region { position: relative; display: flex; align-items: center; gap: var(--space-2xs); color: var(--color-muted); }
+.region-btn, .mast-theme {
   height: 30px; padding: 0 var(--space-xs); background: transparent; color: var(--color-ink); border: 1px solid var(--color-line-2);
   border-radius: 2px; font-size: var(--text-sm);
 }
-.mast-region select:hover, .mast-theme:hover { background: var(--color-paper-2); }
+.region-btn:hover, .mast-theme:hover { background: var(--color-paper-2); }
+/* подсветка через долю цвета текста: заметна и на светлом, и на тёмном листе */
+.region-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.region-btn { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; cursor: pointer; }
+.region-caret { width: 6px; height: 6px; margin: -3px 1px 0 1px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.region-btn[aria-expanded="true"] .region-caret { margin-top: 3px; transform: rotate(225deg); }
+/* флаг: цвета официальные, тонкая рамка отделяет белое и тёмно-синее поле от фона в обеих темах */
+.flag { flex: none; display: block; width: 21px; height: 14px; border-radius: 1px; box-shadow: 0 0 0 1px var(--color-line-2); }
+.region-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 264px; margin: 0; padding: var(--space-2xs) 0; list-style: none;
+  background: var(--color-sheet); border: 1px solid var(--color-ink); box-shadow: 6px 6px 0 rgb(28 33 38 / 0.12);
+  animation: tracks-in var(--dur-short) var(--ease-out) both;
+}
+.region-list li {
+  display: grid; grid-template-columns: auto 3.2rem 1fr auto; align-items: center; gap: var(--space-xs);
+  padding: 7px var(--space-sm); color: var(--color-ink); font-size: var(--text-sm); cursor: pointer; outline: none;
+}
+.region-list li:focus, .region-list li:hover { background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
+.region-list li:focus-visible { box-shadow: inset 2px 0 0 var(--color-focus); }
+.region-name { color: var(--color-muted); white-space: nowrap; }
+.region-tick { width: 10px; height: 5px; margin: -3px 2px 0; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); visibility: hidden; }
+.region-list li[aria-selected="true"] .region-tick { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .region-list { animation: none; } }
 .mast-theme { display: inline-flex; align-items: center; gap: 6px; }
 /* луна и солнце из одного круга: тень вырезает серп */
 .mast-theme-icon { width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
