@@ -34,6 +34,7 @@ import type {
   VersionReview,
 } from "../types/generated";
 import { parseSse } from "./sse.ts";
+import type { Region } from "../state/prefs.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -106,9 +107,10 @@ async function stream<T>(path: string, body: unknown, onEvent: (e: AgentEvent) =
   throw new ApiError(502, "поток оборвался до итога");
 }
 
-const reportPath = (id: string) => `/cases/${encodeURIComponent(id)}/report`;
+const reportPath = (id: string, standard: Region = "ru") =>
+  `/cases/${encodeURIComponent(id)}/report?standard=${encodeURIComponent(standard)}`;
 /** Адрес отчёта для ссылки «Открыть .md». */
-export const reportUrl = (id: string) => BASE + reportPath(id);
+export const reportUrl = (id: string, standard: Region = "ru") => BASE + reportPath(id, standard);
 
 const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
 const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
@@ -195,8 +197,8 @@ export const api = {
   exampleHypotheses: (id: string) => request<HypothesesUpdate>(`${c(id)}/examples/hypotheses`),
   exampleClarifications: (id: string) => request<Clarification[]>(`${c(id)}/examples/clarifications`),
   /** Отчёт Markdown: собирает сервер из результатов алгоритмов, состояния и журнала. */
-  report: async (id: string): Promise<string> => {
-    const res = await fetch(BASE + reportPath(id));
+  report: async (id: string, standard: Region = "ru"): Promise<string> => {
+    const res = await fetch(BASE + reportPath(id, standard));
     if (!res.ok) throw new ApiError(res.status, res.statusText);
     return res.text();
   },

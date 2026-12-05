@@ -1,6 +1,8 @@
 // Шапка: марка «Нить», путь «Реестр дел › Лаборатория 305» (дело переключается здесь же) и состояние ИИ.
 // Состояние ИИ — одной короткой строкой; модели ролей — в подсказке: это справка, а не рабочий инструмент.
+import { usePrefs } from "../state/prefs.ts";
 import type { CaseSummary, Health } from "../types/generated";
+import { REGION_INFO, REGION_ORDER } from "./regions.ts";
 
 type RoleState = { provider?: string; model?: string; available?: boolean };
 type LlmState = RoleState & { mode?: string; roles?: Record<string, RoleState> };
@@ -84,6 +86,38 @@ export function TopBar({
       <p className="mast-end label" title={modelStatus(health)} data-testid="model-status">
         {modelShort(health)}
       </p>
+      <Prefs />
     </header>
+  );
+}
+
+/** Стандарт региона и тема: действуют сразу на всё — метки улик, единицы на плане, форму отчёта, цвета. */
+function Prefs() {
+  const { theme, region, setTheme, setRegion } = usePrefs();
+  const info = REGION_INFO[region];
+  return (
+    <div className="mast-prefs">
+      <label className="mast-region" title={`Метки улик, единицы и форма отчёта: ${info.name}, ${info.form}`}>
+        <span className="label">Стандарт</span>
+        <select value={region} onChange={(e) => setRegion(e.target.value as typeof region)} data-testid="region">
+          {REGION_ORDER.map((r) => (
+            <option key={r} value={r}>
+              {REGION_INFO[r].short}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="mast-theme"
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-pressed={theme === "dark"}
+        data-testid="theme"
+        title={theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему"}
+      >
+        <span aria-hidden="true" className={`mast-theme-icon mast-theme-icon--${theme}`} />
+        {theme === "dark" ? "Тёмная" : "Светлая"}
+      </button>
+    </div>
   );
 }
