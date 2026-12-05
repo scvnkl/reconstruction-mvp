@@ -76,6 +76,11 @@ final class ScanController: NSObject, ObservableObject, RoomCaptureViewDelegate 
         result = nil
         startedAt = Date()
         phase = .scanning
+    }
+
+    /// Запустить съёмку, когда RoomCaptureView уже на экране (ContentView зовёт из onAppear).
+    func run() {
+        guard phase == .scanning, grabTask == nil, let view = captureView else { return }
         UIApplication.shared.isIdleTimerDisabled = true
         view.captureSession.run(configuration: RoomCaptureSession.Configuration())
         grabTask = Task { [weak self] in

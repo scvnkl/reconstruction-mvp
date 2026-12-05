@@ -28,7 +28,9 @@ struct ContentView: View {
     private var capture: some View {
         ZStack(alignment: .bottom) {
             if let view = scan.captureView {
-                CaptureView(view: view).ignoresSafeArea()
+                CaptureView(view: view)
+                    .ignoresSafeArea()
+                    .onAppear { scan.run() }
             }
             VStack(spacing: 12) {
                 if scan.phase == .scanning {
