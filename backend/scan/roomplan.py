@@ -312,9 +312,10 @@ def build_case(pkg: ScanPackage, frames: dict[str, bytes], case_id: str, title: 
     # верх предметов не выше потолка
     H = max(H, max((x["maxMm"][1] for x in furniture), default=0))
 
-    when = (pkg.capturedAt or "")[:10]
-    device = pkg.device or "устройство с лидаром"
-    summary = (f"Помещение снято {device}{' ' + when if when else ''}: стен {len(pkg.walls)}, дверей {len(pkg.doors)}, "
+    day = (pkg.capturedAt or "")[:10].split("-")
+    when = ".".join(reversed(day)) if len(day) == 3 else ""  # 2026-12-05 → 05.12.2026
+    shot = ", ".join(x for x in (pkg.device, when) if x)
+    summary = (f"Комната из скана{f' ({shot})' if shot else ''}: стен {len(pkg.walls)}, дверей {len(pkg.doors)}, "
                f"окон {len(pkg.windows)}, предметов {len(pkg.objects)}. Материалы дела добавляются отдельно.")
     case = {
         "schemaVersion": 2,

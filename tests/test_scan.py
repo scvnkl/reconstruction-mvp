@@ -191,3 +191,4 @@ def test_package_from_ipad_app_is_read() -> None:
     # UUID, порядок ключей и пол из iOS 17 ничего не меняют: та же комната, та же мебель, те же цвета
     assert (case.roomMm.width, case.roomMm.depth) == (5200, 3800)
     assert (report.walls, report.doors, report.windows, report.objects, report.colored) == (4, 1, 1, 7, 7)
+    assert case.summary.startswith("Комната из скана (iPad, 05.12.2026): стен 4, дверей 1, окон 1, предметов 7.")
