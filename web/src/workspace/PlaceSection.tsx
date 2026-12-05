@@ -4,12 +4,17 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { inspect } from "../app/navigate";
+import { floorPolygon } from "../scene/footprint.ts";
+import { useCaseEdit, usePlacing } from "../state/edit";
+import { insideFloor } from "../ui/materials";
+import { startNewMark } from "./marking";
 import { PlanLegend, SitePlan } from "../app/SitePlan";
 import { labelOf } from "../scene/caseGeometry.ts";
 import { MODE_LABEL, hasWebGL } from "../scene/modes";
 import { SceneView } from "../scene/SceneView";
 import { clockAt } from "../scene/units.ts";
 import { useReconstruction, type Reconstruction } from "../scene/useReconstruction";
+import { useInspector } from "../state/inspector";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { PlaceView } from "../state/route.ts";
 import { useWorkspace } from "../state/workspace";
@@ -38,7 +43,69 @@ export function PlaceTools({ c }: { c: Case }) {
         testid="view"
       />
       <Layers c={c} />
+      <MarkTool />
     </>
+  );
+}
+
+/** «Поставить метку» — только в своём деле: показательные не меняются. */
+function MarkTool() {
+  const { own } = useCaseEdit();
+  const placing = usePlacing((s) => s.placing);
+  if (!own) return null;
+  const on = placing?.mode === "new";
+  return (
+    <button
+      type="button"
+      className="ws-tool"
+      aria-pressed={on}
+      onClick={() => {
+        if (!on) return startNewMark();
+        usePlacing.getState().stop();
+        const ins = useInspector.getState();
+        if (ins.item?.kind === "mark") ins.close();
+      }}
+      data-testid="tool-mark"
+    >
+      Поставить метку
+    </button>
+  );
+}
+
+/** Полоса над планом в режиме щелчка: что делать, ошибка точки, отмена (и Esc). */
+function PlacingBar() {
+  const placing = usePlacing((s) => s.placing);
+  const error = usePlacing((s) => s.error);
+  useEffect(() => {
+    if (!placing) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && usePlacing.getState().stop();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [placing]);
+  if (!placing) return null;
+  return (
+    <div className="placing" role="status" data-testid="placing-bar">
+      <p>
+        {placing.mode === "new" ? "Щёлкните по плану, где лежит улика" : `Щёлкните новое место для «${placing.label}»`}
+        {error && (
+          <span className="placing-error" role="alert" data-testid="placing-error">
+            {error}
+          </span>
+        )}
+      </p>
+      <button
+        type="button"
+        className="btn btn--quiet"
+        onClick={() => {
+          usePlacing.getState().stop();
+          const ins = useInspector.getState();
+          if (placing.mode === "new" && ins.item?.kind === "mark") ins.close();
+        }}
+        data-testid="placing-cancel"
+      >
+        Отмена (Esc)
+      </button>
+    </div>
   );
 }
 
@@ -69,6 +136,29 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   }, [active, mounted, webgl]);
 
   const on3d = placeView === "3d";
+  // постановка метки (своё дело): только на плане и только пока раздел открыт
+  const { reload } = useCaseEdit();
+  const placing = usePlacing((s) => s.placing);
+  const draft = usePlacing((s) => s.point);
+  useEffect(() => {
+    if (!active || on3d) usePlacing.getState().stop();
+  }, [active, on3d]);
+  const onPoint = async (x: number, z: number) => {
+    const st = usePlacing.getState();
+    if (!st.placing) return;
+    if (!insideFloor(floorPolygon(c), x, z)) return st.setError("Точка вне комнаты: щёлкните внутри контура пола.");
+    if (st.placing.mode === "new") return st.setPoint([x, z]);
+    const { id } = st.placing;
+    const y = c.objects.find((o) => o.id === id)?.pointMm?.[1] ?? 0;
+    try {
+      await api.patchMark(c.id, id, { pointMm: [x, y, z] });
+      await reload();
+      usePlacing.getState().stop();
+      inspect(id);
+    } catch (e) {
+      usePlacing.getState().setError(e instanceof Error ? e.message : String(e));
+    }
+  };
   // план показывает тех же людей, что и 3D: по материалам и участников события версии в момент t
   const figures = useMemo(() => (people ? [...rec.figures, ...rec.actors, ...(rec.ghost ? [rec.ghost] : [])] : []), [people, rec.figures, rec.actors, rec.ghost]);
   const hid = useScene((s) => s.selectedHypothesisId);
@@ -84,9 +174,11 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
             versionId={hid}
             travel={active && !on3d}
             ping={ping}
-            action={three ? { label: "Показать в 3D", run: showIn3d, testid: "tag-show-3d" } : undefined}
+            action={three && !placing ? { label: "Показать в 3D", run: showIn3d, testid: "tag-show-3d" } : undefined}
+            place={placing ? { onPoint: (x, z) => void onPoint(x, z), draft: placing.mode === "new" ? draft : null } : null}
             label={`План места происшествия: ${c.title}. Метки улик — кнопки; выбранная — ${selected ? labelOf(c, selected) : "нет"}`}
           />
+          <PlacingBar />
           <PlanLegend
             people={figures.some((f) => f.kind !== "version")}
             version={figures.some((f) => f.kind === "version")}

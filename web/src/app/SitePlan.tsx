@@ -49,9 +49,11 @@ export interface SitePlanProps {
   ping?: { id: string; n: number } | null;
   /** Действие у выбранной метки («Показать в 3D»). */
   action?: { label: string; run: (id: string) => void; testid: string };
+  /** Постановка метки (своё дело): щелчок по чертежу отдаёт точку в мм; draft — черновая метка. */
+  place?: { onPoint: (x: number, z: number) => void; draft?: [number, number] | null } | null;
 }
 
-export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action }: SitePlanProps) {
+export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
   const focusIds = new Set(focus?.ids ?? []);
@@ -101,6 +103,7 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
   const at = (x: number, z: number): CSSProperties => ({ left: `${(100 * (x - vb.x)) / vb.w}%`, top: `${(100 * (z - vb.y)) / vb.h}%` });
   // подписи людей — в пикселях экрана, а не в долях помещения: на узкой лестнице и в широкой лаборатории один кегль
   const boxRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const [boxW, setBoxW] = useState(0);
   const hasPeople = figures.length > 0;
   useLayoutEffect(() => {
@@ -114,9 +117,27 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
   const people = planPeople(c, figures, markers, vb, boxW > 0 ? vb.w / boxW : unit / 900, versionId);
 
   return (
-    <div className="plan" data-crop={crop || undefined}>
-      <div className="plan-box" ref={boxRef} style={{ "--ar": vb.w / vb.h } as CSSProperties}>
+    <div className="plan" data-crop={crop || undefined} data-placing={place ? true : undefined}>
+      <div
+        className="plan-box"
+        ref={boxRef}
+        style={{ "--ar": vb.w / vb.h } as CSSProperties}
+        onClick={
+          place
+            ? (e) => {
+                // экран → миллиметры чертежа: обратная матрица SVG учитывает поля и вписывание viewBox
+                const svg = svgRef.current;
+                const m = svg?.getScreenCTM();
+                if (!svg || !m) return;
+                const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+                place.onPoint(Math.round(p.x), Math.round(p.y));
+              }
+            : undefined
+        }
+        data-testid={place ? "plan-placing" : undefined}
+      >
         <svg
+          ref={svgRef}
           key={c.id}
           className="siteplan"
           data-draw={draw || undefined}
@@ -284,6 +305,11 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               </span>
             );
           })}
+          {place?.draft && (
+            <span className="plan-tag plan-tag--draft" style={at(place.draft[0], place.draft[1])} aria-hidden="true" data-testid="plan-draft">
+              +
+            </span>
+          )}
         </div>
       </div>
     </div>

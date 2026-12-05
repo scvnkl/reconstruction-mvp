@@ -151,12 +151,13 @@ export function App() {
   }, []);
 
   const view = current ? views[current] : null;
+  const reload = useCallback(() => (current ? load(current) : Promise.resolve(null)), [current, load]);
   return (
     <div className="shell">
       <TopBar cases={cases} caseId={current} title={view?.case.title ?? null} health={health} onHome={() => go(null)} onOpen={(id) => go(id)} />
       {current ? (
         view ? (
-          <CaseWorkspace key={view.case.id} view={view} onState={patchState} />
+          <CaseWorkspace key={view.case.id} view={view} onState={patchState} own={own.has(view.case.id)} reload={reload} />
         ) : (
           <main className="workbench-loading" aria-busy="true">
             {error ? `Не удалось открыть дело: ${error}` : "Открываю дело…"}
