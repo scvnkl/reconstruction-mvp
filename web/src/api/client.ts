@@ -18,6 +18,8 @@ import type {
   Clarification,
   DetectiveResponse,
   ExpertResponse,
+  FurnitureMove,
+  FurniturePatch,
   Health,
   Hypothesis,
   HypothesesUpdate,
@@ -26,6 +28,9 @@ import type {
   ParseResponse,
   RankedCheck,
   RunsResponse,
+  Scenario,
+  SceneBrief,
+  SimulationResult,
   Source,
   SourcePatch,
   Thread,
@@ -148,6 +153,16 @@ export const api = {
   patchMark: (id: string, objectId: string, body: Partial<MarkPatch>) =>
     request<CaseObject>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteMark: (id: string, objectId: string) => request<null>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "DELETE" }),
+
+  // Обстановка и события с предметами (задание 23). Переставить мебель можно только в своём деле (403 в показательном),
+  // невозможное положение сервер отклоняет с причиной (422). Сценарий считается и сохраняется в любом деле.
+  moveFurniture: (id: string, furnitureId: string, body: Partial<FurniturePatch>) =>
+    request<FurnitureMove>(`${c(id)}/furniture/${encodeURIComponent(furnitureId)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  simulate: (id: string, scenario: Scenario, signal?: AbortSignal) => post<SimulationResult>(`${c(id)}/simulate`, scenario, signal),
+  saveScenario: (id: string, scenario: Scenario) => put<Scenario>(`${c(id)}/scenarios/${encodeURIComponent(scenario.id)}`, scenario),
+  deleteScenario: (id: string, scenarioId: string) => request<null>(`${c(id)}/scenarios/${encodeURIComponent(scenarioId)}`, { method: "DELETE" }),
+  /** Описание места для модели ИИ: предметы, опоры, массы, правила. Числа в сценарий модель не пишет. */
+  sceneBrief: (id: string) => request<SceneBrief>(`${c(id)}/scene-brief`),
 
   // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
   runBpa: (id: string, body: BpaRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body, signal),
