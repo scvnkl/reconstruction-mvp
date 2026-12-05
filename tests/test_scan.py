@@ -145,3 +145,49 @@ def test_zip_reads_only_expected_files() -> None:
         z.writestr("notes.sh", b"rm -rf /")
     pkg, frames, extra = read_package(buf.getvalue())
     assert frames == {} and extra == {}
+
+
+def as_ipad_app_writes(blob: bytes) -> bytes:
+    """Тот же скан, как его пишет «Нить.Скан» (ios/NitScan.swiftpm): папка nitscan-<UUID>, UUID вместо имён,
+    ключи по алфавиту, пол с многоугольником (iOS 17), дверь со ссылкой на стену, USDZ и CapturedRoom рядом."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        root = next(n for n in names if n.endswith("scan.json"))[: -len("scan.json")]
+        files = {n[len(root):]: z.read(n) for n in names}
+    scan = json.loads(files.pop("scan.json"))
+    uid = {}
+
+    def u(old: str) -> str:
+        return uid.setdefault(old, f"{len(uid):08X}-0000-4000-8000-000000000000")
+
+    for key in ("walls", "doors", "windows", "openings", "objects"):
+        for s in scan[key]:
+            s["id"] = u(s["id"])
+            if s.get("parent"):
+                s["parent"] = u(s["parent"])
+            if key != "objects":
+                s.setdefault("polygon", [])
+    wall = scan["walls"][0]
+    scan["floors"] = [{"id": u("floor"), "transform": wall["transform"], "dimensions": [5.2, 3.8, 0], "confidence": "high",
+                       "polygon": [[-2.6, -1.9, 0], [2.6, -1.9, 0], [2.6, 1.9, 0], [-2.6, 1.9, 0]]}]
+    scan["app"], scan["device"], scan["system"] = "Нить.Скан 1.0", "iPad", "iPadOS 18.1"
+    folder = "nitscan-6F1A2B3C-0000-4000-8000-000000000000"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{folder}/scan.json", json.dumps(scan, ensure_ascii=False, indent=2, sort_keys=True))
+        for name, b in files.items():
+            z.writestr(f"{folder}/{name}", b)
+        z.writestr(f"{folder}/room.usdz", b"PK\x03\x04usdz")
+        z.writestr(f"{folder}/capturedroom.json", b'{"walls": [], "version": 2}')
+    return buf.getvalue()
+
+
+def test_package_from_ipad_app_is_read() -> None:
+    pkg, frames, extra = read_package(as_ipad_app_writes(synth.build(synth.lab_room())))
+    assert len(frames) == 16 and set(extra) == {"room.usdz", "capturedroom.json"}
+    assert pkg.doors[0].parent in {w.id for w in pkg.walls} and pkg.floors[0].polygon
+    case, report = build_case(pkg, frames, "own-ipad", "Скан с iPad")
+    case = Case.model_validate(case)
+    # UUID, порядок ключей и пол из iOS 17 ничего не меняют: та же комната, та же мебель, те же цвета
+    assert (case.roomMm.width, case.roomMm.depth) == (5200, 3800)
+    assert (report.walls, report.doors, report.windows, report.objects, report.colored) == (4, 1, 1, 7, 7)
