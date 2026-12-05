@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "description": "Перестановка мебели своего дела. centerMm — центр на плане [x, z]; onId — на что поставить:\nfloor, wall (повесить на ближайшую стену) или id мебели. reset — вернуть как в скане. None — не менять.",
+  "properties": {
+    "centerMm": {
+      "anyOf": [
+        {
+          "description": "[x, z] на плане, мм",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "yawDeg": {
+      "anyOf": [
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "onId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "reset": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "centerMm",
+    "yawDeg",
+    "onId",
+    "reset"
+  ],
+  "title": "FurniturePatch",
+  "type": "object"
+}

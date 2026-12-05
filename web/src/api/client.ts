@@ -18,6 +18,8 @@ import type {
   Clarification,
   DetectiveResponse,
   ExpertResponse,
+  FurnitureMove,
+  FurniturePatch,
   Health,
   Hypothesis,
   HypothesesUpdate,
@@ -26,6 +28,9 @@ import type {
   ParseResponse,
   RankedCheck,
   RunsResponse,
+  Scenario,
+  SceneBrief,
+  SimulationResult,
   Source,
   SourcePatch,
   Thread,
@@ -34,6 +39,7 @@ import type {
   VersionReview,
 } from "../types/generated";
 import { parseSse } from "./sse.ts";
+import type { Region } from "../state/prefs.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -106,9 +112,10 @@ async function stream<T>(path: string, body: unknown, onEvent: (e: AgentEvent) =
   throw new ApiError(502, "поток оборвался до итога");
 }
 
-const reportPath = (id: string) => `/cases/${encodeURIComponent(id)}/report`;
+const reportPath = (id: string, standard: Region = "ru") =>
+  `/cases/${encodeURIComponent(id)}/report?standard=${encodeURIComponent(standard)}`;
 /** Адрес отчёта для ссылки «Открыть .md». */
-export const reportUrl = (id: string) => BASE + reportPath(id);
+export const reportUrl = (id: string, standard: Region = "ru") => BASE + reportPath(id, standard);
 
 const c = (id: string) => `/cases/${encodeURIComponent(id)}`;
 const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
@@ -146,6 +153,16 @@ export const api = {
   patchMark: (id: string, objectId: string, body: Partial<MarkPatch>) =>
     request<CaseObject>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteMark: (id: string, objectId: string) => request<null>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "DELETE" }),
+
+  // Обстановка и события с предметами (задание 23). Переставить мебель можно только в своём деле (403 в показательном),
+  // невозможное положение сервер отклоняет с причиной (422). Сценарий считается и сохраняется в любом деле.
+  moveFurniture: (id: string, furnitureId: string, body: Partial<FurniturePatch>) =>
+    request<FurnitureMove>(`${c(id)}/furniture/${encodeURIComponent(furnitureId)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  simulate: (id: string, scenario: Scenario, signal?: AbortSignal) => post<SimulationResult>(`${c(id)}/simulate`, scenario, signal),
+  saveScenario: (id: string, scenario: Scenario) => put<Scenario>(`${c(id)}/scenarios/${encodeURIComponent(scenario.id)}`, scenario),
+  deleteScenario: (id: string, scenarioId: string) => request<null>(`${c(id)}/scenarios/${encodeURIComponent(scenarioId)}`, { method: "DELETE" }),
+  /** Описание места для модели ИИ: предметы, опоры, массы, правила. Числа в сценарий модель не пишет. */
+  sceneBrief: (id: string) => request<SceneBrief>(`${c(id)}/scene-brief`),
 
   // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
   runBpa: (id: string, body: BpaRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body, signal),
@@ -195,8 +212,8 @@ export const api = {
   exampleHypotheses: (id: string) => request<HypothesesUpdate>(`${c(id)}/examples/hypotheses`),
   exampleClarifications: (id: string) => request<Clarification[]>(`${c(id)}/examples/clarifications`),
   /** Отчёт Markdown: собирает сервер из результатов алгоритмов, состояния и журнала. */
-  report: async (id: string): Promise<string> => {
-    const res = await fetch(BASE + reportPath(id));
+  report: async (id: string, standard: Region = "ru"): Promise<string> => {
+    const res = await fetch(BASE + reportPath(id, standard));
     if (!res.ok) throw new ApiError(res.status, res.statusText);
     return res.text();
   },

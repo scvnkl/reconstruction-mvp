@@ -108,6 +108,14 @@ class ScanInfo(Model):
     confidence: Literal["low", "medium", "high"]
 
 
+class FurniturePose(Model):
+    """Положение предмета обстановки: габариты до поворота (мм) и поворот вокруг вертикали (градусы)."""
+
+    minMm: Vec3
+    maxMm: Vec3
+    yawDeg: float = Field(default=0, ge=-180, le=180)
+
+
 class Furniture(Model):
     id: Id
     label: str
@@ -119,6 +127,7 @@ class Furniture(Model):
     yawDeg: float = Field(default=0, ge=-180, le=180)
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$", description="основной цвет, #rrggbb; без поля — цвет модели")
     scan: ScanInfo | None = None
+    scanPose: FurniturePose | None = Field(default=None, description="как предмет стоял в скане до правки человеком; без поля — не двигали")
 
     @model_validator(mode="after")
     def _box(self) -> "Furniture":
@@ -1044,6 +1053,159 @@ class Clarification(Model):
     note: str | None = None
 
 
+
+# ---------------------------------------------------------------------------
+# Сценарий событий с предметами (задание 23): подвинули, бросили, опрокинули
+# ---------------------------------------------------------------------------
+
+Region = Literal["ru", "us", "eu", "cn"]
+StepKind = Literal["move", "throw", "topple"]
+PlanPoint = Annotated[list[float], Field(min_length=2, max_length=2, description="[x, z] на плане, мм")]
+
+
+class ScenarioStep(Model):
+    """Шаг сценария. Куда и откуда — точкой на плане (toMm, fromMm) или ссылкой на предмет, метку, проём (toId, fromId):
+    координаты по ссылке считает сервер. Модель ИИ выбирает только ссылки и порядок, числа не пишет."""
+
+    id: Id
+    kind: StepKind = Field(description="move — подвинули по полу или опоре, throw — бросили, topple — опрокинули")
+    objectId: Id = Field(description="мебель (furniture) или предмет-метка (objects вида item)")
+    atS: float = Field(default=0, ge=0, description="начало шага, секунды от startClock")
+    toMm: PlanPoint | None = Field(default=None, description="move, throw — куда; topple — в какую сторону падает")
+    toId: Id | None = Field(default=None, description="то же, что toMm, ссылкой: мебель, метка, проём, место")
+    fromMm: Vec3 | None = Field(default=None, description="throw — откуда бросили: x, высота, z; без поля — с места предмета на высоте руки")
+    fromId: Id | None = None
+    yawDeg: float | None = Field(default=None, ge=-180, le=180, description="move — поворот в конце; без поля — как был")
+    byId: Id | None = Field(default=None, description="кто это сделал (человек дела)")
+    note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _target(self) -> "ScenarioStep":
+        if self.toMm is None and self.toId is None:
+            raise ValueError(f"шаг {self.id}: нужна цель — toMm или toId")
+        return self
+
+
+class Scenario(Model):
+    """Сценарий событий с предметами. Шаги идут по atS; каждый следующий видит обстановку после предыдущего.
+    Сценарий ИИ всегда начинается со статуса proposed: в дело его принимает человек."""
+
+    id: Id
+    title: str = Field(min_length=1, max_length=200)
+    hypothesisId: Id | None = None
+    origin: Literal["human", "ai"] = "human"
+    status: Literal["proposed", "confirmed", "rejected"] = "confirmed"
+    steps: list[ScenarioStep] = Field(default_factory=list, max_length=40)
+
+    @model_validator(mode="after")
+    def _steps(self) -> "Scenario":
+        ids = [s.id for s in self.steps]
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"сценарий {self.id}: id шагов повторяются")
+        return self
+
+
+class SimPose(Model):
+    """Положение предмета в момент t: центр габаритов, поворот вокруг вертикали и наклон (порядок YXZ, как в three.js)."""
+
+    t: float = Field(description="секунды от startClock")
+    centerMm: Vec3
+    yawDeg: float = 0
+    pitchDeg: float = Field(default=0, description="наклон вокруг своей оси x: падение вперёд или назад")
+    rollDeg: float = Field(default=0, description="наклон вокруг своей оси z: падение вбок")
+
+
+class SimCheck(Model):
+    id: Literal["room", "path", "ceiling", "force", "speed", "landing", "support", "tip", "target"]
+    label: str
+    status: Literal["supported", "contradicted", "unknown"]
+    reason: str
+    numbers: dict[str, float] = Field(default_factory=dict)
+
+
+class SimStep(Model):
+    """Расчёт одного шага: траектория для сцены, проверки и числа. Всё считает сервер."""
+
+    stepId: Id
+    kind: StepKind
+    objectId: Id
+    objectLabel: str
+    objectKind: Literal["furniture", "item"]
+    sizeMm: Vec3 = Field(description="габариты предмета до поворота: ширина, высота, глубина")
+    startS: float
+    durationS: float = Field(ge=0)
+    massKg: float = Field(gt=0, description="оценка массы по виду и габаритам")
+    track: list[SimPose] = Field(default_factory=list)
+    restsOn: str | None = Field(default=None, description="на чём оказался: floor, wall или id мебели")
+    endMm: Vec3 = Field(description="где оказался центр предмета")
+    checks: list[SimCheck] = Field(default_factory=list)
+    numbers: dict[str, float] = Field(default_factory=dict)
+    notes: list[str] = Field(default_factory=list)
+    verdict: Literal["consistent", "gaps", "inconsistent"]
+    summary: str
+
+
+class SimulationResult(Model):
+    scenarioId: Id | None = None
+    steps: list[SimStep] = Field(default_factory=list)
+    endS: float = 0
+    verdict: Literal["consistent", "gaps", "inconsistent"]
+    summary: str
+
+
+class ReportOptions(Model):
+    """Региональный стандарт отчёта и меток улик: ru — РФ (УПК), us — США (NIJ), eu — ЕС (ENFSI, ISO/IEC 17020), cn — Китай."""
+
+    standard: Region = "ru"
+
+
+class FurniturePatch(Model):
+    """Перестановка мебели своего дела. centerMm — центр на плане [x, z]; onId — на что поставить:
+    floor, wall (повесить на ближайшую стену) или id мебели. reset — вернуть как в скане. None — не менять."""
+
+    centerMm: PlanPoint | None = None
+    yawDeg: float | None = Field(default=None, ge=-180, le=180)
+    onId: Id | None = None
+    reset: bool = False
+
+
+class FurnitureMove(Model):
+    """Итог перестановки: что сдвинулось (сам предмет и то, что на нём стоит), на чём он стоит, что заметить."""
+
+    furniture: list[Furniture]
+    restsOn: str = Field(description="floor, wall или id мебели")
+    notes: list[str] = Field(default_factory=list)
+
+
+class BriefItem(Model):
+    """Предмет сцены для модели ИИ: только ссылки, подписи и готовые числа сервера."""
+
+    id: Id
+    label: str
+    kind: Literal["furniture", "item", "person", "opening", "place"]
+    model: str | None = None
+    centerMm: Vec3 | None = None
+    sizeMm: Vec3 | None = None
+    yawDeg: float | None = None
+    restsOn: str | None = None
+    massKg: float | None = None
+    movable: bool = False
+    throwable: bool = False
+
+
+class SceneBrief(Model):
+    """Описание места для модели, которая в следующей версии предложит сценарий событий.
+    Модель выбирает шаги и ссылки на предметы; координаты, время полёта, силы и проверки считает сервер."""
+
+    caseId: Id
+    roomMm: RoomSize
+    floorMm: list[PlanPoint]
+    items: list[BriefItem]
+    hypotheses: list[dict[str, str]] = Field(default_factory=list, description="id, title, narrative")
+    stepKinds: dict[str, str] = Field(default_factory=dict, description="вид шага → что он значит и какие поля нужны")
+    rules: list[str] = Field(default_factory=list)
+
+
 class CardPosition(Model):
     x: float
     y: float
@@ -1055,6 +1217,7 @@ class CaseState(Model):
     checks: list[Check] = Field(default_factory=list)
     clarifications: list[Clarification] = Field(default_factory=list)
     cardPositions: dict[Id, CardPosition] = Field(default_factory=dict)
+    scenarios: list[Scenario] = Field(default_factory=list, description="сценарии событий с предметами (задание 23)")
 
 
 class CaseSummary(Model):

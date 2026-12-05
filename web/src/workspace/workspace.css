@@ -12,7 +12,7 @@
 }
 .ws .btn:hover:not(:disabled) { background: var(--color-paper-2); border-color: var(--color-ink); }
 .ws .btn--accent, .ws .btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
-.ws .btn--accent:hover:not(:disabled), .ws .btn--primary:hover:not(:disabled) { background: #36404a; border-color: #36404a; }
+.ws .btn--accent:hover:not(:disabled), .ws .btn--primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 .ws .btn--line { background: transparent; }
 .ws .btn--quiet { background: transparent; border-color: transparent; color: var(--color-muted); text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 0.2em; padding-inline: var(--space-2xs); }
 .ws .btn--quiet:hover:not(:disabled) { background: transparent; border-color: transparent; color: var(--color-ink); text-decoration-color: var(--color-ink); }
@@ -53,7 +53,7 @@
   animation: return-in var(--dur-long) var(--ease-out) both;
 }
 .ws-return svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.ws-return:hover { background: #36404a; }
+.ws-return:hover { background: var(--color-accent-hover); }
 @keyframes return-in { from { opacity: 0; transform: translateX(-8px); } }
 
 .ws-tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
@@ -149,7 +149,7 @@
 .place-stage { position: relative; min-height: 0; overflow: hidden; }
 .place-plan {
   position: absolute; inset: 0; padding: var(--space-md) var(--space-lg) var(--space-lg);
-  background-color: #fbfcfb;
+  background-color: var(--color-plan);
   background-image:
     linear-gradient(var(--color-mm-major) 1px, transparent 1px),
     linear-gradient(90deg, var(--color-mm-major) 1px, transparent 1px),
@@ -183,7 +183,7 @@
 .now-badge { flex: none; display: inline-block; padding: 1px 6px; border: 1px solid currentColor; font: 600 var(--text-xs)/1.4 var(--font-body); white-space: nowrap; }
 /* наблюдение — сплошная рамка (как сплошной контур человека), событие версии — красный пунктир: это реконструкция */
 .now-badge--observed, .now-badge--known { color: var(--color-ink); }
-.now-badge--weak, .now-badge--partial { border-style: dashed; color: #7a5a12; }
+.now-badge--weak, .now-badge--partial { border-style: dashed; color: var(--color-warn); }
 .now-badge--version { color: var(--color-red); border-style: dashed; background: color-mix(in oklab, var(--color-red) 7%, transparent); }
 .now-badge--unknown { color: var(--color-muted); border-style: dotted; }
 .now[data-kind="version"] { box-shadow: inset 3px 0 0 var(--color-red); }
@@ -193,14 +193,14 @@
 .place-player {
   --color-stage: var(--color-sheet); --color-stage-2: var(--color-sheet); --color-stage-3: var(--color-paper-2);
   --color-stage-ink: var(--color-ink); --color-stage-muted: var(--color-muted); --color-stage-line: var(--color-line-2);
-  --color-scrim: var(--color-sheet); --color-scan: var(--color-ink); --color-scan-ink: #ffffff;
+  --color-scrim: var(--color-sheet); --color-scan: var(--color-ink); --color-scan-ink: var(--color-accent-ink);
   background: var(--color-sheet);
 }
 /* состояние момента уже в полосе над плеером; здесь остаётся доля вечера */
 .place-player .tl-status { visibility: hidden; }
 .place-player .tl { padding: var(--space-xs) var(--gutter) var(--space-2xs); background: var(--color-sheet); }
-.place-player .tl-btn--play:hover { background: #36404a; }
-.place-player .tl-seg--partial { background: repeating-linear-gradient(-45deg, rgb(28 33 38 / 0.55) 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px rgb(28 33 38 / 0.3); }
+.place-player .tl-btn--play:hover { background: var(--color-accent-hover); }
+.place-player .tl-seg--partial { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--color-ink) 55%, transparent) 0 1.5px, transparent 1.5px 5px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 30%, transparent); }
 .place-player .tl-cursor { box-shadow: 0 0 0 1px var(--color-sheet); }
 .place-player .scene-clock { font-size: var(--text-lg); font-weight: 600; }
 .place-player .tl-row { gap: var(--space-sm); }
@@ -402,3 +402,45 @@
 .edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .edit-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); width: 100%; padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--color-red); border-radius: 2px; font-size: var(--text-sm); }
 .edit-confirm > span { flex: 1 1 100%; }
+
+/* Правка мебели и сценарий событий (задание 23) */
+.fe-grid { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.fe-pad { display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 30px); gap: 2px; }
+.fe-pad .btn { min-height: 0; padding: 0; justify-content: center; }
+.fe-up { grid-area: 1 / 2; }
+.fe-left { grid-area: 2 / 1; }
+.fe-right { grid-area: 2 / 3; }
+.fe-down { grid-area: 3 / 2; }
+.fe-turn { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.fe-hint { margin: 0; font-size: var(--text-xs); }
+.fe-notes, .sc-notes { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); color: var(--color-warn); }
+.sc { display: grid; gap: var(--space-sm); }
+.sc-intro, .sc-hint { margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.sc-ai { margin: 0; padding: var(--space-2xs) var(--space-xs); border-left: 3px solid var(--color-marker); font-size: var(--text-sm); }
+.sc-saved li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.sc-decide { display: flex; gap: var(--space-2xs); width: 100%; padding-top: 4px; }
+.sc-draft { gap: var(--space-xs); }
+.sc-steps { display: grid; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
+.sc-step { border: 1px solid var(--color-line); border-left: 3px solid var(--color-line-2); background: var(--color-sheet); }
+.sc-step[data-verdict="consistent"] { border-left-color: var(--color-success); }
+.sc-step[data-verdict="gaps"] { border-left-color: var(--color-muted); }
+.sc-step[data-verdict="inconsistent"] { border-left-color: var(--color-red); }
+.sc-step-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-xs); width: 100%;
+  padding: var(--space-2xs) var(--space-xs); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sc-step-head:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.sc-n { display: grid; place-items: center; width: 20px; height: 20px; background: var(--color-marker); color: var(--color-marker-ink); font-weight: 700; font-size: var(--text-xs); }
+.sc-what { display: grid; font-size: var(--text-sm); line-height: 1.4; }
+.sc-what small { font-size: var(--text-xs); }
+.sc-step-body { display: grid; gap: var(--space-xs); padding: 0 var(--space-xs) var(--space-xs); border-top: 1px solid var(--color-line); padding-top: var(--space-xs); }
+.sc-add { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-xs); }
+.sc-res { display: grid; gap: 4px; padding: var(--space-2xs) var(--space-xs) var(--space-xs); border-top: 1px dashed var(--color-line); font-size: var(--text-sm); }
+.sc-res p { margin: 0; line-height: 1.5; }
+.sc-checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sc-checks li { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); align-items: baseline; gap: var(--space-2xs); line-height: 1.45; }
+.sc-checks .status { justify-self: start; }
+.sc-result p { margin: 0; }
+@media (max-width: 560px) {
+  .sc-add { grid-template-columns: minmax(0, 1fr); }
+}

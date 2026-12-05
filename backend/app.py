@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend import logs
 from backend.agents.llm import LlmClient
-from backend.api import analysis, cases, examples, experts, materials, own, report, stream, threads
+from backend.api import analysis, cases, examples, experts, materials, own, report, scene_edit, stream, threads
 from backend.api.deps import get_settings
 from backend.config import Settings
 from backend.storage import Storage
@@ -74,7 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         })
 
-    for module in (own, materials, cases, threads, experts, stream, analysis, report, examples):
+    for module in (own, materials, scene_edit, cases, threads, experts, stream, analysis, report, examples):
         app.include_router(module.router)
 
     _mount_web(app, settings)

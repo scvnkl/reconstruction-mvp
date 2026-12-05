@@ -15,7 +15,9 @@ export type InspectorItem =
   /** Связь на схеме связей. */
   | { kind: "thread"; id: string }
   /** Новая метка улики своего дела: форма, точка — щелчком по плану (задание 22). */
-  | { kind: "mark" };
+  | { kind: "mark" }
+  /** Сценарий событий с предметами: шаги, расчёт сервера, показ (задание 23). */
+  | { kind: "scenario" };
 
 interface InspectorStore {
   item: InspectorItem | null;

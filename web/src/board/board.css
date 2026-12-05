@@ -4,11 +4,11 @@
 .board {
   --font-hand: var(--font-body);
   --pin-fact: var(--color-confirm);
-  --pin-computed: #2b6a4e;
+  --pin-computed: var(--color-success);
   --pin-ai: #b07800;
   --pin-unknown: #8b949a;
   --thread-human: var(--color-confirm);
-  --thread-algorithm: #2b6a4e;
+  --thread-algorithm: var(--color-success);
   --card-paper: var(--color-sheet);
   --card-shadow: 0 1px 0 rgb(28 33 38 / 0.10), 0 6px 14px -10px rgb(28 33 38 / 0.35);
   display: flex;
@@ -23,7 +23,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background-color: #fbfcfb;
+  background-color: var(--color-plan);
   background-image:
     linear-gradient(var(--color-mm-major) 1px, transparent 1px),
     linear-gradient(90deg, var(--color-mm-major) 1px, transparent 1px),
@@ -55,7 +55,7 @@
 .bbtn:active:not(:disabled) { transform: translateY(1px); }
 .bbtn:disabled { opacity: 0.6; cursor: not-allowed; }
 .bbtn--red { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
-.bbtn--red:hover:not(:disabled) { background: #36404a; }
+.bbtn--red:hover:not(:disabled) { background: var(--color-accent-hover); }
 .bcheck, .bselect {
   display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 30px;
   font-size: var(--text-sm); cursor: pointer;
@@ -81,7 +81,7 @@
 .bcard {
   position: relative; box-sizing: border-box; width: 100%;
   padding: 24px 12px 12px; background: var(--card-paper); box-shadow: var(--card-shadow);
-  border: 1px solid #c9cfd2; border-radius: 2px;
+  border: 1px solid var(--color-card-line); border-radius: 2px;
   transition: rotate var(--dur-long) var(--ease-out), scale var(--dur-long) var(--ease-out), box-shadow var(--dur-long) var(--ease-out), opacity var(--dur-short) var(--ease-out);
 }
 .bcard.is-on { scale: 1.02; border-color: var(--color-ink); box-shadow: 0 0 0 1px var(--color-ink), 0 0 0 5px rgb(242 194 0 / 0.55), 0 14px 24px -14px rgb(28 33 38 / 0.6); }
@@ -132,7 +132,7 @@
 
 /* улика: снимок с номером метки (жёлтая табличка, как в сцене) */
 .bcard--evidence { padding: 24px 9px 10px; }
-.polaroid-photo { position: relative; height: 84px; display: grid; place-items: center; background: #e9ecec; border: 1px solid #d6dbdd; }
+.polaroid-photo { position: relative; height: 84px; display: grid; place-items: center; background: var(--color-card-photo); border: 1px solid var(--color-line); }
 .polaroid-icon { width: 40px; height: 40px; fill: none; stroke: var(--color-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .polaroid-kind { position: absolute; left: 6px; bottom: 4px; color: var(--color-muted); }
 .bcard-tag { position: absolute; top: 6px; left: 6px; font-size: 12px; }
@@ -143,10 +143,10 @@
 .bcard--evidence .bcard-caveat { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* результат: лист расчёта, отбивка цветом алгоритма */
-.bcard--result { background: #f7f9f8; box-shadow: inset 3px 0 0 var(--pin-computed), var(--card-shadow); padding: 24px 14px 14px 16px; }
+.bcard--result { background: var(--color-card-fill); box-shadow: inset 3px 0 0 var(--pin-computed), var(--card-shadow); padding: 24px 14px 14px 16px; }
 .bcard--result h4 { font: 400 15px/1.15 var(--font-body); letter-spacing: -0.02em; margin-bottom: 6px; }
 .printout { margin: 0; font: 400 11.5px/1.45 var(--font-mono); }
-.printout div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #e1e5e4; }
+.printout div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--color-line); }
 .printout dt { color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .printout dd { margin: 0; text-align: right; white-space: nowrap; }
 .stamp {
@@ -169,7 +169,7 @@
 /* --- нити --- */
 .thread-line, .thread-shadow, .thread-hit { fill: none; stroke-linecap: round; }
 .thread-line, .thread-shadow { pointer-events: none; }
-.thread-shadow { stroke: rgb(255 255 255 / 0.85); stroke-width: 5; }
+.thread-shadow { stroke: color-mix(in srgb, var(--color-plan) 85%, transparent); stroke-width: 5; }
 .thread-line { stroke: var(--thread-human); stroke-width: 2; transition: stroke-width var(--dur-short) var(--ease-out); }
 .thread--algorithm .thread-line { stroke: var(--thread-algorithm); stroke-width: 1.3; }
 .thread--algorithm .thread-shadow { stroke-width: 1.8; }
@@ -207,7 +207,7 @@
 .board-field textarea { resize: vertical; font-family: var(--font-body); }
 
 /* --- условные знаки --- */
-.board-legend { position: absolute; z-index: 6; left: 14px; bottom: 14px; background: rgb(255 255 255 / 0.95); border: 1px solid var(--color-line); font-size: var(--text-xs); }
+.board-legend { position: absolute; z-index: 6; left: 14px; bottom: 14px; background: var(--color-veil); border: 1px solid var(--color-line); font-size: var(--text-xs); }
 .board-legend summary { padding: 6px 10px; cursor: pointer; }
 .board-legend ul { list-style: none; margin: 0; padding: 0 10px 8px; display: grid; gap: 4px; }
 .board-legend li { display: flex; gap: 8px; align-items: center; }

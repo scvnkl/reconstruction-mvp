@@ -7,12 +7,14 @@
 // реестра, планом дела и 3D (view-transition-name «nit-picked»).
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
+import { markerPlace, markerShape } from "../scene/evidenceSupport.ts";
+import { planPath, poseAt, stepsOf } from "../scene/simPose.ts";
 import { floorPolygon, svgTurn } from "../scene/footprint.ts";
 import { type Figure, personColor } from "../scene/people.ts";
-import type { Case } from "../types/generated";
+import type { Case, SimStep } from "../types/generated";
+import { usePrefs } from "../state/prefs.ts";
 import { type Box, FIGURE_KIND, labelSpot, planCaption, textWidth } from "./planPeople.ts";
-
-const metres = (mm: number) => `${(mm / 1000).toFixed(2).replace(".", ",")} м`;
+import { formatLength, REGION_INFO, scaleStepLabel, scaleStepMm } from "./regions.ts";
 
 /** Проём (дверь, окно) на ближайшей стене: отрезок вдоль стены. */
 function openingSegment(w: number, d: number, at: [number, number, number], width: number): [number, number, number, number] {
@@ -51,11 +53,28 @@ export interface SitePlanProps {
   action?: { label: string; run: (id: string) => void; testid: string };
   /** Постановка метки (своё дело): щелчок по чертежу отдаёт точку в мм; draft — черновая метка. */
   place?: { onPoint: (x: number, z: number) => void; draft?: [number, number] | null } | null;
+  /** Мебель: щелчок выбирает; выбранную в своём деле можно перетащить (onDrop — новая точка центра, мм; отказ сервера — откат). */
+  furniture?: { selectedId: string | null; onPick: (id: string) => void; onDrop?: (id: string, at: [number, number]) => Promise<unknown> } | null;
+  /** Сценарий событий с предметами: траектории сервера и момент плеера. */
+  sim?: { steps: SimStep[]; t: number | null } | null;
 }
 
-export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null }: SitePlanProps) {
+const FIXED_MODELS = new Set(["door", "window"]);
+
+/** След от предмета на плане: при наклоне ящик «ложится» — проекция длиннее по оси наклона. */
+function footprint(size: [number, number, number], pitchDeg: number, rollDeg: number): [number, number] {
+  const p = (Math.abs(pitchDeg) * Math.PI) / 180;
+  const r = (Math.abs(rollDeg) * Math.PI) / 180;
+  const [w, h, d] = size;
+  return [w * Math.cos(r) + h * Math.sin(r), d * Math.cos(p) + h * Math.sin(p)];
+}
+
+export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null, furniture: pick = null, sim = null }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
+  // единицы и вид табличек — по стандарту региона из шапки
+  const region = usePrefs((s) => s.region);
+  const len = (mm: number) => formatLength(mm, region);
   const focusIds = new Set(focus?.ids ?? []);
   const zones = (focus?.zones ?? []).map((id) => ({ id, label: c.places.find((p) => p.id === id)?.label ?? id, r: placeRect(c, id)?.rect })).filter((z) => z.r);
 
@@ -96,8 +115,13 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
   const full = !crop;
   const dimY = d + (vb.y + vb.h - d) * 0.45;
   const dimX = vb.x * 0.45;
-  // масштабная линейка: 1 м на большом листе, 0,5 м на фрагменте; деления по 10 см
-  const bar = unit > 3000 ? 1000 : 500;
+  // масштабная линейка: 1 м на большом листе, 0,5 м на фрагменте, деления по 10 см;
+  // в США — 3 фута или 1 фут, деления по 6 дюймов
+  const step = scaleStepMm(region);
+  const imperial = REGION_INFO[region].imperial;
+  const bar = unit > 3000 ? step : imperial ? step / 3 : step / 2;
+  const cell = imperial ? 152.4 : 100;
+  const barLabel = unit > 3000 ? scaleStepLabel(region) : imperial ? "1 фут" : "0,5 м";
   const barX = vb.x + unit * 0.04;
   const barY = vb.y + unit * 0.035;
   const at = (x: number, z: number): CSSProperties => ({ left: `${(100 * (x - vb.x)) / vb.w}%`, top: `${(100 * (z - vb.y)) / vb.h}%` });
@@ -115,6 +139,18 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
     return () => ro.disconnect();
   }, [hasPeople]);
   const people = planPeople(c, figures, markers, vb, boxW > 0 ? vb.w / boxW : unit / 900, versionId);
+
+  // перетаскивание выбранной мебели: смещение в мм до ответа сервера; при отказе предмет возвращается
+  const [drag, setDrag] = useState<{ id: string; from: [number, number]; dx: number; dz: number; pending: boolean } | null>(null);
+  const dragged = useRef(false);
+  const toMm = (e: { clientX: number; clientY: number }): [number, number] | null => {
+    const m = svgRef.current?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  };
+  const simIds = sim ? [...new Set(sim.steps.filter((x) => x.track.length).map((x) => x.objectId))] : [];
+  const simFurniture = new Set(simIds.filter((id) => c.furniture.some((f) => f.id === id)));
 
   return (
     <div className="plan" data-crop={crop || undefined} data-placing={place ? true : undefined}>
@@ -143,23 +179,81 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
           data-draw={draw || undefined}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           role="img"
-          aria-label={label ?? `Схема места происшествия: ${c.title}, помещение ${metres(w)} на ${metres(d)}, меток улик: ${markers.length}`}
+          aria-label={label ?? `Схема места происшествия: ${c.title}, помещение ${len(w)} на ${len(d)}, меток улик: ${markers.length}`}
         >
           {/* обстановка — под стенами */}
-          <g className="siteplan-furniture">
-            {c.furniture.map((f) => (
-              <rect
-                key={f.id}
-                x={Math.min(f.minMm[0], f.maxMm[0])}
-                y={Math.min(f.minMm[2], f.maxMm[2])}
-                width={Math.abs(f.maxMm[0] - f.minMm[0])}
-                height={Math.abs(f.maxMm[2] - f.minMm[2])}
-                transform={svgTurn(f)}
-                vectorEffect="non-scaling-stroke"
-              >
-                <title>{f.label}</title>
-              </rect>
-            ))}
+          <g className="siteplan-furniture" data-pick={(pick && !place) || undefined}>
+            {c.furniture.map((f) => {
+              const on = pick?.selectedId === f.id;
+              const d = drag?.id === f.id ? drag : null;
+              const canDrag = on && !!pick?.onDrop && !place && !FIXED_MODELS.has(f.model ?? "");
+              const live = pick && !place;
+              return (
+                <g key={f.id} transform={d ? `translate(${d.dx} ${d.dz})` : undefined}>
+                  <rect
+                    x={Math.min(f.minMm[0], f.maxMm[0])}
+                    y={Math.min(f.minMm[2], f.maxMm[2])}
+                    width={Math.abs(f.maxMm[0] - f.minMm[0])}
+                    height={Math.abs(f.maxMm[2] - f.minMm[2])}
+                    transform={svgTurn(f)}
+                    vectorEffect="non-scaling-stroke"
+                    data-furniture={f.id}
+                    data-on={on || undefined}
+                    data-drag={canDrag || undefined}
+                    data-ghost={simFurniture.has(f.id) || undefined}
+                    data-pending={d?.pending || undefined}
+                    role={live ? "button" : undefined}
+                    tabIndex={live ? 0 : undefined}
+                    aria-label={live ? `${f.label}: выбрать${canDrag ? ", перетащить" : ""}` : undefined}
+                    aria-pressed={live ? on : undefined}
+                    onKeyDown={live ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick.onPick(f.id)) : undefined}
+                    onClick={
+                      live
+                        ? (e) => {
+                            e.stopPropagation();
+                            if (dragged.current) return void (dragged.current = false);
+                            pick.onPick(f.id);
+                          }
+                        : undefined
+                    }
+                    onPointerDown={
+                      canDrag
+                        ? (e) => {
+                            const at = toMm(e);
+                            if (!at || drag?.pending) return;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setDrag({ id: f.id, from: at, dx: 0, dz: 0, pending: false });
+                          }
+                        : undefined
+                    }
+                    onPointerMove={
+                      canDrag
+                        ? (e) => {
+                            if (!d || d.pending) return;
+                            const at = toMm(e);
+                            if (at) setDrag({ ...d, dx: Math.round(at[0] - d.from[0]), dz: Math.round(at[1] - d.from[1]) });
+                          }
+                        : undefined
+                    }
+                    onPointerUp={
+                      canDrag
+                        ? () => {
+                            if (!d || d.pending) return;
+                            // меньше 2 % листа — это щелчок, а не перенос
+                            if (Math.hypot(d.dx, d.dz) < unit * 0.02) return setDrag(null);
+                            dragged.current = true;
+                            setDrag({ ...d, pending: true });
+                            const [cx, cz] = [(f.minMm[0] + f.maxMm[0]) / 2, (f.minMm[2] + f.maxMm[2]) / 2];
+                            void pick.onDrop!(f.id, [Math.round(cx + d.dx), Math.round(cz + d.dz)]).finally(() => setDrag(null));
+                          }
+                        : undefined
+                    }
+                  >
+                    <title>{f.label}</title>
+                  </rect>
+                </g>
+              );
+            })}
           </g>
           {c.floorMm ? (
             // комната из скана может быть не прямоугольной: стены по контуру пола
@@ -198,6 +292,42 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               <circle key={s.id} cx={s.positionMm[0]} cy={s.positionMm[2]} r={Math.max(40, Math.max(s.widthMm, s.lengthMm) / 2)} />
             ))}
           </g>
+          {/* сценарий с предметами: пунктир пути и предмет в момент плеера; где он стоял — бледным контуром */}
+          {sim && simIds.length > 0 && (
+            <g className="siteplan-sim" data-testid="plan-sim">
+              {simIds.map((id) => {
+                const first = stepsOf(sim.steps, id)[0];
+                const p = poseAt(sim.steps, id, sim.t);
+                if (!p) return null;
+                const path = planPath(sim.steps, id);
+                const [cx, , cz] = p.centerMm;
+                const furn = first.objectKind === "furniture";
+                const [fw, fd] = footprint(first.sizeMm, p.pitchDeg, p.rollDeg);
+                return (
+                  <g key={id} data-sim={id} data-verdict={first.verdict}>
+                    {path.length > 1 && <polyline className="siteplan-sim-path" points={path.map((q) => q.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />}
+                    {furn ? (
+                      <rect
+                        className="siteplan-sim-thing"
+                        x={cx - fw / 2}
+                        y={cz - fd / 2}
+                        width={fw}
+                        height={fd}
+                        transform={p.yawDeg ? `rotate(${-p.yawDeg} ${cx} ${cz})` : undefined}
+                        vectorEffect="non-scaling-stroke"
+                      >
+                        <title>{first.objectLabel}</title>
+                      </rect>
+                    ) : (
+                      <circle className="siteplan-sim-item" cx={cx} cy={cz} r={Math.max(60, first.sizeMm[0] / 2)} vectorEffect="non-scaling-stroke">
+                        <title>{first.objectLabel}</title>
+                      </circle>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          )}
           {/* люди в момент t: сплошной контур — по материалам, пунктир — предположение или со слов, красный пунктир — версия.
               Зона — когда место известно только до зоны. Подпись обходит номера улик. */}
           <g className="siteplan-people">
@@ -244,38 +374,46 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               <line x1={-tick} y1={dimY + tick} x2={tick} y2={dimY - tick} vectorEffect="non-scaling-stroke" />
               <line x1={w - tick} y1={dimY + tick} x2={w + tick} y2={dimY - tick} vectorEffect="non-scaling-stroke" />
               <text x={w / 2} y={dimY - text * 0.45} textAnchor="middle">
-                {metres(w)}
+                {len(w)}
               </text>
               <line x1={dimX} y1={0} x2={dimX} y2={d} vectorEffect="non-scaling-stroke" />
               <line x1={dimX - tick} y1={tick} x2={dimX + tick} y2={-tick} vectorEffect="non-scaling-stroke" />
               <line x1={dimX - tick} y1={d + tick} x2={dimX + tick} y2={d - tick} vectorEffect="non-scaling-stroke" />
               <text x={dimX - text * 0.45} y={d / 2} textAnchor="middle" transform={`rotate(-90 ${dimX - text * 0.45} ${d / 2})`}>
-                {metres(d)}
+                {len(d)}
               </text>
             </g>
           )}
           <g className="siteplan-scale" fontSize={text * 0.85}>
-            {Array.from({ length: bar / 100 }, (_, i) => (
-              <rect key={i} x={barX + i * 100} y={barY} width={100} height={text * 0.45} className={i % 2 ? "odd" : "even"} />
+            {Array.from({ length: Math.round(bar / cell) }, (_, i) => (
+              <rect key={i} x={barX + i * cell} y={barY} width={cell} height={text * 0.45} className={i % 2 ? "odd" : "even"} />
             ))}
+            <rect className="frame" x={barX} y={barY} width={Math.round(bar / cell) * cell} height={text * 0.45} vectorEffect="non-scaling-stroke" />
             <text x={barX + bar + text * 0.4} y={barY + text * 0.45}>
-              {bar === 1000 ? "1 м" : "0,5 м"}
+              {barLabel}
             </text>
           </g>
         </svg>
-        {/* метки улик: жёлтые таблички с номером, те же, что в 3D и на схеме связей */}
-        <div className="plan-tags">
+        {/* метки улик: жёлтые таблички с номером, те же, что в 3D и на схеме связей. На полу и на опоре — треугольник,
+            на стене и на боку мебели — квадратная наклейка с чертой стены (в РФ — со стрелкой к следу) */}
+        <div className="plan-tags" data-style={REGION_INFO[region].style}>
           {markers.map((m, i) => {
             const on = selectedId === m.id;
             const hit = focusIds.has(m.id);
             // метки в одной точке (предмет и проба с него) встают рядом, как в 3D: номера не закрывают друг друга
             const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[2] - m.positionMm[2]) < 60).length;
+            const spot = markerPlace(c, m.positionMm);
+            const shape = markerShape(spot.support);
+            const wallDeg = spot.normal ? Math.round((Math.atan2(spot.normal[1], spot.normal[0]) * 180) / Math.PI) : 0;
             const pos = { ...at(m.positionMm[0], m.positionMm[2]), "--i": i, "--twin": twins } as CSSProperties;
-            const style: CSSProperties = travel && on ? { ...pos, viewTransitionName: "nit-picked" } : pos;
+            const look = { ...pos, "--wall-deg": `${wallDeg}deg` } as CSSProperties;
+            const style: CSSProperties = travel && on ? { ...look, viewTransitionName: "nit-picked" } : look;
             const props = {
               className: "plan-tag",
               style,
               "data-marker": m.id,
+              "data-shape": shape,
+              "data-support": spot.support,
               "data-label": m.label,
               "data-on": on || undefined,
               "data-focus": hit || undefined,
@@ -367,10 +505,14 @@ function planPeople(
 
 /** Легенда плана: что значат знаки. Только знаки, которые есть на этом чертеже. */
 export function PlanLegend({ people = false, version = false, zones = false }: { people?: boolean; version?: boolean; zones?: boolean }) {
+  const info = REGION_INFO[usePrefs((s) => s.region)];
   return (
-    <ul className="plan-legend" aria-label="Обозначения плана">
+    <ul className="plan-legend" aria-label="Обозначения плана" data-testid="plan-legend">
       <li>
-        <i className="plan-key plan-key--tag" aria-hidden="true">1</i>метка улики
+        <i className="plan-key plan-key--tent" aria-hidden="true">1</i>улика на полу или на опоре: {info.tent}
+      </li>
+      <li>
+        <i className="plan-key plan-key--tag" aria-hidden="true">2</i>на стене или на боку мебели: {info.sticker}
       </li>
       <li>
         <i className="plan-key plan-key--blood" aria-hidden="true" />след крови

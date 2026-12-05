@@ -8,6 +8,8 @@ import { floorPolygon } from "../scene/footprint.ts";
 import { useCaseEdit, usePlacing } from "../state/edit";
 import { insideFloor } from "../ui/materials";
 import { startNewMark } from "./marking";
+import { moveFurniture, useFurnitureEdit } from "./furniture";
+import { useSim } from "../state/sim";
 import { PlanLegend, SitePlan } from "../app/SitePlan";
 import { labelOf } from "../scene/caseGeometry.ts";
 import { MODE_LABEL, hasWebGL } from "../scene/modes";
@@ -43,8 +45,25 @@ export function PlaceTools({ c }: { c: Case }) {
         testid="view"
       />
       <Layers c={c} />
+      <ScenarioTool />
       <MarkTool />
     </>
+  );
+}
+
+/** «Сценарий»: что сделали с предметами — подвинули, бросили, опрокинули; расчёт сервера, показ на плане и в 3D. */
+function ScenarioTool() {
+  const on = useInspector((s) => s.item?.kind === "scenario");
+  return (
+    <button
+      type="button"
+      className="ws-tool"
+      aria-pressed={on}
+      onClick={() => (on ? useInspector.getState().close() : useInspector.getState().open({ kind: "scenario" }))}
+      data-testid="tool-scenario"
+    >
+      Сценарий
+    </button>
   );
 }
 
@@ -86,7 +105,13 @@ function PlacingBar() {
   return (
     <div className="placing" role="status" data-testid="placing-bar">
       <p>
-        {placing.mode === "new" ? "Щёлкните по плану, где лежит улика" : `Щёлкните новое место для «${placing.label}»`}
+        {placing.mode === "new"
+          ? "Щёлкните по плану, где лежит улика"
+          : placing.mode === "target"
+            ? `Щёлкните по плану: ${placing.label}`
+            : placing.mode === "furniture"
+              ? `Щёлкните, куда поставить центр «${placing.label}»`
+              : `Щёлкните новое место для «${placing.label}»`}
         {error && (
           <span className="placing-error" role="alert" data-testid="placing-error">
             {error}
@@ -148,6 +173,16 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
     if (!st.placing) return;
     if (!insideFloor(floorPolygon(c), x, z)) return st.setError("Точка вне комнаты: щёлкните внутри контура пола.");
     if (st.placing.mode === "new") return st.setPoint([x, z]);
+    if (st.placing.mode === "target") {
+      useSim.getState().patchStep(st.placing.stepId, { toMm: [x, z], toId: null });
+      return st.stop();
+    }
+    if (st.placing.mode === "furniture") {
+      const fid = st.placing.id;
+      if (await moveFurniture(c, fid, { centerMm: [x, z] }, reload)) st.stop();
+      else st.setError(useFurnitureEdit.getState().error);
+      return;
+    }
     const { id } = st.placing;
     const y = c.objects.find((o) => o.id === id)?.pointMm?.[1] ?? 0;
     try {
@@ -162,6 +197,19 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
   // план показывает тех же людей, что и 3D: по материалам и участников события версии в момент t
   const figures = useMemo(() => (people ? [...rec.figures, ...rec.actors, ...(rec.ghost ? [rec.ghost] : [])] : []), [people, rec.figures, rec.actors, rec.ghost]);
   const hid = useScene((s) => s.selectedHypothesisId);
+  // мебель на плане выбирается щелчком; в своём деле выбранную можно перетащить — проверку делает сервер
+  const { own } = useCaseEdit();
+  const furniture = useMemo(
+    () => ({
+      selectedId: selected,
+      onPick: (id: string) => inspect(id),
+      onDrop: own ? (id: string, at: [number, number]) => moveFurniture(c, id, { centerMm: at }, reload) : undefined,
+    }),
+    [selected, own, c, reload],
+  );
+  // сценарий с предметами этого дела: где предмет в момент плеера
+  const simResult = useSim((s) => (s.caseId === c.id ? s.result : null));
+  const t = useScene((s) => s.t);
   return (
     <div className="place" data-view={placeView}>
       <div className="place-stage" data-testid="place-stage" data-blend={blend ?? undefined} style={{ "--blend-ms": `${BLEND_MS}ms` } as CSSProperties}>
@@ -176,6 +224,8 @@ export function PlaceSection({ view, active }: { view: CaseView; active: boolean
             ping={ping}
             action={three && !placing ? { label: "Показать в 3D", run: showIn3d, testid: "tag-show-3d" } : undefined}
             place={placing ? { onPoint: (x, z) => void onPoint(x, z), draft: placing.mode === "new" ? draft : null } : null}
+            furniture={furniture}
+            sim={simResult ? { steps: simResult.steps, t } : null}
             label={`План места происшествия: ${c.title}. Метки улик — кнопки; выбранная — ${selected ? labelOf(c, selected) : "нет"}`}
           />
           <PlacingBar />

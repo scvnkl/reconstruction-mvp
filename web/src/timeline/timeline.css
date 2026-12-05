@@ -112,6 +112,7 @@
 
 /* Событие выбранной версии на общей дорожке: красная скобка над полосой — где оно, даже если длится секунды. */
 .tl-event { position: absolute; top: 12px; height: 14px; margin-left: -2px; border: 2px solid var(--color-thread); border-bottom: 0; pointer-events: none; }
+.tl-event--sim { border-color: var(--color-marker); border-style: dashed; }
 
 /* Лупа события: те же секунды на всю ширину, шаг 0,02 с. */
 .tl-loupe { display: grid; grid-template-columns: auto 1fr 7.5em; align-items: center; gap: var(--space-sm); }

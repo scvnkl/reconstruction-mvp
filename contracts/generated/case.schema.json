@@ -289,6 +289,18 @@
             }
           ],
           "default": null
+        },
+        "scanPose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FurniturePose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "как предмет стоял в скане до правки человеком; без поля — не двигали"
         }
       },
       "required": [
@@ -298,6 +310,40 @@
         "maxMm"
       ],
       "title": "Furniture",
+      "type": "object"
+    },
+    "FurniturePose": {
+      "additionalProperties": false,
+      "description": "Положение предмета обстановки: габариты до поворота (мм) и поворот вокруг вертикали (градусы).",
+      "properties": {
+        "minMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "maxMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        }
+      },
+      "required": [
+        "minMm",
+        "maxMm"
+      ],
+      "title": "FurniturePose",
       "type": "object"
     },
     "GcmsResult": {

@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "enum": [
+        "room",
+        "path",
+        "ceiling",
+        "force",
+        "speed",
+        "landing",
+        "support",
+        "tip",
+        "target"
+      ],
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "supported",
+        "contradicted",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "numbers": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "status",
+    "reason",
+    "numbers"
+  ],
+  "title": "SimCheck",
+  "type": "object"
+}

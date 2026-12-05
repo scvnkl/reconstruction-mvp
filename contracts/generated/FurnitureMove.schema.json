@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "Furniture": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "minMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "maxMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "chair",
+                "shelf",
+                "ladder",
+                "sink",
+                "bench",
+                "device",
+                "fume_hood",
+                "window",
+                "door",
+                "step",
+                "landing",
+                "rail",
+                "cabinet",
+                "table",
+                "bed",
+                "sofa",
+                "appliance",
+                "tv",
+                "toilet",
+                "bathtub"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "основной цвет, #rrggbb; без поля — цвет модели"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "scanPose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FurniturePose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "как предмет стоял в скане до правки человеком; без поля — не двигали"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "minMm",
+        "maxMm",
+        "model",
+        "yawDeg",
+        "color",
+        "scan",
+        "scanPose"
+      ],
+      "title": "Furniture",
+      "type": "object"
+    },
+    "FurniturePose": {
+      "additionalProperties": false,
+      "description": "Положение предмета обстановки: габариты до поворота (мм) и поворот вокруг вертикали (градусы).",
+      "properties": {
+        "minMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "maxMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        }
+      },
+      "required": [
+        "minMm",
+        "maxMm",
+        "yawDeg"
+      ],
+      "title": "FurniturePose",
+      "type": "object"
+    },
+    "ScanInfo": {
+      "additionalProperties": false,
+      "description": "Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.",
+      "properties": {
+        "category": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "confidence"
+      ],
+      "title": "ScanInfo",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Итог перестановки: что сдвинулось (сам предмет и то, что на нём стоит), на чём он стоит, что заметить.",
+  "properties": {
+    "furniture": {
+      "items": {
+        "$ref": "#/$defs/Furniture"
+      },
+      "type": "array"
+    },
+    "restsOn": {
+      "description": "floor, wall или id мебели",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "furniture",
+    "restsOn",
+    "notes"
+  ],
+  "title": "FurnitureMove",
+  "type": "object"
+}

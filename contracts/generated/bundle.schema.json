@@ -145,6 +145,39 @@
     "MarkPatch": {
       "$ref": "#/$defs/MarkPatch"
     },
+    "FurniturePatch": {
+      "$ref": "#/$defs/FurniturePatch"
+    },
+    "FurnitureMove": {
+      "$ref": "#/$defs/FurnitureMove"
+    },
+    "Scenario": {
+      "$ref": "#/$defs/Scenario"
+    },
+    "ScenarioStep": {
+      "$ref": "#/$defs/ScenarioStep"
+    },
+    "SimulationResult": {
+      "$ref": "#/$defs/SimulationResult"
+    },
+    "SimStep": {
+      "$ref": "#/$defs/SimStep"
+    },
+    "SimPose": {
+      "$ref": "#/$defs/SimPose"
+    },
+    "SimCheck": {
+      "$ref": "#/$defs/SimCheck"
+    },
+    "SceneBrief": {
+      "$ref": "#/$defs/SceneBrief"
+    },
+    "BriefItem": {
+      "$ref": "#/$defs/BriefItem"
+    },
+    "ReportOptions": {
+      "$ref": "#/$defs/ReportOptions"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -200,6 +233,17 @@
     "SourcePatch",
     "MarkIn",
     "MarkPatch",
+    "FurniturePatch",
+    "FurnitureMove",
+    "Scenario",
+    "ScenarioStep",
+    "SimulationResult",
+    "SimStep",
+    "SimPose",
+    "SimCheck",
+    "SceneBrief",
+    "BriefItem",
+    "ReportOptions",
     "Claim",
     "ClaimDraft"
   ],
@@ -762,6 +806,130 @@
       "title": "BpaResult",
       "type": "object"
     },
+    "BriefItem": {
+      "additionalProperties": false,
+      "description": "Предмет сцены для модели ИИ: только ссылки, подписи и готовые числа сервера.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "furniture",
+            "item",
+            "person",
+            "opening",
+            "place"
+          ],
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "centerMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sizeMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "restsOn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "massKg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "movable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "throwable": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "model",
+        "centerMm",
+        "sizeMm",
+        "yawDeg",
+        "restsOn",
+        "massKg",
+        "movable",
+        "throwable"
+      ],
+      "title": "BriefItem",
+      "type": "object"
+    },
     "CardPosition": {
       "additionalProperties": false,
       "properties": {
@@ -1131,6 +1299,13 @@
             "minLength": 1
           },
           "type": "object"
+        },
+        "scenarios": {
+          "description": "сценарии событий с предметами (задание 23)",
+          "items": {
+            "$ref": "#/$defs/Scenario"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1138,7 +1313,8 @@
         "hypotheses",
         "checks",
         "clarifications",
-        "cardPositions"
+        "cardPositions",
+        "scenarios"
       ],
       "title": "CaseState",
       "type": "object"
@@ -2656,6 +2832,18 @@
             }
           ],
           "default": null
+        },
+        "scanPose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FurniturePose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "как предмет стоял в скане до правки человеком; без поля — не двигали"
         }
       },
       "required": [
@@ -2666,9 +2854,136 @@
         "model",
         "yawDeg",
         "color",
-        "scan"
+        "scan",
+        "scanPose"
       ],
       "title": "Furniture",
+      "type": "object"
+    },
+    "FurnitureMove": {
+      "additionalProperties": false,
+      "description": "Итог перестановки: что сдвинулось (сам предмет и то, что на нём стоит), на чём он стоит, что заметить.",
+      "properties": {
+        "furniture": {
+          "items": {
+            "$ref": "#/$defs/Furniture"
+          },
+          "type": "array"
+        },
+        "restsOn": {
+          "description": "floor, wall или id мебели",
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "furniture",
+        "restsOn",
+        "notes"
+      ],
+      "title": "FurnitureMove",
+      "type": "object"
+    },
+    "FurniturePatch": {
+      "additionalProperties": false,
+      "description": "Перестановка мебели своего дела. centerMm — центр на плане [x, z]; onId — на что поставить:\nfloor, wall (повесить на ближайшую стену) или id мебели. reset — вернуть как в скане. None — не менять.",
+      "properties": {
+        "centerMm": {
+          "anyOf": [
+            {
+              "description": "[x, z] на плане, мм",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "onId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reset": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "centerMm",
+        "yawDeg",
+        "onId",
+        "reset"
+      ],
+      "title": "FurniturePatch",
+      "type": "object"
+    },
+    "FurniturePose": {
+      "additionalProperties": false,
+      "description": "Положение предмета обстановки: габариты до поворота (мм) и поворот вокруг вертикали (градусы).",
+      "properties": {
+        "minMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "maxMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        }
+      },
+      "required": [
+        "minMm",
+        "maxMm",
+        "yawDeg"
+      ],
+      "title": "FurniturePose",
       "type": "object"
     },
     "GcmsResult": {
@@ -3947,6 +4262,27 @@
       "title": "RankedCheck",
       "type": "object"
     },
+    "ReportOptions": {
+      "additionalProperties": false,
+      "description": "Региональный стандарт отчёта и меток улик: ru — РФ (УПК), us — США (NIJ), eu — ЕС (ENFSI, ISO/IEC 17020), cn — Китай.",
+      "properties": {
+        "standard": {
+          "default": "ru",
+          "enum": [
+            "ru",
+            "us",
+            "eu",
+            "cn"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "standard"
+      ],
+      "title": "ReportOptions",
+      "type": "object"
+    },
     "Result": {
       "additionalProperties": false,
       "properties": {
@@ -4299,6 +4635,225 @@
       "title": "ScanReport",
       "type": "object"
     },
+    "Scenario": {
+      "additionalProperties": false,
+      "description": "Сценарий событий с предметами. Шаги идут по atS; каждый следующий видит обстановку после предыдущего.\nСценарий ИИ всегда начинается со статуса proposed: в дело его принимает человек.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "hypothesisId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "origin": {
+          "default": "human",
+          "enum": [
+            "human",
+            "ai"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "default": "confirmed",
+          "enum": [
+            "proposed",
+            "confirmed",
+            "rejected"
+          ],
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/ScenarioStep"
+          },
+          "maxItems": 40,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "hypothesisId",
+        "origin",
+        "status",
+        "steps"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "ScenarioStep": {
+      "additionalProperties": false,
+      "description": "Шаг сценария. Куда и откуда — точкой на плане (toMm, fromMm) или ссылкой на предмет, метку, проём (toId, fromId):\nкоординаты по ссылке считает сервер. Модель ИИ выбирает только ссылки и порядок, числа не пишет.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "move — подвинули по полу или опоре, throw — бросили, topple — опрокинули",
+          "enum": [
+            "move",
+            "throw",
+            "topple"
+          ],
+          "type": "string"
+        },
+        "objectId": {
+          "description": "мебель (furniture) или предмет-метка (objects вида item)",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "atS": {
+          "default": 0,
+          "description": "начало шага, секунды от startClock",
+          "minimum": 0,
+          "type": "number"
+        },
+        "toMm": {
+          "anyOf": [
+            {
+              "description": "[x, z] на плане, мм",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "move, throw — куда; topple — в какую сторону падает"
+        },
+        "toId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "то же, что toMm, ссылкой: мебель, метка, проём, место"
+        },
+        "fromMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "throw — откуда бросили: x, высота, z; без поля — с места предмета на высоте руки"
+        },
+        "fromId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "anyOf": [
+            {
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "move — поворот в конце; без поля — как был"
+        },
+        "byId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "кто это сделал (человек дела)"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "objectId",
+        "atS",
+        "toMm",
+        "toId",
+        "fromMm",
+        "fromId",
+        "yawDeg",
+        "byId",
+        "note"
+      ],
+      "title": "ScenarioStep",
+      "type": "object"
+    },
     "Scene": {
       "additionalProperties": false,
       "properties": {
@@ -4365,6 +4920,345 @@
         "controlPoints"
       ],
       "title": "Scene",
+      "type": "object"
+    },
+    "SceneBrief": {
+      "additionalProperties": false,
+      "description": "Описание места для модели, которая в следующей версии предложит сценарий событий.\nМодель выбирает шаги и ссылки на предметы; координаты, время полёта, силы и проверки считает сервер.",
+      "properties": {
+        "caseId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "roomMm": {
+          "$ref": "#/$defs/RoomSize"
+        },
+        "floorMm": {
+          "items": {
+            "description": "[x, z] на плане, мм",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BriefItem"
+          },
+          "type": "array"
+        },
+        "hypotheses": {
+          "description": "id, title, narrative",
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "stepKinds": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "вид шага → что он значит и какие поля нужны",
+          "type": "object"
+        },
+        "rules": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "caseId",
+        "roomMm",
+        "floorMm",
+        "items",
+        "hypotheses",
+        "stepKinds",
+        "rules"
+      ],
+      "title": "SceneBrief",
+      "type": "object"
+    },
+    "SimCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "room",
+            "path",
+            "ceiling",
+            "force",
+            "speed",
+            "landing",
+            "support",
+            "tip",
+            "target"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "numbers": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "status",
+        "reason",
+        "numbers"
+      ],
+      "title": "SimCheck",
+      "type": "object"
+    },
+    "SimPose": {
+      "additionalProperties": false,
+      "description": "Положение предмета в момент t: центр габаритов, поворот вокруг вертикали и наклон (порядок YXZ, как в three.js).",
+      "properties": {
+        "t": {
+          "description": "секунды от startClock",
+          "type": "number"
+        },
+        "centerMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "yawDeg": {
+          "default": 0,
+          "type": "number"
+        },
+        "pitchDeg": {
+          "default": 0,
+          "description": "наклон вокруг своей оси x: падение вперёд или назад",
+          "type": "number"
+        },
+        "rollDeg": {
+          "default": 0,
+          "description": "наклон вокруг своей оси z: падение вбок",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "centerMm",
+        "yawDeg",
+        "pitchDeg",
+        "rollDeg"
+      ],
+      "title": "SimPose",
+      "type": "object"
+    },
+    "SimStep": {
+      "additionalProperties": false,
+      "description": "Расчёт одного шага: траектория для сцены, проверки и числа. Всё считает сервер.",
+      "properties": {
+        "stepId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "move",
+            "throw",
+            "topple"
+          ],
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "objectLabel": {
+          "type": "string"
+        },
+        "objectKind": {
+          "enum": [
+            "furniture",
+            "item"
+          ],
+          "type": "string"
+        },
+        "sizeMm": {
+          "description": "габариты предмета до поворота: ширина, высота, глубина",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "startS": {
+          "type": "number"
+        },
+        "durationS": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "massKg": {
+          "description": "оценка массы по виду и габаритам",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "track": {
+          "items": {
+            "$ref": "#/$defs/SimPose"
+          },
+          "type": "array"
+        },
+        "restsOn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "на чём оказался: floor, wall или id мебели"
+        },
+        "endMm": {
+          "description": "где оказался центр предмета",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SimCheck"
+          },
+          "type": "array"
+        },
+        "numbers": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verdict": {
+          "enum": [
+            "consistent",
+            "gaps",
+            "inconsistent"
+          ],
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "stepId",
+        "kind",
+        "objectId",
+        "objectLabel",
+        "objectKind",
+        "sizeMm",
+        "startS",
+        "durationS",
+        "massKg",
+        "track",
+        "restsOn",
+        "endMm",
+        "checks",
+        "numbers",
+        "notes",
+        "verdict",
+        "summary"
+      ],
+      "title": "SimStep",
+      "type": "object"
+    },
+    "SimulationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "scenarioId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/SimStep"
+          },
+          "type": "array"
+        },
+        "endS": {
+          "default": 0,
+          "type": "number"
+        },
+        "verdict": {
+          "enum": [
+            "consistent",
+            "gaps",
+            "inconsistent"
+          ],
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenarioId",
+        "steps",
+        "endS",
+        "verdict",
+        "summary"
+      ],
+      "title": "SimulationResult",
       "type": "object"
     },
     "SometimeClaim": {
