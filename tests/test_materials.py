@@ -365,3 +365,31 @@ def test_names() -> None:
     assert mat.clean_name("a\x00b\x1f.pdf") == "ab.pdf"
     assert len(mat.clean_name("я" * 300 + ".pdf")) == 200 and mat.clean_name("я" * 300 + ".pdf").endswith(".pdf")
     assert mat.label_from_name("IMG_2041.JPG") == "IMG 2041" and mat.label_from_name("акт осмотра.pdf") == "акт осмотра"
+
+
+# --- автонити: метка ← материалы -------------------------------------------------------------------------
+
+
+def test_mark_sources_become_confirmed_auto_threads(api) -> None:
+    from backend.auto_threads import thread_id
+    client, _ = api
+    cid = new_case(client)
+    upload(client, cid, jpeg(), "IMG_1.jpg")
+    upload(client, cid, PDF, "akt.pdf")
+    client.post(f"/api/cases/{cid}/marks", json={"label": "Нож", "pointMm": [500, 0, 500], "sourceIds": ["src_01", "src_02"]})
+    threads = {t["id"]: t for t in client.get(f"/api/cases/{cid}").json()["state"]["threads"]}
+    tid = thread_id("derived_from", "mark_01", "src_01")
+    assert threads[tid]["from"] == "mark_01" and threads[tid]["to"] == "src_01"
+    assert threads[tid]["status"] == "confirmed" and threads[tid]["origin"] == "algorithm"
+    assert thread_id("derived_from", "mark_01", "src_02") in threads
+
+    # человек отклонил автонить; потом метку отвязали — решение по исчезнувшей нити не остаётся висеть
+    r = client.patch(f"/api/cases/{cid}/threads/{tid}", json={"status": "rejected"})
+    assert r.status_code == 200, r.text
+    client.patch(f"/api/cases/{cid}/marks/mark_01", json={"sourceIds": ["src_02"]})
+    view = client.get(f"/api/cases/{cid}").json()
+    assert tid not in {t["id"] for t in view["state"]["threads"]}
+    # автонить не мешает удалить материал и метку: она пересчитывается сама
+    assert client.delete(f"/api/cases/{cid}/sources/src_02").status_code == 204
+    assert client.delete(f"/api/cases/{cid}/marks/mark_01").status_code == 204
+    assert client.get(f"/api/cases/{cid}").json()["state"]["threads"] == []

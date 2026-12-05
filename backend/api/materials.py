@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 
 from backend.api.deps import get_storage
+from backend.auto_threads import auto_threads
 from backend.materials import (
     ALLOWED_HINT, KINDS, MAX_UPLOAD_BYTES, UPLOAD_DIR, MaterialError, captured_at, check_point, clean_name, extension, kind_of,
     label_from_name, next_id, references,
@@ -82,6 +83,21 @@ def _source_ids(case: Case, ids: list[str]) -> list[str]:
         if sid not in out:
             out.append(sid)
     return out
+
+
+def _prune_auto(storage: Storage, case_id: str) -> None:
+    """Решение человека по автонити, которой больше нет (метку отвязали от материала, материал удалён), убираем:
+    иначе на схеме связей осталась бы нить к пустому месту."""
+    live = {t.id for t in auto_threads(storage.load_case(case_id))}
+    if all(t.origin != "algorithm" or t.id in live for t in storage.load_state(case_id).threads):
+        return
+    with storage.edit_state(case_id) as state:
+        state.threads = [t for t in state.threads if t.origin != "algorithm" or t.id in live]
+
+
+def _blocking(storage: Storage, case_id: str) -> list[Any]:
+    """Нити, которые мешают удалить запись: свои и от ИИ. Автонити пересчитываются сами."""
+    return [t for t in storage.load_state(case_id).threads if t.origin != "algorithm"]
 
 
 def _point(case: Case, point: list[float]) -> list[float]:
@@ -181,7 +197,7 @@ def patch_source(case_id: str, source_id: str, body: SourcePatch, storage: Stora
 @router.delete("/{case_id}/sources/{source_id}", status_code=204, response_class=Response)
 def delete_source(case_id: str, source_id: str, storage: Storage = Depends(get_storage)) -> Response:
     _own(storage, case_id)
-    threads = storage.load_state(case_id).threads
+    threads = _blocking(storage, case_id)
     with _edit(storage, case_id) as (case, raw):
         source = case.get("sources", source_id)
         if source is None:
@@ -202,6 +218,7 @@ def delete_source(case_id: str, source_id: str, storage: Storage = Depends(get_s
             storage.media_path(case_id, source.asset).unlink(missing_ok=True)
         except NotFound:
             pass  # файла уже нет — удалять нечего
+    _prune_auto(storage, case_id)
     storage.log_event(case_id, "source_deleted", sourceId=source_id, sha256=source.sha256, unlinkedFrom=unlinked)
     return Response(status_code=204)
 
@@ -247,6 +264,7 @@ def patch_mark(case_id: str, object_id: str, body: MarkPatch, storage: Storage =
             else:
                 item.pop("note", None)
         result = CaseObject.model_validate(item)
+    _prune_auto(storage, case_id)
     storage.log_event(case_id, "mark_changed", objectId=object_id, fields=sorted(changes))
     return result
 
@@ -254,7 +272,7 @@ def patch_mark(case_id: str, object_id: str, body: MarkPatch, storage: Storage =
 @router.delete("/{case_id}/marks/{object_id}", status_code=204, response_class=Response)
 def delete_mark(case_id: str, object_id: str, storage: Storage = Depends(get_storage)) -> Response:
     _own(storage, case_id)
-    threads = storage.load_state(case_id).threads
+    threads = _blocking(storage, case_id)
     with _edit(storage, case_id) as (case, raw):
         item = _mark(raw, object_id)
         refs = references(case, object_id, threads)
@@ -262,5 +280,6 @@ def delete_mark(case_id: str, object_id: str, storage: Storage = Depends(get_sto
             raise HTTPException(409, f"метку «{item.get('label')}» нельзя удалить: на неё ссылаются {', '.join(refs)}. "
                                      "Сначала уберите эти ссылки.")
         raw["objects"] = [o for o in raw["objects"] if o.get("id") != object_id]
+    _prune_auto(storage, case_id)
     storage.log_event(case_id, "mark_deleted", objectId=object_id)
     return Response(status_code=204)
