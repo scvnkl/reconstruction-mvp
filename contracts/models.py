@@ -133,6 +133,8 @@ class CaseObject(Model):
     kind: Literal["person", "item"] = "item"
     pointMm: Vec3 | None = None
     model: ItemModel | None = None
+    sourceIds: list[Id] = Field(default_factory=list, description="материалы, на которых видна улика (метка своего дела)")
+    note: str | None = Field(default=None, max_length=500, description="заметка к метке: где лежит, в каком состоянии")
 
 
 class Place(Model):
@@ -202,6 +204,11 @@ class Source(Model):
     capturedAt: str | None = None
     reliabilityWeight: float = Field(default=1.0, gt=0, le=1)
     caveat: str | None = None
+    # загруженный файл своего дела (задание 22): по хэшу видно, что оригинал не менялся
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    bytes: int | None = Field(default=None, ge=0)
+    fileName: str | None = Field(default=None, max_length=200, description="имя файла, как его загрузили")
+    addedAt: str | None = Field(default=None, description="когда загружен в сервис, ISO 8601 UTC")
 
 
 class Observation(Model):
@@ -529,6 +536,10 @@ def case_errors(case: Case) -> list[str]:
     for r in case.labResults:
         ref(f"labResults/{r.id}.sampleId", r.sampleId, "samples")
         ref(f"labResults/{r.id}.sourceId", r.sourceId, "sources")
+
+    for o in case.objects:
+        for i, sid in enumerate(o.sourceIds):
+            ref(f"objects/{o.id}.sourceIds[{i}]", sid, "sources")
 
     # Показания и доска
     for s in case.statements:
@@ -1071,6 +1082,33 @@ class ScanReport(Model):
 class ScanImportResponse(Model):
     case: CaseSummary
     report: ScanReport
+
+
+# --- материалы и метки своего дела (задание 22) ------------------------------------------
+
+
+class SourcePatch(Model):
+    """Правка материала своего дела. Поле None не меняется; пустая оговорка "" — убрать оговорку."""
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    type: SourceType | None = None
+    caveat: str | None = Field(default=None, max_length=500)
+    reliabilityWeight: float | None = Field(default=None, gt=0, le=1)
+
+
+class MarkIn(Model):
+    """Новая метка улики своего дела. pointMm — точка в мм: x, высота над полом, z."""
+    label: str = Field(min_length=1, max_length=120)
+    pointMm: Vec3
+    sourceIds: list[Id] = Field(default_factory=list)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class MarkPatch(Model):
+    """Правка метки: перенести, переименовать, связать с материалами. None — не менять, пустая заметка "" — убрать."""
+    label: str | None = Field(default=None, min_length=1, max_length=120)
+    pointMm: Vec3 | None = None
+    sourceIds: list[Id] | None = None
+    note: str | None = Field(default=None, max_length=500)
 
 
 class CaseView(Model):

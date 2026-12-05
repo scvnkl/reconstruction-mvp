@@ -8,6 +8,7 @@ import type {
   PhysicsReport,
   BpaRequest,
   CardPosition,
+  CaseObject,
   CaseSummary,
   CaseView,
   ScanImportResponse,
@@ -20,9 +21,13 @@ import type {
   Health,
   Hypothesis,
   HypothesesUpdate,
+  MarkIn,
+  MarkPatch,
   ParseResponse,
   RankedCheck,
   RunsResponse,
+  Source,
+  SourcePatch,
   Thread,
   ThreadCreate,
   ThreadUpdate,
@@ -124,6 +129,23 @@ export const api = {
     }),
   /** Удалить своё дело (показательное сервер не удалит: 403). */
   deleteCase: (id: string) => request<null>(c(id), { method: "DELETE" }),
+
+  // Материалы и метки своего дела (задание 22). Показательное дело сервер не меняет: 403.
+  /** Файл уходит телом запроса; тип, SHA-256 и дату съёмки определяет сервер. */
+  uploadSource: (id: string, file: File, signal?: AbortSignal) =>
+    request<Source>(`${c(id)}/sources?name=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": "application/octet-stream" },
+      signal,
+    }),
+  patchSource: (id: string, sourceId: string, body: Partial<SourcePatch>) =>
+    request<Source>(`${c(id)}/sources/${encodeURIComponent(sourceId)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteSource: (id: string, sourceId: string) => request<null>(`${c(id)}/sources/${encodeURIComponent(sourceId)}`, { method: "DELETE" }),
+  createMark: (id: string, body: MarkIn) => post<CaseObject>(`${c(id)}/marks`, body),
+  patchMark: (id: string, objectId: string, body: Partial<MarkPatch>) =>
+    request<CaseObject>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteMark: (id: string, objectId: string) => request<null>(`${c(id)}/marks/${encodeURIComponent(objectId)}`, { method: "DELETE" }),
 
   // Эксперты и агенты: недоступная модель — не ошибка, а llmStatus off/unavailable («ручной режим»)
   runBpa: (id: string, body: BpaRequest, signal?: AbortSignal) => post<ExpertResponse>(`${c(id)}/experts/bpa`, body, signal),

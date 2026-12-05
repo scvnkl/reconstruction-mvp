@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Case, CaseState } from "../types/generated";
-import { absorbedSources, boardThreads, buildCards, layout, markRanges, neighbors, threadPath, tilt, CARD_SIZE } from "./model.ts";
+import { absorbedSources, boardThreads, buildCards, layout, markRanges, marksBesideMaterials, neighbors, threadPath, tilt, CARD_SIZE, type BoardCard } from "./model.ts";
 
 const c = JSON.parse(readFileSync(new URL("../../../cases/lab-305/case.json", import.meta.url), "utf8")) as Case;
 const empty: CaseState = { threads: [], hypotheses: [], checks: [], clarifications: [], cardPositions: {} };
@@ -113,4 +113,22 @@ test("наклон карточки детерминирован и неболь
 test("подчёркивание противоречий: пересекающиеся фрагменты сливаются", () => {
   const text = "В 19:40 я ушёл из института и больше не возвращался.";
   assert.deepEqual(markRanges(text, ["я ушёл из института", "ушёл", "нет такого"]), [[8, 27]]);
+});
+
+test("своё дело, только метки и материалы: метки слева, материалы справа в порядке меток", () => {
+  const card = (id: string, glyph: "item" | "photo" | "document"): BoardCard => ({
+    id, type: "evidence", column: 2, title: id, kicker: glyph, glyph, status: "fact", statusLabel: "факт",
+  });
+  const cards = [card("mark_01", "item"), card("mark_02", "item"), card("src_01", "photo"), card("src_02", "photo"), card("src_03", "document"), card("src_04", "photo")];
+  assert.ok(marksBesideMaterials(cards));
+  const pos = layout(cards, [{ a: "mark_01", b: "src_03" }, { a: "mark_02", b: "src_02" }]);
+  assert.equal(pos.mark_01.x, pos.mark_02.x);
+  for (const s of ["src_01", "src_02", "src_03", "src_04"]) assert.ok(pos[s].x > pos.mark_01.x, `${s} правее меток`);
+  // материал первой метки — наверху колонки материалов, материал второй — следом
+  const order = ["src_01", "src_02", "src_03", "src_04"].sort((p, q) => pos[p].y - pos[q].y);
+  assert.deepEqual(order.slice(0, 2), ["src_03", "src_02"]);
+  // показательное дело так не раскладывается: там есть люди, показания, результаты
+  assert.ok(!marksBesideMaterials(buildCards(c, empty)));
+  // одни материалы без меток — тоже прежняя раскладка
+  assert.ok(!marksBesideMaterials(cards.filter((x) => x.glyph !== "item")));
 });

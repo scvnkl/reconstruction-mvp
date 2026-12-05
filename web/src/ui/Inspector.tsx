@@ -16,6 +16,10 @@ import { splitCell } from "../state/route.ts";
 import { sceneIdOf, useScene } from "../state/scene";
 import { useWorkspace } from "../state/workspace";
 import { confirmedThreads, evidenceMarkers, labelOf, positionOf } from "../scene/caseGeometry.ts";
+import { useCaseEdit, usePlacing } from "../state/edit";
+import { startMove, startNewMark } from "../workspace/marking";
+import { ConfirmDelete, MarkForm, SourceForm } from "./EditForms";
+import { fmtBytes, fmtWhen, metres } from "./materials";
 import { sourcesFor } from "../scene/sources";
 import { clockAt } from "../scene/units.ts";
 import type { Case, CaseState, Hypothesis, Source } from "../types/generated";
@@ -32,6 +36,7 @@ const KIND_TITLE: Record<InspectorItem["kind"], string> = {
   basis: "Основание оценки",
   plan: "На плане",
   thread: "Связь",
+  mark: "Новая метка улики",
 };
 
 export function Inspector({ c, state, onState }: { c: Case; state: CaseState; onState: OnState }) {
@@ -84,6 +89,7 @@ export function Inspector({ c, state, onState }: { c: Case; state: CaseState; on
         {item.kind === "basis" && <BasisView c={c} state={state} cell={item.cell} />}
         {item.kind === "plan" && <PlanView c={c} item={item} />}
         {item.kind === "thread" && <ThreadDetail c={c} state={state} onState={onState} id={item.id} />}
+        {item.kind === "mark" && <NewMarkView c={c} />}
       </div>
     </aside>
   );
@@ -94,6 +100,7 @@ function backLabel(c: Case, b: InspectorItem): string {
   if (b.kind === "object") return nameOf(c, b.id);
   if (b.kind === "source") return "материал";
   if (b.kind === "thread") return "связь";
+  if (b.kind === "mark") return "новая метка";
   return "план";
 }
 
@@ -137,6 +144,9 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
   const modeReason = useScene((s) => s.modeReason);
   const sceneMode = useScene((s) => s.activeMode);
   const three = useMemo(hasWebGL, []) && sceneMode !== "plan";
+  const { own, reload } = useCaseEdit();
+  const [editing, setEditing] = useState(false);
+  const moving = usePlacing((s) => s.placing?.mode === "move" && s.placing.id === id);
   if (c.sources.some((s) => s.id === id)) return <SourceView c={c} state={state} id={id} />;
   const hyp = state.hypotheses.find((h) => h.id === id);
   if (hyp)
@@ -161,6 +171,9 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
   const onPlan = pos !== null || isZone(c, id);
   const experts = expertTargets(c, id);
   const here = section === "place";
+  // метка своего дела: правится здесь же (задание 22)
+  const mark = c.objects.find((o) => o.id === id && o.kind === "item");
+  const editable = own && mark !== undefined;
   return (
     <div className="ins-object" data-object={id}>
       <h3 id="inspector-title" tabIndex={-1}>
@@ -171,6 +184,35 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
         {OBJECT_KIND(c, id)}
         {!onPlan && " · на плане помещения не показан: точки в деле нет"}
       </p>
+      {editable && mark.pointMm && !editing && (
+        <p className="muted ins-point" data-testid="mark-point">
+          {metres(mark.pointMm[0])} вправо и {metres(mark.pointMm[2])} вниз от угла плана, {Math.round(mark.pointMm[1] / 10)} см над полом
+        </p>
+      )}
+      {mark?.note && !editing && <p className="ins-quote">{mark.note}</p>}
+      {editable &&
+        (editing ? (
+          <MarkForm c={c} mark={mark} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+        ) : (
+          <div className="ins-actions ins-edit" data-testid="mark-edit">
+            <button type="button" className="btn btn--line" onClick={() => setEditing(true)} data-testid="mark-change">
+              Изменить
+            </button>
+            <button type="button" className="btn btn--line" aria-pressed={moving} onClick={() => startMove(mark.id, mark.label)} data-testid="mark-move">
+              Перенести на плане
+            </button>
+            <ConfirmDelete
+              what="метку"
+              testid="mark-delete"
+              run={async () => {
+                await api.deleteMark(c.id, mark.id);
+                useInspector.getState().clear();
+                useScene.getState().select(null);
+                await reload();
+              }}
+            />
+          </div>
+        ))}
       <section className="ins-block">
         <h4>Материалы ({sources.length})</h4>
         {sources.length ? <SourceList c={c} sources={sources} from={item} /> : <p className="muted">Материалов к этой записи нет.</p>}
@@ -261,6 +303,8 @@ function SourceList({ sources, from }: { c?: Case; sources: Source[]; from: Insp
 // --- материал ------------------------------------------------------------------------------------------
 
 function SourceView({ c, state, id }: { c: Case; state: CaseState; id: string }) {
+  const { own, reload } = useCaseEdit();
+  const [editing, setEditing] = useState(false);
   const s = c.sources.find((x) => x.id === id);
   // чип записи, а не материала (узор, проба): карточка объекта с его материалами
   if (!s) return <ObjectView c={c} state={state} id={id} />;
@@ -272,7 +316,32 @@ function SourceView({ c, state, id }: { c: Case; state: CaseState; id: string })
   const experts = expertTargets(c, id);
   return (
     <div data-testid="source-sheet">
-      <SourceBody c={c} s={s} />
+      {editing ? (
+        <>
+          <h3 id="inspector-title" tabIndex={-1}>
+            {s.label}
+          </h3>
+          <SourceForm c={c} s={s} onDone={() => setEditing(false)} />
+        </>
+      ) : (
+        <SourceBody c={c} s={s} />
+      )}
+      {own && !editing && (
+        <div className="ins-actions ins-edit" data-testid="source-edit">
+          <button type="button" className="btn btn--line" onClick={() => setEditing(true)} data-testid="source-change">
+            Изменить
+          </button>
+          <ConfirmDelete
+            what="материал"
+            testid="source-delete"
+            run={async () => {
+              await api.deleteSource(c.id, s.id);
+              useInspector.getState().clear();
+              await reload();
+            }}
+          />
+        </div>
+      )}
       {related.length > 0 && (
         <section className="ins-block">
           <h4>К чему относится</h4>
@@ -321,14 +390,37 @@ function SourceBody({ c, s }: { c: Case; s: Source }) {
         </div>
         {s.capturedAt && (
           <div>
-            <dt>Получен</dt>
-            <dd>{s.capturedAt}</dd>
+            <dt>{s.type === "photo" || s.type === "video" ? "Снят" : "Получен"}</dt>
+            <dd>{fmtWhen(s.capturedAt)}</dd>
+          </div>
+        )}
+        {s.addedAt && (
+          <div>
+            <dt>Загружен</dt>
+            <dd>{fmtWhen(s.addedAt)}</dd>
+          </div>
+        )}
+        {s.fileName && (
+          <div>
+            <dt>Файл</dt>
+            <dd className="ins-file">
+              {s.fileName}
+              {s.bytes != null && <span className="muted">, {fmtBytes(s.bytes)}</span>}
+            </dd>
           </div>
         )}
         <div>
           <dt>Код</dt>
           <dd className="code">{s.id}</dd>
         </div>
+        {s.sha256 && (
+          <div className="ins-hash">
+            <dt>SHA-256</dt>
+            <dd className="code" data-testid="source-sha">
+              {s.sha256}
+            </dd>
+          </div>
+        )}
       </dl>
       {s.caveat && <p className="sheet-caveat">Оговорка: {s.caveat}</p>}
       {statement && (
@@ -342,9 +434,16 @@ function SourceBody({ c, s }: { c: Case; s: Source }) {
           {s.type === "photo" && broken !== s.asset && (
             <img className="sheet-img" src={mediaUrl(c.id, s.asset)} alt={s.label} onError={() => setBroken(s.asset ?? null)} />
           )}
+          {s.type === "video" && broken !== s.asset && (
+            <video className="sheet-img" src={mediaUrl(c.id, s.asset)} controls preload="metadata" onError={() => setBroken(s.asset ?? null)} data-testid="source-video" />
+          )}
           {broken === s.asset && (
             <span className="muted" data-testid="asset-broken">
-              Файл оригинала не открывается: он пуст или повреждён. Запись материала выше остаётся в силе.{" "}
+              {s.type === "video"
+                ? "Браузер не воспроизводит это видео (кодек или формат). Оригинал сохранён как есть: откройте или скачайте его по ссылке. "
+                : /\.(heic|heif)$/i.test(s.asset)
+                  ? "Браузер не показывает HEIC. Оригинал сохранён как есть: откройте его по ссылке. "
+                  : "Файл оригинала не открывается: он пуст или повреждён. Запись материала выше остаётся в силе. "}
             </span>
           )}
           <a href={mediaUrl(c.id, s.asset)} target="_blank" rel="noreferrer" data-source-link={s.id}>
@@ -522,6 +621,46 @@ function PlanView({ c, item }: { c: Case; item: Extract<InspectorItem, { kind: "
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// --- новая метка ---------------------------------------------------------------------------------------------
+
+/** Новая метка улики своего дела: точка — щелчком по плану или координатами, остальное — в форме. */
+function NewMarkView({ c }: { c: Case }) {
+  const placing = usePlacing((s) => s.placing);
+  const point = usePlacing((s) => s.point);
+  return (
+    <div className="ins-object" data-testid="new-mark">
+      <h3 id="inspector-title" tabIndex={-1}>
+        Метка улики на плане
+      </h3>
+      <p className="muted ins-point" data-testid="new-mark-point">
+        {point
+          ? `Точка: ${metres(point[0])} вправо и ${metres(point[1])} вниз от угла плана. Щелчок по плану — другая точка.`
+          : placing?.mode === "new"
+            ? "Щёлкните по плану, где лежит улика, или впишите координаты ниже."
+            : "Точка не выбрана."}
+      </p>
+      {placing?.mode !== "new" && (
+        <div className="ins-actions">
+          <button type="button" className="btn btn--line" onClick={startNewMark}>
+            Выбрать точку на плане
+          </button>
+        </div>
+      )}
+      <MarkForm
+        c={c}
+        onDone={(id) => {
+          usePlacing.getState().stop();
+          inspect(id);
+        }}
+        onCancel={() => {
+          usePlacing.getState().stop();
+          useInspector.getState().close();
+        }}
+      />
     </div>
   );
 }

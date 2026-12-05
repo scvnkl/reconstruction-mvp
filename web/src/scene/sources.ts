@@ -17,6 +17,8 @@ export function sourcesFor(c: Case, id: string): Source[] {
   c.observations.filter((o) => o.objectId === id || o.placeId === id || o.id === id).forEach((o) => add(o.sourceId));
   c.measures.filter((m) => m.targetId === id).forEach((m) => add(m.sourceId));
   c.statements.filter((s) => s.id === id || s.speakerId === id).forEach((s) => add(s.sourceId));
+  // метка своего дела: материалы, на которых видна улика (задание 22)
+  c.objects.filter((o) => o.id === id).forEach((o) => o.sourceIds.forEach(add));
   if (c.sources.some((s) => s.id === id)) add(id);
   return c.sources.filter((s) => ids.has(s.id));
 }

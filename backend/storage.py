@@ -1,7 +1,7 @@
 """Хранение: дела из cases/*/case.json, состояние пользователя в var/<caseId>/state.json, журнал действий.
 
-Свои дела (задание 21) лежат в var/cases/<id>/: case.json, скан в scan/, позже — материалы. Показательные дела
-из cases/ только читаются: сервис их не меняет и не удаляет. ID своего дела не совпадает с показательным.
+Свои дела (задание 21) лежат в var/cases/<id>/: case.json, скан в scan/, загруженные материалы в media/uploads/
+(задание 22). Показательные дела из cases/ только читаются: сервис их не меняет и не удаляет. ID своего дела не совпадает с показательным.
 
 Каталог truth/ не читается никогда: ни как дело, ни как медиа. Запись состояния атомарная:
 временный файл в том же каталоге, fsync и os.replace.
@@ -117,6 +117,28 @@ class Storage:
             if state.is_dir() and state != self.own_dir:
                 shutil.rmtree(state)
         self._cases.pop(case_id, None)
+
+    @contextmanager
+    def edit_own(self, case_id: str) -> Iterator[dict[str, Any]]:
+        """Своё дело как словарь case.json: изменить → проверить моделью Case → атомарно записать под замком дела.
+        Показательное — ReadOnly. Исключение внутри блока или ошибка проверки — файл не меняется."""
+        if not self.is_own(case_id):
+            raise ReadOnly("показательное дело не меняется")
+        with self.lock(case_id):
+            path = self.own_dir / case_id / CASE_FILE
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            yield raw
+            Case.model_validate(raw)
+            atomic_write_text(path, json.dumps(raw, ensure_ascii=False, indent=2) + "\n")
+            self._cases.pop(case_id, None)
+
+    def own_media_dir(self, case_id: str, sub: str) -> Path:
+        """Каталог media/<sub> своего дела для записи (создаётся). Показательное — ReadOnly."""
+        if not self.is_own(case_id) or not CASE_ID.match(sub):
+            raise ReadOnly("показательное дело не меняется")
+        path = self.own_dir / case_id / "media" / sub
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     def load_case(self, case_id: str) -> Case:
         """Дело с кэшем по времени изменения файла: правка case.json видна без перезапуска."""

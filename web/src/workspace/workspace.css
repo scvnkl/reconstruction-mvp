@@ -256,7 +256,7 @@
 .inv-name { padding: 0; background: none; border: 0; color: var(--color-ink); font: 500 var(--text-sm)/1.4 var(--font-body); text-align: left; text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 0.2em; }
 .inv-name:hover { text-decoration-color: var(--color-ink); }
 .inv-kind { display: block; font-size: var(--text-xs); }
-.inv-srcs { display: grid; gap: 2px; justify-items: start; }
+.inv-srcs > div { display: grid; gap: 2px; justify-items: start; }
 .inv-srcs .ins-link { font-weight: 400; }
 .inv-actions { text-align: right; white-space: nowrap; }
 .inv-actions .btn + .btn { margin-left: var(--space-2xs); }
@@ -329,3 +329,76 @@
 .mat--board .board-bar { min-height: 44px; padding: var(--space-2xs) var(--gutter); background: var(--color-sheet); border-bottom: 1px solid var(--color-line); }
 .mat--board .board-cork { border: 0; }
 .ins-plan h3 { font-size: var(--text-lg); }
+
+/* --- своё дело: загрузка материалов, метки, правка (задание 22) ------------------------------------------ */
+.ws .btn--danger { color: var(--color-red); }
+.ws .btn--danger:not(.btn--quiet) { background: var(--color-red); border-color: var(--color-red); color: var(--color-red-ink); }
+.ws .btn--danger:not(.btn--quiet):hover:not(:disabled) { background: #8f1e18; border-color: #8f1e18; }
+.ws .btn--quiet.btn--danger:hover:not(:disabled) { color: var(--color-red); text-decoration-color: var(--color-red); }
+
+.inv-empty { padding: var(--space-sm) var(--space-xs) !important; color: var(--color-muted); }
+.inv-empty .btn { margin-left: var(--space-xs); vertical-align: baseline; }
+
+.upload { display: grid; gap: var(--space-xs); margin-bottom: var(--space-sm); }
+.upload-zone {
+  display: grid; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--color-line-2); border-radius: 2px; background: var(--color-sheet);
+  transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+.upload-zone[data-over] { border-color: var(--color-ink); border-style: solid; background: color-mix(in oklab, var(--color-marker) 14%, var(--color-sheet)); }
+.upload-lead { margin: 0; font-size: var(--text-sm); }
+.upload-lead .btn { margin-left: var(--space-2xs); }
+.upload-hint { margin: 0; max-width: 78ch; font-size: var(--text-xs); line-height: 1.45; }
+.upload-list { display: grid; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.upload-list li { display: grid; grid-template-columns: minmax(0, 18rem) 6rem minmax(0, 1fr); gap: var(--space-sm); padding: 4px 0; border-top: 1px solid var(--color-line); }
+.upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-size { color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-xs); text-align: right; }
+.upload-state { color: var(--color-muted); }
+.upload-list li[data-status="busy"] .upload-state { color: var(--color-ink); }
+.upload-list li[data-status="done"] .upload-state { color: var(--color-success); }
+.upload-list li[data-status="error"] .upload-state { color: var(--color-error); }
+
+/* режим щелчка по плану: перекрестье, номера не перехватывают щелчок, черновая метка — пунктиром */
+.plan[data-placing] .plan-box { cursor: crosshair; }
+.plan[data-placing] .plan-tag, .plan[data-placing] .plan-tag-act { pointer-events: none; }
+.plan[data-placing] .plan-tag:not(.plan-tag--draft):not([data-on]) { opacity: 0.55; }
+.plan-tag--draft { z-index: 3; background: var(--color-sheet); outline: 2px dashed var(--color-ink); outline-offset: 1px; font-size: var(--text-sm); }
+.placing {
+  position: absolute; z-index: 4; top: var(--space-sm); right: var(--space-sm);
+  display: flex; align-items: center; gap: var(--space-xs); max-width: min(70%, 520px); padding: 2px 2px 2px var(--space-sm);
+  background: var(--color-sheet); border: 1px solid var(--color-ink); border-left-width: 4px; border-radius: 2px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  font-size: var(--text-sm);
+}
+.placing p { display: grid; margin: 0; }
+.placing-error { color: var(--color-error); font-size: var(--text-xs); }
+
+.ins-point { margin: 0; font-size: var(--text-xs); }
+.ins-edit { border-top: 1px solid var(--color-line); padding-top: var(--space-xs); }
+.ins-hash { grid-column: 1 / -1; }
+.ins-hash dd { font-size: var(--text-xs); line-height: 1.4; letter-spacing: 0.02em; word-break: break-all; }
+.ins-file { overflow-wrap: anywhere; }
+
+.edit-form { display: grid; gap: var(--space-xs); padding-top: var(--space-2xs); }
+.edit-field { display: grid; gap: 2px; min-width: 0; }
+.edit-field > span, .edit-form legend { color: var(--color-muted); font: 500 var(--text-xs)/1.5 var(--font-body); }
+.edit-field input, .edit-field select, .edit-field textarea {
+  min-height: 30px; min-width: 0; padding: 4px var(--space-2xs); background: var(--color-sheet); color: var(--color-ink);
+  border: 1px solid var(--color-line-2); border-radius: var(--radius); font: 400 var(--text-sm)/1.4 var(--font-body);
+}
+.edit-field textarea { resize: vertical; }
+.edit-field input:focus-visible, .edit-field select:focus-visible, .edit-field textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.edit-field--num input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.edit-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.edit-point { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs) var(--space-xs); }
+.edit-point legend { grid-column: 1 / -1; padding: 0; margin-bottom: 2px; }
+.edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem); gap: var(--space-xs); }
+.edit-sources ul { display: grid; max-height: 11rem; overflow: auto; margin: 2px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--color-line); }
+.edit-sources li { border-bottom: 1px solid var(--color-line); }
+.edit-sources label { display: flex; align-items: baseline; gap: var(--space-2xs); padding: 4px 0; font-size: var(--text-sm); cursor: pointer; }
+.edit-sources label span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.edit-sources small { font-size: var(--text-xs); }
+.edit-sources p { margin: 2px 0 0; font-size: var(--text-xs); }
+.edit-error { margin: 0; color: var(--color-error); font-size: var(--text-sm); }
+.edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+.edit-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); width: 100%; padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--color-red); border-radius: 2px; font-size: var(--text-sm); }
+.edit-confirm > span { flex: 1 1 100%; }

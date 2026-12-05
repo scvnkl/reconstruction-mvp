@@ -1,0 +1,48 @@
+{
+  "additionalProperties": false,
+  "description": "Новая метка улики своего дела. pointMm — точка в мм: x, высота над полом, z.",
+  "properties": {
+    "label": {
+      "maxLength": 120,
+      "minLength": 1,
+      "type": "string"
+    },
+    "pointMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "sourceIds": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_\\-]+$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "label",
+    "pointMm",
+    "sourceIds",
+    "note"
+  ],
+  "title": "MarkIn",
+  "type": "object"
+}
