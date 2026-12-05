@@ -81,7 +81,7 @@ def test_report_links_lead_to_originals(tmp_path):
     assert links == {f"/api/cases/{LAB}/media/spectra/smp_mug.json"}
     for url in links:
         assert c.get(url).status_code == 200, url
-    assert "Сформирован 2026-12-06 00:00 UTC" in md
+    assert "Сформирован 06.12.2026 00:00 UTC" in md  # РФ — по умолчанию
 
 
 def test_examples_without_answers(tmp_path):

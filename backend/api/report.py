@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 
 from backend.agents import audit
@@ -19,13 +19,17 @@ from backend.api.experts import _chem_results
 from backend.api.names import TEST, Names, _num
 from backend.config import Settings
 from backend.experts import bpa
+from backend.evidence import evidence_markers, marker_shape, marker_support
 from backend.experts import physics as ph
+from backend.regions import SUPPORT_RU, Standard, standard as get_standard
 from backend.rules.ach import build_matrix
 from backend.rules.events import build_report as physics_report
 from backend.rules.next_checks import rank_checks
 from backend.rules.verifier import RuleContext, check_claim
+from backend.simulate import ScenarioError, simulate
 from backend.storage import Storage
 from contracts import Case, CaseState, Result
+from contracts.models import Region
 
 router = APIRouter(prefix="/api/cases/{case_id}")
 
@@ -44,7 +48,9 @@ VERDICT = {"match": "совпадает", "possible": "возможно", "not_d
 EVENT = {
     "thread_created": "протянута нить", "thread_updated": "решение по нити", "thread_deleted": "нить удалена",
     "threads_proposed": "ИИ предложил нити", "hypotheses_saved": "сохранены версии",
-    "clarifications_saved": "сохранены утверждения",
+    "clarifications_saved": "сохранены утверждения", "furniture_moved": "переставлена мебель",
+    "scenario_saved": "сохранён сценарий событий", "scenario_deleted": "удалён сценарий событий",
+    "mark_added": "поставлена метка улики", "mark_changed": "изменена метка улики", "mark_deleted": "удалена метка улики",
 }
 
 
@@ -268,6 +274,104 @@ def _review_section(case: Case, state: CaseState) -> list[str]:
                   "Мнение ИИ-детектива — в интерфейсе, по кнопке «Спросить ИИ»; в отчёт оно не входит.", ""]
 
 
+SIM_VERDICT = {"consistent": "физически возможно", "gaps": "возможно, есть что уточнить", "inconsistent": "физически не сходится"}
+STEP_RU = {"move": "передвинули", "throw": "бросили", "topple": "опрокинули"}
+
+
+def _scenarios_section(case: Case, state: CaseState) -> list[str]:
+    """Сценарии событий с предметами: расчёт сервера по каждому шагу. Сценарий ИИ — с пометкой «предложен»."""
+    out = ["### События с предметами (сценарии, алгоритм)", ""]
+    for sc in state.scenarios:
+        who = "ИИ, предложен" if sc.origin == "ai" and sc.status == "proposed" else ("ИИ" if sc.origin == "ai" else "эксперт")
+        try:
+            r = simulate(case, sc)
+        except ScenarioError as e:
+            out += [f"**{_cell(sc.title)}** ({who}): не рассчитан — {e}.", ""]
+            continue
+        out += [f"**{_cell(sc.title)}** ({who}): **{SIM_VERDICT[r.verdict]}**.", "",
+                "| Шаг | С, с | Что | Итог | Проверки |", "|---|---|---|---|---|"]
+        for st in r.steps:
+            checks = "; ".join(f"{c.label}: {c.reason}" for c in st.checks)
+            out.append(f"| {st.stepId} | {_num(st.startS, 1)} | «{_cell(st.objectLabel)}» {STEP_RU[st.kind]} "
+                       f"| {_cell(st.summary)} | {_cell(checks)} |")
+        out.append("")
+    return out + ["Масса предметов оценена по виду и габаритам; отскок после падения не считается.", ""]
+
+
+def _where(std: Standard, case: Case, p: tuple[float, float, float]) -> str:
+    x, y, z = p
+    return f"{std.length(x)} вправо, {std.length(z)} вниз; высота {std.length(y)}"
+
+
+def _support_text(case: Case, support: str, ref: str | None) -> str:
+    f = case.get("furniture", ref) if ref else None
+    if f is not None:
+        return f"«{_cell(f.label)}», {'сверху' if support == 'surface' else 'сбоку'}"
+    return SUPPORT_RU[support]
+
+
+def _evidence_sources(case: Case, item_id: str, std: Standard) -> str:
+    obj = case.get("objects", item_id)
+    ids = list(obj.sourceIds) if obj is not None else []
+    if not ids:
+        return "—"
+    by_id = {s.id: s for s in case.sources}
+    if std.code == "eu":
+        return "; ".join(f"{_cell(by_id[i].label)} (`{(by_id[i].sha256 or '')[:16] or 'без хэша'}`)" for i in ids if i in by_id)
+    return ", ".join(_cell(by_id[i].label) for i in ids if i in by_id)
+
+
+def _evidence_section(case: Case, std: Standard, num: int) -> list[str]:
+    out = [f"## {num}. {std.evidence_title}", ""]
+    markers = evidence_markers(case)
+    if not markers:
+        return out + ["Меток улик в деле нет.", ""]
+    out += ["| " + " | ".join(std.evidence_cols) + " |", "|" + "---|" * len(std.evidence_cols)]
+    for m in markers:
+        sup, ref = marker_support(case, m.pointMm)
+        shape = std.sticker if marker_shape(sup) == "sticker" else std.tent
+        out.append(f"| {m.number} | {_cell(m.label)} | {_where(std, case, m.pointMm)} | {_support_text(case, sup, ref)} "
+                   f"| {shape} | {_evidence_sources(case, m.id, std)} |")
+    out += ["", *[f"- {x}" for x in std.notes],
+            "- Точка отсчёта — левый верхний угол плана комнаты; «вниз» — от верхней стены плана.", ""]
+    return out
+
+
+def _annex_section(case: Case, std: Standard, num: int, stamp: datetime) -> list[str]:
+    out = [f"## {num}. {std.annexes_title}", ""]
+    markers = evidence_markers(case)
+    photos = [s for s in case.sources if s.type in ("photo", "video")]
+    if std.code == "us":
+        out += ["| Item # | Передал (Released by) | Принял (Received by) | Дата и время | Цель (Purpose) |", "|---|---|---|---|---|"]
+        out += [f"| {m.number} |  |  |  |  |" for m in markers] or ["| — |  |  |  |  |"]
+        return out + ["", "Каждую передачу предмета записывают строкой: кто отдал, кто принял, когда и зачем.", ""]
+    if std.code == "eu":
+        out += ["- Материалы прослеживаются по SHA-256, который сервер посчитал при загрузке:", ""]
+        out += [f"  - `{s.id}` {_cell(s.label)}: `{s.sha256}`" for s in case.sources if s.sha256] or ["  - загруженных файлов нет"]
+        out += ["", "- Методы: расчёт брызг (фиксированный seed), проверка показаний правилами, физика событий — детерминированно; "
+                "одинаковый вход даёт одинаковые числа.",
+                "- Неопределённость: для области происхождения указан разброс 5–95 %, для физики — диапазоны «от и до».",
+                f"- Журнал осмотра (Scene Examination Log): раздел «Журнал», отчёт сформирован {std.date(stamp)} {std.time(stamp)} UTC.",
+                ""]
+        return out
+    out += ["- Схема места происшествия: «Место происшествия» → «План», масштаб и номера табличек — те же, что в перечне."]
+    if photos:
+        out += ["- Фототаблица:", ""]
+        for i, s in enumerate(photos, 1):
+            when = s.capturedAt[:16].replace("T", " ") if s.capturedAt else "время съёмки неизвестно"
+            out.append(f"  {i}. {_cell(s.label)} — {when}")
+        out.append("")
+    else:
+        out += ["- Фототаблица: фото в материалах дела нет.", ""]
+    if any(f.scan for f in case.furniture):
+        out += ["- Технические средства: сканер помещения iPad (LiDAR, RoomPlan), программа «Нить».", ""]
+    return out
+
+
+def _signatures_section(std: Standard, num: int) -> list[str]:
+    return [f"## {num}. {std.signatures_title}", "", f"> {std.disclaimer}", "", *[f"{x}  " for x in std.signatures], ""]
+
+
 def _checks_section(state: CaseState) -> list[str]:
     out = ["## 5. Что проверить дальше", ""]
     ranked = rank_checks(state.hypotheses, state.checks)
@@ -322,15 +426,22 @@ def _journal_section(settings: Settings, runs: list[dict[str, Any]], events: lis
 
 
 def build_report(case: Case, state: CaseState, settings: Settings, runs: list[dict[str, Any]],
-                 events: list[dict[str, Any]], now: datetime | None = None) -> str:
+                 events: list[dict[str, Any]], now: datetime | None = None, standard: str = "ru") -> str:
+    """Отчёт по форме региона: шапка, перечень улик, приложения и подписи — по стандарту, разбор 1–7 — общий."""
     n = Names(case)
+    std = get_standard(standard)
     rules = RuleContext()
     limits: list[str] = []
-    stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d %H:%M UTC")
+    when = now or datetime.now(timezone.utc)
     lines = [
-        f"# Отчёт: {case.title}",
+        f"# {std.title}: {case.title}",
         "",
-        f"Дело `{case.id}`. Сформирован {stamp}. Числа посчитаны алгоритмами; статусы: факт, вычислено, гипотеза, неизвестно.",
+        f"Форма: {std.original}. Регион: {std.name}.",
+        "",
+        f"Дело `{case.id}`. Сформирован {std.date(when)} {std.time(when)} UTC. Числа посчитаны алгоритмами; "
+        "статусы: факт, вычислено, гипотеза, неизвестно.",
+        "",
+        f"> {std.basis}",
         "",
         *_case_section(case, n),
         "## 2. Выводы экспертов",
@@ -341,19 +452,24 @@ def build_report(case: Case, state: CaseState, settings: Settings, runs: list[di
         *_claims_section(case, state, n, rules),
         *_ach_section(case, state, n, rules),
         *(_physics_section(case, state, n) if state.hypotheses else []),
+        *(_scenarios_section(case, state) if state.scenarios else []),
         *(_review_section(case, state) if state.hypotheses else []),
         *_checks_section(state),
         *_limits_section(case, limits),
         *_journal_section(settings, runs, events),
+        *_evidence_section(case, std, 8),
+        *_annex_section(case, std, 9, when),
+        *_signatures_section(std, 10),
     ]
     return "\n".join(lines).rstrip() + "\n"
 
 
 @router.get("/report", response_class=PlainTextResponse)
-def get_report(case_id: str, storage: Storage = Depends(get_storage),
-               settings: Settings = Depends(get_settings)) -> PlainTextResponse:
+def get_report(case_id: str, standard: Region = Query("ru", description="региональный стандарт: ru, us, eu, cn"),
+               storage: Storage = Depends(get_storage), settings: Settings = Depends(get_settings)) -> PlainTextResponse:
     case = case_or_404(storage, case_id)
     state = storage.load_state(case_id)
-    text = build_report(case, state, settings, audit.read_runs(settings.var_dir, case_id), storage.read_events(case_id))
+    text = build_report(case, state, settings, audit.read_runs(settings.var_dir, case_id), storage.read_events(case_id),
+                        standard=standard)
     return PlainTextResponse(text, media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'inline; filename="{case_id}-report.md"'})
+                             headers={"Content-Disposition": f'inline; filename="{case_id}-report-{standard}.md"'})
