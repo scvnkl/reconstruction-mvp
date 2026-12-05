@@ -130,6 +130,12 @@
     "ClientErrorAck": {
       "$ref": "#/$defs/ClientErrorAck"
     },
+    "ScanReport": {
+      "$ref": "#/$defs/ScanReport"
+    },
+    "ScanImportResponse": {
+      "$ref": "#/$defs/ScanImportResponse"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -180,6 +186,8 @@
     "AgentEvent",
     "ClientErrorReport",
     "ClientErrorAck",
+    "ScanReport",
+    "ScanImportResponse",
     "Claim",
     "ClaimDraft"
   ],
@@ -807,6 +815,26 @@
         "roomMm": {
           "$ref": "#/$defs/RoomSize"
         },
+        "floorMm": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "контур пола [[x, z], …] в мм, если комната не прямоугольная (скан); внутри roomMm"
+        },
         "scene": {
           "$ref": "#/$defs/Scene"
         },
@@ -935,6 +963,7 @@
         "startClock",
         "durationS",
         "roomMm",
+        "floorMm",
         "scene",
         "furniture",
         "objects",
@@ -1095,12 +1124,18 @@
             2
           ],
           "type": "integer"
+        },
+        "own": {
+          "default": false,
+          "description": "своё дело (создано в сервисе), а не показательное",
+          "type": "boolean"
         }
       },
       "required": [
         "id",
         "title",
-        "schemaVersion"
+        "schemaVersion",
+        "own"
       ],
       "title": "CaseSummary",
       "type": "object"
@@ -2538,9 +2573,46 @@
                 "step",
                 "landing",
                 "rail",
-                "cabinet"
+                "cabinet",
+                "table",
+                "bed",
+                "sofa",
+                "appliance",
+                "tv",
+                "toilet",
+                "bathtub"
               ],
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "основной цвет, #rrggbb; без поля — цвет модели"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanInfo"
             },
             {
               "type": "null"
@@ -2554,7 +2626,10 @@
         "label",
         "minMm",
         "maxMm",
-        "model"
+        "model",
+        "yawDeg",
+        "color",
+        "scan"
       ],
       "title": "Furniture",
       "type": "object"
@@ -3969,6 +4044,102 @@
         "placeId"
       ],
       "title": "Sample",
+      "type": "object"
+    },
+    "ScanImportResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "$ref": "#/$defs/CaseSummary"
+        },
+        "report": {
+          "$ref": "#/$defs/ScanReport"
+        }
+      },
+      "required": [
+        "case",
+        "report"
+      ],
+      "title": "ScanImportResponse",
+      "type": "object"
+    },
+    "ScanInfo": {
+      "additionalProperties": false,
+      "description": "Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.",
+      "properties": {
+        "category": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "confidence"
+      ],
+      "title": "ScanInfo",
+      "type": "object"
+    },
+    "ScanReport": {
+      "additionalProperties": false,
+      "description": "Что получилось из скана помещения и что проверить человеку (задание 21).",
+      "properties": {
+        "walls": {
+          "type": "integer"
+        },
+        "doors": {
+          "type": "integer"
+        },
+        "windows": {
+          "type": "integer"
+        },
+        "openings": {
+          "type": "integer"
+        },
+        "objects": {
+          "type": "integer"
+        },
+        "furniture": {
+          "type": "integer"
+        },
+        "rectangular": {
+          "type": "boolean"
+        },
+        "frames": {
+          "type": "integer"
+        },
+        "colored": {
+          "type": "integer"
+        },
+        "check": {
+          "description": "что проверить в комнате, по-русски",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "walls",
+        "doors",
+        "windows",
+        "openings",
+        "objects",
+        "furniture",
+        "rectangular",
+        "frames",
+        "colored",
+        "check"
+      ],
+      "title": "ScanReport",
       "type": "object"
     },
     "Scene": {

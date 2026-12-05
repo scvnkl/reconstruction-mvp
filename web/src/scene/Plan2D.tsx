@@ -3,6 +3,7 @@ import { inspect } from "../app/navigate";
 import { sceneIdOf, useScene } from "../state/scene";
 import type { Case } from "../types/generated";
 import type { EvidenceMarker } from "./caseGeometry.ts";
+import { floorPolygon, svgTurn } from "./footprint.ts";
 import { C } from "./palette";
 import { type Figure, personColor } from "./people.ts";
 
@@ -21,15 +22,11 @@ export function Plan2D({ c, markers, figures }: { c: Case; markers: EvidenceMark
       role="img"
       aria-label={`План: ${c.title}`}
     >
-      <rect
-        x={0}
-        y={0}
-        width={w}
-        height={d}
-        fill={C.floor}
-        stroke={C.edge}
-        strokeWidth={20}
-      />
+      {c.floorMm ? (
+        <polygon points={floorPolygon(c).map((p) => p.join(",")).join(" ")} fill={C.floor} stroke={C.edge} strokeWidth={20} />
+      ) : (
+        <rect x={0} y={0} width={w} height={d} fill={C.floor} stroke={C.edge} strokeWidth={20} />
+      )}
       {c.places
         .filter(
           (p) =>
@@ -70,7 +67,8 @@ export function Plan2D({ c, markers, figures }: { c: Case; markers: EvidenceMark
           y={f.minMm[2]}
           width={f.maxMm[0] - f.minMm[0]}
           height={f.maxMm[2] - f.minMm[2]}
-          fill={C.furniture}
+          transform={svgTurn(f)}
+          fill={f.color ?? C.furniture}
           stroke={C.furnitureEdge}
           strokeWidth={10}
         />

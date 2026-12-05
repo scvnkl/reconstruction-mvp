@@ -1,5 +1,8 @@
 """Хранение: дела из cases/*/case.json, состояние пользователя в var/<caseId>/state.json, журнал действий.
 
+Свои дела (задание 21) лежат в var/cases/<id>/: case.json, скан в scan/, позже — материалы. Показательные дела
+из cases/ только читаются: сервис их не меняет и не удаляет. ID своего дела не совпадает с показательным.
+
 Каталог truth/ не читается никогда: ни как дело, ни как медиа. Запись состояния атомарная:
 временный файл в том же каталоге, fsync и os.replace.
 """
@@ -8,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -22,11 +26,16 @@ from contracts.io import CASE_FILE
 CASE_ID = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 MEDIA_DIRS = ("media", "spectra")
 STATE_FILE = "state.json"
+OWN_DIR = "cases"  # var/cases/<id> — свои дела; ID «cases» поэтому занят
 EVENTS_FILE = "events.jsonl"
 
 
 class NotFound(LookupError):
     """Дела, файла или записи нет — или к ним нельзя обращаться (truth/, ../)."""
+
+
+class ReadOnly(PermissionError):
+    """Показательное дело: сервис его не меняет."""
 
 
 def now_iso() -> str:
@@ -58,16 +67,56 @@ class Storage:
 
     # --- дела ----------------------------------------------------------------
 
+    @property
+    def own_dir(self) -> Path:
+        return self.var_dir / OWN_DIR
+
     def case_dir(self, case_id: str) -> Path:
-        if not CASE_ID.match(case_id) or case_id == "truth":
+        if not CASE_ID.match(case_id) or case_id in ("truth", OWN_DIR):
             raise NotFound("дело не найдено")
-        path = self.cases_dir / case_id
-        if not (path / CASE_FILE).is_file():
-            raise NotFound("дело не найдено")
-        return path
+        for root in (self.cases_dir, self.own_dir):
+            path = root / case_id
+            if (path / CASE_FILE).is_file():
+                return path
+        raise NotFound("дело не найдено")
+
+    def is_own(self, case_id: str) -> bool:
+        """Своё дело: создано в сервисе, лежит в var/cases. Показательное с тем же ID побеждает."""
+        return self.case_dir(case_id).parent == self.own_dir
 
     def case_ids(self) -> list[str]:
-        return sorted(p.parent.name for p in self.cases_dir.glob(f"*/{CASE_FILE}") if CASE_ID.match(p.parent.name))
+        ids = {p.parent.name for p in self.cases_dir.glob(f"*/{CASE_FILE}") if CASE_ID.match(p.parent.name)}
+        ids |= {p.parent.name for p in self.own_dir.glob(f"*/{CASE_FILE}")
+                if CASE_ID.match(p.parent.name) and p.parent.name not in (OWN_DIR, "truth")}
+        return sorted(ids)
+
+    def create_own(self, case: Case, files: dict[str, bytes] | None = None) -> None:
+        """Записать своё дело и его файлы (пути внутри папки дела, например scan/frames/0001.jpg)."""
+        if case.id in (OWN_DIR, "truth") or (self.cases_dir / case.id / CASE_FILE).exists():
+            raise ReadOnly("такой ID занят показательным делом")
+        root = self.own_dir / case.id
+        if (root / CASE_FILE).exists():
+            raise FileExistsError(f"дело {case.id} уже есть")
+        for rel, blob in (files or {}).items():
+            parts = Path(rel).parts
+            if not parts or ".." in parts or Path(rel).is_absolute():
+                raise ValueError(f"недопустимый путь {rel!r}")
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(blob)
+        text = case.model_dump_json(by_alias=True, exclude_none=True, indent=2)
+        atomic_write_text(root / CASE_FILE, text + "\n")
+
+    def delete_own(self, case_id: str) -> None:
+        """Удалить своё дело вместе с состоянием и журналом. Показательное — ReadOnly."""
+        if not self.is_own(case_id):
+            raise ReadOnly("показательное дело не удаляется")
+        with self.lock(case_id):
+            shutil.rmtree(self.own_dir / case_id)
+            state = self.var_dir / case_id
+            if state.is_dir() and state != self.own_dir:
+                shutil.rmtree(state)
+        self._cases.pop(case_id, None)
 
     def load_case(self, case_id: str) -> Case:
         """Дело с кэшем по времени изменения файла: правка case.json видна без перезапуска."""
@@ -84,7 +133,7 @@ class Storage:
         out = []
         for cid in self.case_ids():
             case = self.load_case(cid)
-            out.append(CaseSummary(id=case.id, title=case.title, schemaVersion=case.schemaVersion))
+            out.append(CaseSummary(id=case.id, title=case.title, schemaVersion=case.schemaVersion, own=self.is_own(cid)))
         return out
 
     # --- состояние -------------------------------------------------------------

@@ -7,6 +7,7 @@
 // реестра, планом дела и 3D (view-transition-name «nit-picked»).
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
+import { floorPolygon, svgTurn } from "../scene/footprint.ts";
 import { type Figure, personColor } from "../scene/people.ts";
 import type { Case } from "../types/generated";
 import { type Box, FIGURE_KIND, labelSpot, planCaption, textWidth } from "./planPeople.ts";
@@ -132,13 +133,19 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
                 y={Math.min(f.minMm[2], f.maxMm[2])}
                 width={Math.abs(f.maxMm[0] - f.minMm[0])}
                 height={Math.abs(f.maxMm[2] - f.minMm[2])}
+                transform={svgTurn(f)}
                 vectorEffect="non-scaling-stroke"
               >
                 <title>{f.label}</title>
               </rect>
             ))}
           </g>
-          <rect className="siteplan-walls" x={0} y={0} width={w} height={d} pathLength={1} vectorEffect="non-scaling-stroke" />
+          {c.floorMm ? (
+            // комната из скана может быть не прямоугольной: стены по контуру пола
+            <polygon className="siteplan-walls" points={floorPolygon(c).map((p) => p.join(",")).join(" ")} pathLength={1} vectorEffect="non-scaling-stroke" />
+          ) : (
+            <rect className="siteplan-walls" x={0} y={0} width={w} height={d} pathLength={1} vectorEffect="non-scaling-stroke" />
+          )}
           <g className="siteplan-openings">
             {c.openings
               .filter((o) => o.anchorMm && o.widthMm)

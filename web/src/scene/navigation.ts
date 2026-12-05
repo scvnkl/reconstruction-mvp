@@ -3,6 +3,7 @@
 // поэтому с площадки на пол — только по лестнице. Только данные дела: другая мебель — другие пути без правки кода.
 
 import type { Case, Furniture } from "../types/generated";
+import { floorPolygon, insideBox, onFloor } from "./footprint.ts";
 import type { Vec3 } from "./units.ts";
 
 export const CELL_MM = 100;
@@ -30,8 +31,8 @@ export interface NavGrid {
   cache: Map<string, Vec3[] | null>;
 }
 
-const inside = (f: Furniture, x: number, z: number, pad = 0) =>
-  x >= f.minMm[0] - pad && x <= f.maxMm[0] + pad && z >= f.minMm[2] - pad && z <= f.maxMm[2] + pad;
+// мебель из скана может стоять под углом — проверка в осях ящика
+const inside = (f: Furniture, x: number, z: number, pad = 0) => insideBox(f, x, z, pad);
 
 /** Высота пола в точке: верх ступени или площадки под ней, иначе 0. */
 export function floorAt(c: Case, x: number, z: number): number {
@@ -49,6 +50,8 @@ export function buildNav(c: Case): NavGrid {
   const obstacles = c.furniture.filter((f) => !(f.model && (WALKABLE.has(f.model) || PASSABLE.has(f.model))));
   // крупные предметы на полу (коробка, портфель) тоже мешают; кружка на мойке и очки — нет
   const items = c.objects.filter((o) => o.pointMm && o.model && ITEM_RADIUS[o.model]);
+  // контур пола: у Г-образной комнаты из скана часть прямоугольника — не пол
+  const poly = c.floorMm ? floorPolygon(c) : null;
   for (let iz = 0; iz < nz; iz++) {
     for (let ix = 0; ix < nx; ix++) {
       const x = (ix + 0.5) * CELL_MM;
@@ -56,7 +59,7 @@ export function buildNav(c: Case): NavGrid {
       const i = iz * nx + ix;
       const h = floorAt(c, x, z);
       height[i] = h;
-      const nearWall = x < BODY_MM || z < BODY_MM || x > w - BODY_MM || z > d - BODY_MM;
+      const nearWall = poly ? !onFloor(poly, x, z, BODY_MM) : x < BODY_MM || z < BODY_MM || x > w - BODY_MM || z > d - BODY_MM;
       // Препятствие — то, что стоит на уровне тела человека над этим полом (полка над головой не мешает).
       const hit = obstacles.some((f) => inside(f, x, z, BODY_MM) && f.minMm[1] < h + 1500 && f.maxMm[1] > h + 50);
       const item = items.some((o) => {
