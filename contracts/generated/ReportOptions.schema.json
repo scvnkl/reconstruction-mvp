@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "description": "Региональный стандарт отчёта и меток улик: ru — РФ (УПК), us — США (NIJ), eu — ЕС (ENFSI, ISO/IEC 17020), cn — Китай.",
+  "properties": {
+    "standard": {
+      "default": "ru",
+      "enum": [
+        "ru",
+        "us",
+        "eu",
+        "cn"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "standard"
+  ],
+  "title": "ReportOptions",
+  "type": "object"
+}

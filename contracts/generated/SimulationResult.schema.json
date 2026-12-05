@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "SimCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "room",
+            "path",
+            "ceiling",
+            "force",
+            "speed",
+            "landing",
+            "support",
+            "tip",
+            "target"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "numbers": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "status",
+        "reason",
+        "numbers"
+      ],
+      "title": "SimCheck",
+      "type": "object"
+    },
+    "SimPose": {
+      "additionalProperties": false,
+      "description": "Положение предмета в момент t: центр габаритов, поворот вокруг вертикали и наклон (порядок YXZ, как в three.js).",
+      "properties": {
+        "t": {
+          "description": "секунды от startClock",
+          "type": "number"
+        },
+        "centerMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "yawDeg": {
+          "default": 0,
+          "type": "number"
+        },
+        "pitchDeg": {
+          "default": 0,
+          "description": "наклон вокруг своей оси x: падение вперёд или назад",
+          "type": "number"
+        },
+        "rollDeg": {
+          "default": 0,
+          "description": "наклон вокруг своей оси z: падение вбок",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "centerMm",
+        "yawDeg",
+        "pitchDeg",
+        "rollDeg"
+      ],
+      "title": "SimPose",
+      "type": "object"
+    },
+    "SimStep": {
+      "additionalProperties": false,
+      "description": "Расчёт одного шага: траектория для сцены, проверки и числа. Всё считает сервер.",
+      "properties": {
+        "stepId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "move",
+            "throw",
+            "topple"
+          ],
+          "type": "string"
+        },
+        "objectId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "objectLabel": {
+          "type": "string"
+        },
+        "objectKind": {
+          "enum": [
+            "furniture",
+            "item"
+          ],
+          "type": "string"
+        },
+        "sizeMm": {
+          "description": "габариты предмета до поворота: ширина, высота, глубина",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "startS": {
+          "type": "number"
+        },
+        "durationS": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "massKg": {
+          "description": "оценка массы по виду и габаритам",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "track": {
+          "items": {
+            "$ref": "#/$defs/SimPose"
+          },
+          "type": "array"
+        },
+        "restsOn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "на чём оказался: floor, wall или id мебели"
+        },
+        "endMm": {
+          "description": "где оказался центр предмета",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SimCheck"
+          },
+          "type": "array"
+        },
+        "numbers": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "verdict": {
+          "enum": [
+            "consistent",
+            "gaps",
+            "inconsistent"
+          ],
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "stepId",
+        "kind",
+        "objectId",
+        "objectLabel",
+        "objectKind",
+        "sizeMm",
+        "startS",
+        "durationS",
+        "massKg",
+        "track",
+        "restsOn",
+        "endMm",
+        "checks",
+        "numbers",
+        "notes",
+        "verdict",
+        "summary"
+      ],
+      "title": "SimStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "scenarioId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/SimStep"
+      },
+      "type": "array"
+    },
+    "endS": {
+      "default": 0,
+      "type": "number"
+    },
+    "verdict": {
+      "enum": [
+        "consistent",
+        "gaps",
+        "inconsistent"
+      ],
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "scenarioId",
+    "steps",
+    "endS",
+    "verdict",
+    "summary"
+  ],
+  "title": "SimulationResult",
+  "type": "object"
+}

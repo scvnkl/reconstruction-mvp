@@ -1,0 +1,217 @@
+{
+  "$defs": {
+    "BriefItem": {
+      "additionalProperties": false,
+      "description": "Предмет сцены для модели ИИ: только ссылки, подписи и готовые числа сервера.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "furniture",
+            "item",
+            "person",
+            "opening",
+            "place"
+          ],
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "centerMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sizeMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "restsOn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "massKg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "movable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "throwable": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "model",
+        "centerMm",
+        "sizeMm",
+        "yawDeg",
+        "restsOn",
+        "massKg",
+        "movable",
+        "throwable"
+      ],
+      "title": "BriefItem",
+      "type": "object"
+    },
+    "RoomSize": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "depth": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "depth"
+      ],
+      "title": "RoomSize",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Описание места для модели, которая в следующей версии предложит сценарий событий.\nМодель выбирает шаги и ссылки на предметы; координаты, время полёта, силы и проверки считает сервер.",
+  "properties": {
+    "caseId": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "roomMm": {
+      "$ref": "#/$defs/RoomSize"
+    },
+    "floorMm": {
+      "items": {
+        "description": "[x, z] на плане, мм",
+        "items": {
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/BriefItem"
+      },
+      "type": "array"
+    },
+    "hypotheses": {
+      "description": "id, title, narrative",
+      "items": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "stepKinds": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "вид шага → что он значит и какие поля нужны",
+      "type": "object"
+    },
+    "rules": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "caseId",
+    "roomMm",
+    "floorMm",
+    "items",
+    "hypotheses",
+    "stepKinds",
+    "rules"
+  ],
+  "title": "SceneBrief",
+  "type": "object"
+}

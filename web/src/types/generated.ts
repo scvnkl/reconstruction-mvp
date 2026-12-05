@@ -80,6 +80,17 @@ export interface NitContracts {
   SourcePatch: SourcePatch;
   MarkIn: MarkIn;
   MarkPatch: MarkPatch;
+  FurniturePatch: FurniturePatch;
+  FurnitureMove: FurnitureMove;
+  Scenario: Scenario;
+  ScenarioStep: ScenarioStep;
+  SimulationResult: SimulationResult;
+  SimStep: SimStep;
+  SimPose: SimPose;
+  SimCheck: SimCheck;
+  SceneBrief: SceneBrief;
+  BriefItem: BriefItem;
+  ReportOptions: ReportOptions;
   Claim: Claim;
   ClaimDraft: ClaimDraft;
 }
@@ -217,6 +228,10 @@ export interface Furniture {
    */
   color: string | null;
   scan: ScanInfo | null;
+  /**
+   * как предмет стоял в скане до правки человеком; без поля — не двигали
+   */
+  scanPose: FurniturePose | null;
 }
 /**
  * Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.
@@ -227,6 +242,25 @@ export interface Furniture {
 export interface ScanInfo {
   category: string;
   confidence: "low" | "medium" | "high";
+}
+/**
+ * Положение предмета обстановки: габариты до поворота (мм) и поворот вокруг вертикали (градусы).
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "FurniturePose".
+ */
+export interface FurniturePose {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  minMm: [number, number, number];
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  maxMm: [number, number, number];
+  yawDeg: number;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -512,6 +546,10 @@ export interface CaseState {
   cardPositions: {
     [k: string]: CardPosition;
   };
+  /**
+   * сценарии событий с предметами (задание 23)
+   */
+  scenarios: Scenario[];
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -739,6 +777,68 @@ export interface Clarification {
 export interface CardPosition {
   x: number;
   y: number;
+}
+/**
+ * Сценарий событий с предметами. Шаги идут по atS; каждый следующий видит обстановку после предыдущего.
+ * Сценарий ИИ всегда начинается со статуса proposed: в дело его принимает человек.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "Scenario".
+ */
+export interface Scenario {
+  id: string;
+  title: string;
+  hypothesisId: string | null;
+  origin: "human" | "ai";
+  status: "proposed" | "confirmed" | "rejected";
+  /**
+   * @maxItems 40
+   */
+  steps: ScenarioStep[];
+}
+/**
+ * Шаг сценария. Куда и откуда — точкой на плане (toMm, fromMm) или ссылкой на предмет, метку, проём (toId, fromId):
+ * координаты по ссылке считает сервер. Модель ИИ выбирает только ссылки и порядок, числа не пишет.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ScenarioStep".
+ */
+export interface ScenarioStep {
+  id: string;
+  /**
+   * move — подвинули по полу или опоре, throw — бросили, topple — опрокинули
+   */
+  kind: "move" | "throw" | "topple";
+  /**
+   * мебель (furniture) или предмет-метка (objects вида item)
+   */
+  objectId: string;
+  /**
+   * начало шага, секунды от startClock
+   */
+  atS: number;
+  /**
+   * move, throw — куда; topple — в какую сторону падает
+   */
+  toMm: [number, number] | null;
+  /**
+   * то же, что toMm, ссылкой: мебель, метка, проём, место
+   */
+  toId: string | null;
+  /**
+   * throw — откуда бросили: x, высота, z; без поля — с места предмета на высоте руки
+   */
+  fromMm: [number, number, number] | null;
+  fromId: string | null;
+  /**
+   * move — поворот в конце; без поля — как был
+   */
+  yawDeg: number | null;
+  /**
+   * кто это сделал (человек дела)
+   */
+  byId: string | null;
+  note: string | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -1591,4 +1691,180 @@ export interface MarkPatch {
   pointMm: [number, number, number] | null;
   sourceIds: string[] | null;
   note: string | null;
+}
+/**
+ * Перестановка мебели своего дела. centerMm — центр на плане [x, z]; onId — на что поставить:
+ * floor, wall (повесить на ближайшую стену) или id мебели. reset — вернуть как в скане. None — не менять.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "FurniturePatch".
+ */
+export interface FurniturePatch {
+  centerMm: [number, number] | null;
+  yawDeg: number | null;
+  onId: string | null;
+  reset: boolean;
+}
+/**
+ * Итог перестановки: что сдвинулось (сам предмет и то, что на нём стоит), на чём он стоит, что заметить.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "FurnitureMove".
+ */
+export interface FurnitureMove {
+  furniture: Furniture[];
+  /**
+   * floor, wall или id мебели
+   */
+  restsOn: string;
+  notes: string[];
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SimulationResult".
+ */
+export interface SimulationResult {
+  scenarioId: string | null;
+  steps: SimStep[];
+  endS: number;
+  verdict: "consistent" | "gaps" | "inconsistent";
+  summary: string;
+}
+/**
+ * Расчёт одного шага: траектория для сцены, проверки и числа. Всё считает сервер.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SimStep".
+ */
+export interface SimStep {
+  stepId: string;
+  kind: "move" | "throw" | "topple";
+  objectId: string;
+  objectLabel: string;
+  objectKind: "furniture" | "item";
+  /**
+   * габариты предмета до поворота: ширина, высота, глубина
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  sizeMm: [number, number, number];
+  startS: number;
+  durationS: number;
+  /**
+   * оценка массы по виду и габаритам
+   */
+  massKg: number;
+  track: SimPose[];
+  /**
+   * на чём оказался: floor, wall или id мебели
+   */
+  restsOn: string | null;
+  /**
+   * где оказался центр предмета
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  endMm: [number, number, number];
+  checks: SimCheck[];
+  numbers: {
+    [k: string]: number;
+  };
+  notes: string[];
+  verdict: "consistent" | "gaps" | "inconsistent";
+  summary: string;
+}
+/**
+ * Положение предмета в момент t: центр габаритов, поворот вокруг вертикали и наклон (порядок YXZ, как в three.js).
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SimPose".
+ */
+export interface SimPose {
+  /**
+   * секунды от startClock
+   */
+  t: number;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  centerMm: [number, number, number];
+  yawDeg: number;
+  /**
+   * наклон вокруг своей оси x: падение вперёд или назад
+   */
+  pitchDeg: number;
+  /**
+   * наклон вокруг своей оси z: падение вбок
+   */
+  rollDeg: number;
+}
+/**
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SimCheck".
+ */
+export interface SimCheck {
+  id: "room" | "path" | "ceiling" | "force" | "speed" | "landing" | "support" | "tip" | "target";
+  label: string;
+  status: "supported" | "contradicted" | "unknown";
+  reason: string;
+  numbers: {
+    [k: string]: number;
+  };
+}
+/**
+ * Описание места для модели, которая в следующей версии предложит сценарий событий.
+ * Модель выбирает шаги и ссылки на предметы; координаты, время полёта, силы и проверки считает сервер.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SceneBrief".
+ */
+export interface SceneBrief {
+  caseId: string;
+  roomMm: RoomSize;
+  floorMm: [number, number][];
+  items: BriefItem[];
+  /**
+   * id, title, narrative
+   */
+  hypotheses: {
+    [k: string]: string;
+  }[];
+  /**
+   * вид шага → что он значит и какие поля нужны
+   */
+  stepKinds: {
+    [k: string]: string;
+  };
+  rules: string[];
+}
+/**
+ * Предмет сцены для модели ИИ: только ссылки, подписи и готовые числа сервера.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "BriefItem".
+ */
+export interface BriefItem {
+  id: string;
+  label: string;
+  kind: "furniture" | "item" | "person" | "opening" | "place";
+  model: string | null;
+  centerMm: [number, number, number] | null;
+  sizeMm: [number, number, number] | null;
+  yawDeg: number | null;
+  restsOn: string | null;
+  massKg: number | null;
+  movable: boolean;
+  throwable: boolean;
+}
+/**
+ * Региональный стандарт отчёта и меток улик: ru — РФ (УПК), us — США (NIJ), eu — ЕС (ENFSI, ISO/IEC 17020), cn — Китай.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "ReportOptions".
+ */
+export interface ReportOptions {
+  standard: "ru" | "us" | "eu" | "cn";
 }

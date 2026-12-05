@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "description": "Положение предмета в момент t: центр габаритов, поворот вокруг вертикали и наклон (порядок YXZ, как в three.js).",
+  "properties": {
+    "t": {
+      "description": "секунды от startClock",
+      "type": "number"
+    },
+    "centerMm": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "yawDeg": {
+      "default": 0,
+      "type": "number"
+    },
+    "pitchDeg": {
+      "default": 0,
+      "description": "наклон вокруг своей оси x: падение вперёд или назад",
+      "type": "number"
+    },
+    "rollDeg": {
+      "default": 0,
+      "description": "наклон вокруг своей оси z: падение вбок",
+      "type": "number"
+    }
+  },
+  "required": [
+    "t",
+    "centerMm",
+    "yawDeg",
+    "pitchDeg",
+    "rollDeg"
+  ],
+  "title": "SimPose",
+  "type": "object"
+}
