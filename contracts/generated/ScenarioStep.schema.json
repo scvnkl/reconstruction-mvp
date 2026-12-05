@@ -1,0 +1,154 @@
+{
+  "additionalProperties": false,
+  "description": "Шаг сценария. Куда и откуда — точкой на плане (toMm, fromMm) или ссылкой на предмет, метку, проём (toId, fromId):\nкоординаты по ссылке считает сервер. Модель ИИ выбирает только ссылки и порядок, числа не пишет.",
+  "properties": {
+    "id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "kind": {
+      "description": "move — подвинули по полу или опоре, throw — бросили, topple — опрокинули",
+      "enum": [
+        "move",
+        "throw",
+        "topple"
+      ],
+      "type": "string"
+    },
+    "objectId": {
+      "description": "мебель (furniture) или предмет-метка (objects вида item)",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_\\-]+$",
+      "type": "string"
+    },
+    "atS": {
+      "default": 0,
+      "description": "начало шага, секунды от startClock",
+      "minimum": 0,
+      "type": "number"
+    },
+    "toMm": {
+      "anyOf": [
+        {
+          "description": "[x, z] на плане, мм",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "move, throw — куда; topple — в какую сторону падает"
+    },
+    "toId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "то же, что toMm, ссылкой: мебель, метка, проём, место"
+    },
+    "fromMm": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "throw — откуда бросили: x, высота, z; без поля — с места предмета на высоте руки"
+    },
+    "fromId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "yawDeg": {
+      "anyOf": [
+        {
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "move — поворот в конце; без поля — как был"
+    },
+    "byId": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_\\-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "кто это сделал (человек дела)"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "objectId",
+    "atS",
+    "toMm",
+    "toId",
+    "fromMm",
+    "fromId",
+    "yawDeg",
+    "byId",
+    "note"
+  ],
+  "title": "ScenarioStep",
+  "type": "object"
+}

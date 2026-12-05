@@ -11,9 +11,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { installErrorReporting } from "./app/errors";
+import { applyTheme, usePrefs } from "./state/prefs.ts";
 import "./styles/app.css";
 
 installErrorReporting();
+applyTheme(usePrefs.getState().theme);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

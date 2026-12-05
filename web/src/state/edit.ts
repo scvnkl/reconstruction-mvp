@@ -13,8 +13,15 @@ export interface CaseEdit {
 export const CaseEditContext = createContext<CaseEdit>({ own: false, reload: async () => undefined });
 export const useCaseEdit = () => useContext(CaseEditContext);
 
-/** new — новая метка (точка выбирается щелчком, потом форма), move — перенести метку id в точку щелчка. */
-export type Placing = { mode: "new" } | { mode: "move"; id: string; label: string };
+/**
+ * Режим щелчка по плану. new — новая метка (точка выбирается щелчком, потом форма), move — перенести метку id в точку щелчка,
+ * furniture — переставить мебель id центром в точку щелчка, target — цель шага сценария (куда подвинули, бросили, уронили).
+ */
+export type Placing =
+  | { mode: "new" }
+  | { mode: "move"; id: string; label: string }
+  | { mode: "furniture"; id: string; label: string }
+  | { mode: "target"; stepId: string; label: string };
 
 interface PlacingStore {
   placing: Placing | null;
