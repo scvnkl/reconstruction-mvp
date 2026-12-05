@@ -115,18 +115,24 @@ async function to3d(page) {
 
   // 5. удаление
   await page.goto(BASE + "/");
-  await page.waitForSelector(".own-cases .case-row", { timeout: 20000 });
-  const before = await page.locator(".own-cases .case-row").count();
+  const ownRows = page.locator(".own-cases .case-row");
+  const demoRows = page.locator(".cases > .case-list .case-row");
+  await ownRows.nth(1).waitFor({ timeout: 20000 });
+  const before = await ownRows.count();
   const button = page.locator("[data-testid=case-delete]").first();
+  const deletedId = await ownRows.first().getAttribute("data-open-case");
   await button.click();
   ok(/Удалить насовсем/.test((await button.textContent()) || ""), "первое нажатие спрашивает «Удалить насовсем?»");
   await button.click();
   await page.waitForFunction((n) => document.querySelectorAll(".own-cases .case-row").length === n - 1, before, { timeout: 10000 }).catch(() => {});
   ok((await page.locator(".own-cases .case-row").count()) === before - 1, "второе нажатие удаляет дело");
   await page.reload();
-  await page.waitForSelector("[data-testid=new-case]", { timeout: 20000 });
-  ok((await page.locator(".own-cases .case-row").count()) === before - 1, "после перезагрузки удалённого дела нет");
-  ok((await page.locator(".case-list > li").count()) >= 2 + before - 1, "показательные дела на месте");
+  // Форма импорта видна сразу, а строки дел появляются после загрузки.
+  await demoRows.nth(1).waitFor({ timeout: 20000 });
+  await ownRows.first().waitFor({ timeout: 20000 });
+  const removed = page.locator(`[data-open-case="${deletedId}"]`);
+  ok((await ownRows.count()) === before - 1 && (await removed.count()) === 0, "после перезагрузки удалённого дела нет");
+  ok((await demoRows.count()) === 2, "показательные дела на месте");
 
   ok(errors.length === 0, `ошибок в консоли нет${errors.length ? ": " + errors.join(" | ").slice(0, 300) : ""}`);
   await browser.close();
