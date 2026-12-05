@@ -8,12 +8,19 @@ import type { CaseView, ScanImportResponse } from "../types/generated";
 import { type AtlasGo, etudesFor } from "./atlas.ts";
 import { NewCase } from "./NewCase";
 import { plural } from "./ru";
+import { evidenceMarkers } from "../scene/caseGeometry.ts";
 import { SitePlan } from "./SitePlan";
 
 function facts(v: CaseView, own = false): string {
   const c = v.case;
   // у дела из скана комнату уже описывает summary, а материалов ещё нет
   if (own && c.sources.length === 0) return "материалов пока нет";
+  // своё дело: пока только материалы и метки улик (задание 22)
+  if (own)
+    return [
+      plural(c.sources.length, ["материал", "материала", "материалов"]),
+      plural(evidenceMarkers(c).length, ["метка улики", "метки улик", "меток улик"]),
+    ].join(", ");
   return [
     plural(c.sources.length, ["материал", "материала", "материалов"]),
     plural(c.stains.length, ["пятно", "пятна", "пятен"]),
@@ -23,8 +30,9 @@ function facts(v: CaseView, own = false): string {
 
 /** С чего начать по делу: три входа из «Атласа» (atlas.ts) — где сходится больше всего нитей, самый длинный пропуск, первая проба. */
 function Leads({ view, onGo }: { view: CaseView; onGo: (id: string, g: AtlasGo) => void }) {
-  // у дела из скана ещё нет материалов: подсказки «с чего начать» пустые, их не показываем
-  if (view.case.sources.length === 0) return null;
+  // у дела из скана нет наблюдений и проб: подсказки «с чего начать» пустые, их не показываем
+  const c = view.case;
+  if (c.sources.length === 0 || (c.observations.length === 0 && c.samples.length === 0 && c.statements.length === 0)) return null;
   const [board, film, scope] = etudesFor(view);
   const gap = film.options.find((o) => o.code === "––") ?? film.options[0];
   const rows = [
@@ -166,9 +174,9 @@ export function StartScreen({
               </figcaption>
             </figure>
             <p className="site-hint">
-              {c.stains.length > 0
+              {evidenceMarkers(c).length > 0
                 ? "Нажмите номер метки — дело откроется с этой уликой на плане."
-                : "Меток пока нет: это комната из скана. Откройте дело, чтобы осмотреть её на плане и в 3D."}
+                : "Меток пока нет: это комната из скана. Откройте дело, чтобы осмотреть её и отметить улики на плане."}
             </p>
             <Leads view={atlasView} onGo={onAtlas} />
           </section>
