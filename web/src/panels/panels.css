@@ -56,7 +56,7 @@
 .status--ok { color: var(--color-success); }
 .status--bad { color: var(--color-red); background: color-mix(in oklab, var(--color-red) 8%, transparent); }
 .status--unknown { color: var(--color-muted); border-style: dashed; }
-.status--conflict { color: #8a5a12; }
+.status--conflict { color: var(--color-warn); }
 .status--info { color: var(--color-focus); }
 
 /* Чипы материалов */
@@ -121,7 +121,7 @@
 .q--ok { text-decoration-color: var(--color-success); background: color-mix(in oklab, var(--color-success) 10%, transparent); }
 .q--bad { text-decoration-color: var(--color-red); text-decoration-style: wavy; background: color-mix(in oklab, var(--color-red) 10%, transparent); }
 .q--unknown { text-decoration-color: var(--color-muted); text-decoration-style: dashed; }
-.q--conflict, .q--clarify { text-decoration-color: #8a5a12; text-decoration-style: dashed; background: color-mix(in oklab, #c99a3a 14%, transparent); }
+.q--conflict, .q--clarify { text-decoration-color: var(--color-warn); text-decoration-style: dashed; background: color-mix(in oklab, #c99a3a 14%, transparent); }
 .stm-unresolved { display: grid; gap: var(--space-2xs); margin: var(--space-sm) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .stm-unresolved .link { margin-left: var(--space-xs); }
 .stm-rows { display: grid; align-content: start; gap: var(--space-xs); }

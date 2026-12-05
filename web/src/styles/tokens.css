@@ -41,4 +41,32 @@
   --tracking-display: -0.02em; --tracking-label: 0;
   --radius: 0; --rule-hair: 1px;
   --shadow-plate: 0 1px 0 #97a0a6;
+
+  /* служебные оттенки темы: бумага плана, наведение на графитовую кнопку, полупрозрачная подложка легенд, «внимание» */
+  --color-plan: #fbfcfb;
+  --color-accent-hover: #36404a;
+  --color-veil: rgb(255 255 255 / 0.92);
+  --color-warn: #7a5a12;
+  --color-card-line: #c9cfd2; --color-card-fill: #f7f9f8; --color-card-photo: #e9ecec;
+}
+
+/* Тёмная тема (по умолчанию): тот же прибор ночью. Графитовый стол, меловые чернила, жёлтые таблички улик
+ * и красные нити не меняются — по ним работают. Печать всегда светлая: правило только для экрана. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-paper: #13171b; --color-paper-2: #1b2126; --color-paper-3: #262e35;
+    --color-sheet: #192025;
+    --color-ink: #e3e8ea; --color-muted: #9aa6ae; --color-line: #2d363d; --color-line-2: #4b5760;
+    --color-accent: #e3e8ea; --color-accent-ink: #13171b; --color-accent-hover: #ffffff;
+    --color-red: #e5574c; --color-red-ink: #13171b; --color-pencil: #8b979f;
+    --color-confirm: #8fb3ef;
+    --color-focus: #8fb3ef; --color-error: #ff7f73; --color-success: #62c293;
+    --color-mm: #1c2328; --color-mm-major: #283139;
+    --color-plan: #161c20;
+    --color-veil: rgb(22 28 32 / 0.92);
+    --color-warn: #e3b656;
+    --color-card-line: #3a454d; --color-card-fill: #1f272d; --color-card-photo: #242c32;
+    --shadow-plate: 0 1px 0 #000;
+  }
 }
