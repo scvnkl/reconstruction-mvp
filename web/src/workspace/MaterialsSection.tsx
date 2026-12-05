@@ -10,6 +10,7 @@ import { StatementsPanel } from "../panels/StatementsPanel";
 import { evidenceMarkers } from "../scene/caseGeometry.ts";
 import { sourcesFor } from "../scene/sources";
 import { ru } from "../scene/units.ts";
+import { useCaseEdit } from "../state/edit";
 import { useInspector } from "../state/inspector";
 import type { MaterialsView } from "../state/route.ts";
 import { sceneIdOf, useScene } from "../state/scene";
@@ -18,6 +19,8 @@ import type { Case, CaseState, CaseView } from "../types/generated";
 import { expertTargets } from "../ui/basis.ts";
 import { SOURCE_TYPE } from "../ui/labels";
 import { openSource } from "../ui/SourceChip";
+import { startNewMark } from "./marking";
+import { UploadZone } from "./UploadZone";
 
 type OnState = (fn: (s: CaseState) => CaseState) => void;
 
@@ -71,6 +74,7 @@ export function openExpertFor(id: string) {
 
 /** «Список»: улики с жёлтыми номерами (те же, что на плане, в 3D и на схеме связей) и опись материалов. */
 function Inventory({ c }: { c: Case }) {
+  const { own } = useCaseEdit();
   const markers = useMemo(() => evidenceMarkers(c), [c]);
   const selected = useScene((s) => sceneIdOf(s.selectedId));
   const openSrc = useInspector((s) => (s.item?.kind === "source" ? s.item.id : null));
@@ -103,9 +107,16 @@ function Inventory({ c }: { c: Case }) {
       </header>
 
       <section aria-labelledby="inv-evidence">
-        <h2 id="inv-evidence" className="inv-title">
-          Улики на месте происшествия <span className="counter num">{markers.length}</span>
-        </h2>
+        <div className="inv-bar">
+          <h2 id="inv-evidence" className="inv-title">
+            Улики на месте происшествия <span className="counter num">{markers.length}</span>
+          </h2>
+          {own && markers.length > 0 && (
+            <button type="button" className="btn btn--line" onClick={startNewMark} data-testid="inv-add-mark">
+              Поставить метку
+            </button>
+          )}
+        </div>
         <table className="inv-table">
           <thead>
             <tr>
@@ -118,6 +129,22 @@ function Inventory({ c }: { c: Case }) {
             </tr>
           </thead>
           <tbody>
+            {markers.length === 0 && (
+              <tr>
+                <td colSpan={4} className="inv-empty">
+                  {own ? (
+                    <>
+                      Меток пока нет. Отметьте на плане, где лежат улики: каждая метка получит номер и ссылки на материалы.{" "}
+                      <button type="button" className="btn btn--line" onClick={startNewMark} data-testid="inv-new-mark">
+                        Поставить метку на плане
+                      </button>
+                    </>
+                  ) : (
+                    <span className="muted">Меток улик в деле нет.</span>
+                  )}
+                </td>
+              </tr>
+            )}
             {markers.map((m) => {
               const xp = expertTargets(c, m.id);
               const src = sourcesFor(c, m.id);
@@ -133,15 +160,17 @@ function Inventory({ c }: { c: Case }) {
                     <span className="muted inv-kind">{MARKER_KIND[m.kind]}</span>
                   </td>
                   <td className="inv-srcs">
-                    {src.length ? (
-                      src.map((s) => (
-                        <button key={s.id} type="button" className="ins-link" onClick={(e) => openSource(s.id, e)} data-chip={s.id}>
-                          {s.label}
-                        </button>
-                      ))
-                    ) : (
-                      <span className="muted">нет</span>
-                    )}
+                    <div>
+                      {src.length ? (
+                        src.map((s) => (
+                          <button key={s.id} type="button" className="ins-link" onClick={(e) => openSource(s.id, e)} data-chip={s.id}>
+                            {s.label}
+                          </button>
+                        ))
+                      ) : (
+                        <span className="muted">нет</span>
+                      )}
+                    </div>
                   </td>
                   <td className="inv-actions">
                     <button type="button" className="btn btn--line" onClick={() => navigate({ section: "place", view: "plan", sel: m.id }, "push")}>
@@ -181,6 +210,7 @@ function Inventory({ c }: { c: Case }) {
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="название или оговорка" data-testid="source-query" />
           </label>
         </div>
+        {own && <UploadZone caseId={c.id} />}
         <table className="inv-table sources">
           <thead>
             <tr>
@@ -207,7 +237,7 @@ function Inventory({ c }: { c: Case }) {
             {sources.length === 0 && (
               <tr>
                 <td colSpan={3} className="muted">
-                  Ничего не нашлось: измените вид или запрос.
+                  {c.sources.length === 0 ? "Материалов пока нет." : "Ничего не нашлось: измените вид или запрос."}
                 </td>
               </tr>
             )}

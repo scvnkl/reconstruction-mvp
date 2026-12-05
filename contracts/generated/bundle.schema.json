@@ -136,6 +136,15 @@
     "ScanImportResponse": {
       "$ref": "#/$defs/ScanImportResponse"
     },
+    "SourcePatch": {
+      "$ref": "#/$defs/SourcePatch"
+    },
+    "MarkIn": {
+      "$ref": "#/$defs/MarkIn"
+    },
+    "MarkPatch": {
+      "$ref": "#/$defs/MarkPatch"
+    },
     "Claim": {
       "$ref": "#/$defs/Claim"
     },
@@ -188,6 +197,9 @@
     "ClientErrorAck",
     "ScanReport",
     "ScanImportResponse",
+    "SourcePatch",
+    "MarkIn",
+    "MarkPatch",
     "Claim",
     "ClaimDraft"
   ],
@@ -1042,6 +1054,29 @@
             }
           ],
           "default": null
+        },
+        "sourceIds": {
+          "description": "материалы, на которых видна улика (метка своего дела)",
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "заметка к метке: где лежит, в каком состоянии"
         }
       },
       "required": [
@@ -1049,7 +1084,9 @@
         "label",
         "kind",
         "pointMm",
-        "model"
+        "model",
+        "sourceIds",
+        "note"
       ],
       "title": "CaseObject",
       "type": "object"
@@ -2870,6 +2907,126 @@
       "title": "LlmInfo",
       "type": "object"
     },
+    "MarkIn": {
+      "additionalProperties": false,
+      "description": "Новая метка улики своего дела. pointMm — точка в мм: x, высота над полом, z.",
+      "properties": {
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "pointMm": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "sourceIds": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_\\-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "label",
+        "pointMm",
+        "sourceIds",
+        "note"
+      ],
+      "title": "MarkIn",
+      "type": "object"
+    },
+    "MarkPatch": {
+      "additionalProperties": false,
+      "description": "Правка метки: перенести, переименовать, связать с материалами. None — не менять, пустая заметка \"\" — убрать.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pointMm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sourceIds": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_\\-]+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "label",
+        "pointMm",
+        "sourceIds",
+        "note"
+      ],
+      "title": "MarkPatch",
+      "type": "object"
+    },
     "Measure": {
       "additionalProperties": false,
       "properties": {
@@ -4371,6 +4528,55 @@
             }
           ],
           "default": null
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fileName": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "имя файла, как его загрузили"
+        },
+        "addedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "когда загружен в сервис, ISO 8601 UTC"
         }
       },
       "required": [
@@ -4380,9 +4586,88 @@
         "asset",
         "capturedAt",
         "reliabilityWeight",
-        "caveat"
+        "caveat",
+        "sha256",
+        "bytes",
+        "fileName",
+        "addedAt"
       ],
       "title": "Source",
+      "type": "object"
+    },
+    "SourcePatch": {
+      "additionalProperties": false,
+      "description": "Правка материала своего дела. Поле None не меняется; пустая оговорка \"\" — убрать оговорку.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "photo",
+                "video",
+                "log",
+                "document",
+                "measurement",
+                "reference",
+                "lab",
+                "statement",
+                "scan",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caveat": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reliabilityWeight": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "label",
+        "type",
+        "caveat",
+        "reliabilityWeight"
+      ],
+      "title": "SourcePatch",
       "type": "object"
     },
     "SpectrumHit": {

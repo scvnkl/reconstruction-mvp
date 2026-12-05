@@ -19,6 +19,13 @@ mimetypes.add_type("model/gltf-binary", ".glb")
 mimetypes.add_type("model/gltf+json", ".gltf")
 mimetypes.add_type("application/octet-stream", ".ply")
 mimetypes.add_type("application/octet-stream", ".splat")
+mimetypes.add_type("image/heic", ".heic")
+mimetypes.add_type("image/heif", ".heif")
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("video/quicktime", ".mov")
+mimetypes.add_type("video/webm", ".webm")
+mimetypes.add_type("audio/mp4", ".m4a")
+mimetypes.add_type("text/markdown", ".md")
 
 
 @router.get("", response_model=list[CaseSummary])
@@ -40,7 +47,8 @@ def get_media(case_id: str, path: str, storage: Storage = Depends(get_storage)) 
     except NotFound as e:
         raise HTTPException(404, str(e)) from e
     media_type = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-    return FileResponse(file, media_type=media_type)
+    # nosniff: браузер не угадывает тип по содержимому — загруженный файл не станет страницей
+    return FileResponse(file, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{case_id}/runs", response_model=RunsResponse)

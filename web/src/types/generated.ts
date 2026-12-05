@@ -77,6 +77,9 @@ export interface NitContracts {
   ClientErrorAck: ClientErrorAck;
   ScanReport: ScanReport;
   ScanImportResponse: ScanImportResponse;
+  SourcePatch: SourcePatch;
+  MarkIn: MarkIn;
+  MarkPatch: MarkPatch;
   Claim: Claim;
   ClaimDraft: ClaimDraft;
 }
@@ -235,6 +238,14 @@ export interface CaseObject {
   kind: "person" | "item";
   pointMm: [number, number, number] | null;
   model: ("mug" | "stand" | "box" | "briefcase" | "glasses" | "ladder" | "bag" | "phone") | null;
+  /**
+   * материалы, на которых видна улика (метка своего дела)
+   */
+  sourceIds: string[];
+  /**
+   * заметка к метке: где лежит, в каком состоянии
+   */
+  note: string | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -311,6 +322,16 @@ export interface Source {
   capturedAt: string | null;
   reliabilityWeight: number;
   caveat: string | null;
+  sha256: string | null;
+  bytes: number | null;
+  /**
+   * имя файла, как его загрузили
+   */
+  fileName: string | null;
+  /**
+   * когда загружен в сервис, ISO 8601 UTC
+   */
+  addedAt: string | null;
 }
 /**
  * This interface was referenced by `NitContracts`'s JSON-Schema
@@ -1528,4 +1549,46 @@ export interface ScanReport {
 export interface ScanImportResponse {
   case: CaseSummary;
   report: ScanReport;
+}
+/**
+ * Правка материала своего дела. Поле None не меняется; пустая оговорка "" — убрать оговорку.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "SourcePatch".
+ */
+export interface SourcePatch {
+  label: string | null;
+  type:
+    | ("photo" | "video" | "log" | "document" | "measurement" | "reference" | "lab" | "statement" | "scan" | "other")
+    | null;
+  caveat: string | null;
+  reliabilityWeight: number | null;
+}
+/**
+ * Новая метка улики своего дела. pointMm — точка в мм: x, высота над полом, z.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "MarkIn".
+ */
+export interface MarkIn {
+  label: string;
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  pointMm: [number, number, number];
+  sourceIds: string[];
+  note: string | null;
+}
+/**
+ * Правка метки: перенести, переименовать, связать с материалами. None — не менять, пустая заметка "" — убрать.
+ *
+ * This interface was referenced by `NitContracts`'s JSON-Schema
+ * via the `definition` "MarkPatch".
+ */
+export interface MarkPatch {
+  label: string | null;
+  pointMm: [number, number, number] | null;
+  sourceIds: string[] | null;
+  note: string | null;
 }

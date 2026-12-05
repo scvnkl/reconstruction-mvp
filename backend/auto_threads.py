@@ -1,7 +1,7 @@
 """Нити, которые предлагает алгоритм (origin: algorithm). Считаются из дела при каждом чтении, детерминированно.
 
-- derived_from: результат ← его материалы (проба → образец и материал, образец → предмет, узор → фото пятен).
-  Это факт происхождения: сразу confirmed.
+- derived_from: результат ← его материалы (проба → образец и материал, образец → предмет, узор → фото пятен,
+  метка улики своего дела → материалы, на которых она видна). Это факт происхождения: сразу confirmed.
 - same_place: предметы и образцы в одной зоне — confirmed.
 - same_entity по соседству во времени: два наблюдения разных лиц в одной или соседних зонах здания
   с разницей не больше TIME_LINK_MAX_S. Только proposed: отождествить человека может только эксперт.
@@ -47,6 +47,9 @@ def derived_threads(case: Case) -> list[Thread]:
         sources = dict.fromkeys(st.sourceId for st in case.stains if st.patternId == p.id and st.reviewed)
         for src in sources:
             out.append(_thread("derived_from", p.id, src, "confirmed", "пятна узора измерены по этому материалу"))
+    for o in case.objects:
+        for src in o.sourceIds:
+            out.append(_thread("derived_from", o.id, src, "confirmed", "улика видна на этом материале (метка связана с ним)"))
     return out
 
 

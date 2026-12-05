@@ -131,6 +131,8 @@ ID уникальны в пределах дела во всех раздела�
 | `GET /api/cases/{id}/report`, `GET /api/cases/{id}/runs` | Отчёт Markdown и журнал запусков ИИ и действий человека |
 | `PUT /api/cases/{id}/clarifications`, `PUT /api/cases/{id}/card-positions` | Принятые утверждения из показаний; раскладка доски |
 | `POST /api/cases/import-scan?title=…`, `DELETE /api/cases/{id}` | Своё дело из скана iPad (`.nitscan`) и его удаление. Показательные дела не меняются: 403 ([docs/scan-import.md](docs/scan-import.md)) |
+| `POST/PATCH/DELETE /api/cases/{id}/sources[/{sourceId}]` | Своё дело: загрузить файл (SHA-256, время съёмки из EXIF или заголовка видео), поправить подпись и надёжность, удалить. 409 — такой файл уже есть или материал нужен делу ([docs/case-materials.md](docs/case-materials.md)) |
+| `POST/PATCH/DELETE /api/cases/{id}/marks[/{objectId}]` | Своё дело: метка улики — точка внутри контура пола и материалы, на которых улика видна. Связь с материалом даёт нить алгоритма `derived_from` |
 
 Недоступная модель — не ошибка: эндпоинты ИИ отвечают 200 с числами алгоритма и `llmStatus: off | unavailable` (ручной режим). Нити в `state.threads` перекрывают `case.board.threads` по `id`; автонити алгоритма считаются из дела при каждом чтении, а решение человека по ним хранится в состоянии. Удалить можно только свою нить.
 
@@ -141,6 +143,7 @@ ID уникальны в пределах дела во всех раздела�
 - [Доска и нити](docs/board.md)
 - [Сцена, скан и визуал](docs/scene-and-visual.md)
 - [Своё дело из скана iPad: приложение «Нить.Скан», формат `.nitscan`, импорт](docs/scan-import.md)
+- [Материалы и метки улик в своём деле: загрузка, SHA-256, метки щелчком по плану](docs/case-materials.md)
 - [Учебные дела](docs/cases.md) и [постановка и съёмка](docs/staging-guide.md)
 - [Локальные модели](docs/local-models.md)
 - [Какие задачи каким нейросетям отдавать](docs/ai-dev-workflow.md)

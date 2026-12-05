@@ -31,6 +31,7 @@ EXPORTED: list[type[BaseModel]] = [
     m.ThreadCreate, m.ThreadUpdate, m.BpaRequest, m.ChemRequest, m.ClaimCheckRequest, m.ClaimCheckItem,
     m.ClaimCheckResponse, m.ParseResponse, m.DetectiveResponse, m.HypothesesUpdate, m.RunsResponse,
     m.AgentEvent, m.ClientErrorReport, m.ClientErrorAck, m.ScanReport, m.ScanImportResponse,
+    m.SourcePatch, m.MarkIn, m.MarkPatch,
 ]
 UNIONS = {"Claim": m.Claim, "ClaimDraft": m.ClaimDraft}
 

@@ -37,6 +37,7 @@ import {
   COLUMN_TITLES,
   KIND_LABEL,
   layout,
+  marksBesideMaterials,
   neighbors,
   STATUS_LABEL,
   type BoardCard,
@@ -341,6 +342,14 @@ function BoardInner({ view, onState }: { view: CaseView; onState: PatchState }) 
       const first = cards.find((x) => x.column === col);
       if (title && first) heads.push({ title, x: initial[first.id].x, y: initial[first.id].y - 34 });
     });
+    // своё дело: метки слева, материалы справа — у правой колонки свой заголовок (верхняя карточка левее всех)
+    if (marksBesideMaterials(cards)) {
+      const top = cards
+        .filter((x) => x.glyph !== "item")
+        .map((x) => initial[x.id])
+        .sort((p, q) => p.x - q.x || p.y - q.y)[0];
+      if (top) heads.push({ title: "Материалы", x: top.x, y: top.y - 34 });
+    }
     return heads;
   }, [cards, initial]);
   const proposedCount = threads.filter((t) => t.status === "proposed").length;

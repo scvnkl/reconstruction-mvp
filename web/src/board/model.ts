@@ -335,14 +335,30 @@ export function orderColumn(list: BoardCard[], links: Pick<BoardThread, "a" | "b
   return out;
 }
 
+/**
+ * Своё дело, пока в нём только метки улик и материалы (задание 22): людей, показаний, результатов и версий нет.
+ * Тогда метки встают колонкой слева, а материалы — справа от них, и нить «улика видна на материале» идёт поперёк,
+ * а не петлёй внутри одной колонки. У показательных дел раскладка прежняя.
+ */
+export function marksBesideMaterials(cards: BoardCard[]): boolean {
+  return cards.every((x) => x.type === "evidence") && cards.some((x) => x.glyph === "item") && cards.some((x) => x.glyph !== "item");
+}
+
 /** Начальная раскладка колонками. Ширина колонки — по самой широкой карточке в ней. */
 export function layout(cards: BoardCard[], links: Pick<BoardThread, "a" | "b">[] = []): Record<string, { x: number; y: number }> {
   const columns = new Map<number, BoardCard[]>();
   // Улики (три подколонки) упорядочиваем вместе, потом снова режем на подколонки.
   const evidence = orderColumn(cards.filter((x) => x.type === "evidence"), links);
-  const reordered = [...cards.filter((x) => x.type !== "evidence"), ...evidence.map((x, i) => ({ ...x, column: 2 + Math.floor(i / EVIDENCE_PER_COLUMN) }))];
+  const cut = (list: BoardCard[], from: number) => list.map((x, i) => ({ ...x, column: from + Math.floor(i / EVIDENCE_PER_COLUMN) }));
+  let placed = cut(evidence, 2);
+  if (marksBesideMaterials(cards)) {
+    // материалы — в порядке меток: связанные с первой меткой выше (orderColumn уже поставил их следом за ней)
+    const marks = evidence.filter((x) => x.glyph === "item");
+    placed = [...cut(marks, 2), ...cut(evidence.filter((x) => x.glyph !== "item"), 2 + Math.ceil(marks.length / EVIDENCE_PER_COLUMN))];
+  }
+  const reordered = [...cards.filter((x) => x.type !== "evidence"), ...placed];
   reordered.forEach((card) => columns.set(card.column, [...(columns.get(card.column) ?? []), card]));
-  columns.forEach((list, col) => columns.set(col, col >= 2 && col <= 4 ? list : orderColumn(list, links)));
+  columns.forEach((list, col) => columns.set(col, list[0].type === "evidence" ? list : orderColumn(list, links)));
   const out: Record<string, { x: number; y: number }> = {};
   let x = MARGIN;
   for (const col of [...columns.keys()].sort((p, q) => p - q)) {

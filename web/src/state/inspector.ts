@@ -13,7 +13,9 @@ export type InspectorItem =
   /** Фрагмент плана с объектами; h и t — версия и момент для «Открыть в сцене», back — подпись возврата. */
   | { kind: "plan"; ids: string[]; zones: string[]; title: string; h?: string | null; t?: number | null; back?: string }
   /** Связь на схеме связей. */
-  | { kind: "thread"; id: string };
+  | { kind: "thread"; id: string }
+  /** Новая метка улики своего дела: форма, точка — щелчком по плану (задание 22). */
+  | { kind: "mark" };
 
 interface InspectorStore {
   item: InspectorItem | null;

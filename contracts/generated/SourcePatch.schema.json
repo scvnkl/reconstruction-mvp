@@ -1,0 +1,75 @@
+{
+  "additionalProperties": false,
+  "description": "Правка материала своего дела. Поле None не меняется; пустая оговорка \"\" — убрать оговорку.",
+  "properties": {
+    "label": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "type": {
+      "anyOf": [
+        {
+          "enum": [
+            "photo",
+            "video",
+            "log",
+            "document",
+            "measurement",
+            "reference",
+            "lab",
+            "statement",
+            "scan",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "caveat": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "reliabilityWeight": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "label",
+    "type",
+    "caveat",
+    "reliabilityWeight"
+  ],
+  "title": "SourcePatch",
+  "type": "object"
+}

@@ -1,9 +1,10 @@
 // Рабочее место внутри дела: четыре постоянных раздела, одно основное занятие на экран, контекстная панель справа.
 // Разделы после первого открытия остаются смонтированными (скрытыми): переход не сбрасывает ни выбор, ни расчёты,
 // ни черновики. Прокрутка каждого раздела запоминается и возвращается.
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { goSection, returnBack, setView } from "../app/navigate";
 import { sceneTransition } from "../app/transitions";
+import { CaseEditContext } from "../state/edit";
 import { useInspector } from "../state/inspector";
 import { SECTIONS, type MaterialsView, type Section, type VersionsView } from "../state/route.ts";
 import { useWorkspace } from "../state/workspace";
@@ -26,8 +27,10 @@ const TITLE: Record<Section, string> = {
   report: "Отчёт",
 };
 
-export function CaseWorkspace({ view, onState }: { view: CaseView; onState: OnState }) {
+export function CaseWorkspace({ view, onState, own = false, reload }: { view: CaseView; onState: OnState; own?: boolean; reload?: () => Promise<unknown> }) {
   const c = view.case;
+  // своё дело (задание 22): материалы и метки правятся, после правки дело перечитывается с сервера
+  const edit = useMemo(() => ({ own, reload: reload ?? (async () => undefined) }), [own, reload]);
   const state = view.state;
   const section = useWorkspace((s) => s.section);
   const returnTo = useWorkspace((s) => s.returnTo);
@@ -46,54 +49,56 @@ export function CaseWorkspace({ view, onState }: { view: CaseView; onState: OnSt
   const showReturn = returnTo !== null && returnTo.route.section !== section;
 
   return (
-    <div className="ws" data-section={section} data-inspector-open={open || undefined}>
-      <div className="ws-bar">
-        <nav className="ws-nav" aria-label="Разделы дела">
-          {SECTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="ws-tab"
-              aria-current={section === s ? "page" : undefined}
-              onClick={() => goSection(s)}
-              data-testid={`section-${s}`}
-            >
-              {TITLE[s]}
-              {s === "versions" && state.hypotheses.length > 0 && <span className="ws-count num">{state.hypotheses.length}</span>}
-              {s === "materials" && <span className="ws-count num">{c.sources.length}</span>}
+    <CaseEditContext.Provider value={edit}>
+      <div className="ws" data-section={section} data-inspector-open={open || undefined} data-own={own || undefined}>
+        <div className="ws-bar">
+          <nav className="ws-nav" aria-label="Разделы дела">
+            {SECTIONS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="ws-tab"
+                aria-current={section === s ? "page" : undefined}
+                onClick={() => goSection(s)}
+                data-testid={`section-${s}`}
+              >
+                {TITLE[s]}
+                {s === "versions" && state.hypotheses.length > 0 && <span className="ws-count num">{state.hypotheses.length}</span>}
+                {s === "materials" && <span className="ws-count num">{c.sources.length}</span>}
+              </button>
+            ))}
+          </nav>
+          {showReturn && (
+            <button type="button" className="ws-return" onClick={returnBack} data-testid="return-back">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M10 3 5 8l5 5" />
+              </svg>
+              {returnTo.label}
             </button>
-          ))}
-        </nav>
-        {showReturn && (
-          <button type="button" className="ws-return" onClick={returnBack} data-testid="return-back">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M10 3 5 8l5 5" />
-            </svg>
-            {returnTo.label}
-          </button>
-        )}
-        <div className="ws-tools">
-          {section === "place" && <PlaceTools c={c} />}
-          {section === "materials" && <MaterialsTools />}
-          {section === "versions" && <VersionsTools />}
+          )}
+          <div className="ws-tools">
+            {section === "place" && <PlaceTools c={c} />}
+            {section === "materials" && <MaterialsTools />}
+            {section === "versions" && <VersionsTools />}
+          </div>
+        </div>
+        <div className="ws-body">
+          <main className="ws-main" aria-label={TITLE[section]}>
+            {seen.map((s) => (
+              <div key={s} className={`ws-section ws-section--${s}`} data-section-scroll={s} hidden={s !== section}>
+                <ErrorBoundary where={s}>
+                  {s === "place" && <PlaceSection view={view} active={section === "place"} />}
+                  {s === "materials" && <MaterialsSection view={view} onState={onState} />}
+                  {s === "versions" && <VersionsSection view={view} onState={onState} />}
+                  {s === "report" && <ReportSection view={view} />}
+                </ErrorBoundary>
+              </div>
+            ))}
+          </main>
+          <Inspector c={c} state={state} onState={onState} />
         </div>
       </div>
-      <div className="ws-body">
-        <main className="ws-main" aria-label={TITLE[section]}>
-          {seen.map((s) => (
-            <div key={s} className={`ws-section ws-section--${s}`} data-section-scroll={s} hidden={s !== section}>
-              <ErrorBoundary where={s}>
-                {s === "place" && <PlaceSection view={view} active={section === "place"} />}
-                {s === "materials" && <MaterialsSection view={view} onState={onState} />}
-                {s === "versions" && <VersionsSection view={view} onState={onState} />}
-                {s === "report" && <ReportSection view={view} />}
-              </ErrorBoundary>
-            </div>
-          ))}
-        </main>
-        <Inspector c={c} state={state} onState={onState} />
-      </div>
-    </div>
+    </CaseEditContext.Provider>
   );
 }
 
