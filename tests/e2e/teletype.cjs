@@ -155,9 +155,11 @@ const attr = (page, sel, a) => page.getAttribute(sel, a);
     const el = document.querySelector("[data-testid=teletype]");
     const cs = getComputedStyle(el);
     const body = getComputedStyle(el.querySelector(".tty-body"));
-    return { bg: cs.backgroundColor, color: cs.color, font: cs.fontFamily, border: body.borderLeftStyle, page: getComputedStyle(document.body).backgroundColor };
+    return { bg: cs.backgroundColor, color: cs.color, font: cs.fontFamily, border: body.borderLeftStyle, page: getComputedStyle(document.body).backgroundColor,
+      ink: getComputedStyle(document.body).color, theme: document.documentElement.dataset.theme ?? "" };
   });
-  ok(look.bg === "rgba(0, 0, 0, 0)" && look.color === "rgb(28, 33, 38)", `лента светлая: без заливки, текст графитом (${look.bg}, ${look.color})`);
+  // Тема по умолчанию — тёмная (задание 23): лента без своей заливки, текст — цветом текста страницы в любой теме
+  ok(look.bg === "rgba(0, 0, 0, 0)" && look.color === look.ink, `лента без заливки, текст цветом страницы (тема ${look.theme}: ${look.bg}, ${look.color})`);
   ok(/Golos/.test(look.font), "лента — шрифт текста, а не моноширинный");
   ok(look.border === "dashed", "пока страж не решил — пунктирная риска");
   ok(/черновик/.test(await page.textContent("[data-testid=teletype-draft]")), "текст подписан «черновик — страж ещё не проверил»");
