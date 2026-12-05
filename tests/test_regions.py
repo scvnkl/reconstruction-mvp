@@ -56,7 +56,7 @@ def test_units_and_dates():
 
 
 @pytest.mark.parametrize("code, must", [
-    ("ru", ["# Протокол осмотра места происшествия: приложение специалиста", "УПК РФ", "Перечень следов и предметов",
+    ("ru", ["# Приложение специалиста к протоколу осмотра места происшествия", "УПК РФ", "Перечень следов и предметов",
             "треугольная табличка", "наклейка-указатель", "Заключительная часть", "Не является процессуальным документом"]),
     ("us", ["# Отчёт об осмотре места преступления", "Crime Scene Report", "NIJ", "Evidence Log", "Chain of Custody",
             "складной маркер-домик", "самоклеящийся маркер", "′", "12/05/2026"]),
@@ -88,4 +88,4 @@ def test_report_lists_scenarios_and_api_param(tmp_path):
     assert r.status_code == 200 and "Evidence Log" in r.text and "report-us.md" in r.headers["content-disposition"]
     assert "кружку бросили к двери" in r.text and "События с предметами" in r.text
     assert c.get("/api/cases/lab-305/report", params={"standard": "mars"}).status_code == 422
-    assert "Протокол осмотра" in c.get("/api/cases/lab-305/report").text
+    assert "протоколу осмотра" in c.get("/api/cases/lab-305/report").text

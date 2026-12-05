@@ -434,9 +434,9 @@ def build_report(case: Case, state: CaseState, settings: Settings, runs: list[di
     limits: list[str] = []
     when = now or datetime.now(timezone.utc)
     lines = [
-        f"# {std.title}: {case.title}",
+        f"# {std.title}",
         "",
-        f"Форма: {std.original}. Регион: {std.name}.",
+        f"**{case.title}**. Форма: {std.original}. Регион: {std.name}.",
         "",
         f"Дело `{case.id}`. Сформирован {std.date(when)} {std.time(when)} UTC. Числа посчитаны алгоритмами; "
         "статусы: факт, вычислено, гипотеза, неизвестно.",
