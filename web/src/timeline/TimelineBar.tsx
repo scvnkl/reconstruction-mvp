@@ -3,6 +3,8 @@
 // Статус виден не только цветом: сплошная заливка, штриховка, пустая дорожка и строка с текстом.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useScene } from "../state/scene";
+import { useSim } from "../state/sim";
+import { simSpans, simWindow } from "../scene/simPose.ts";
 import type { Case } from "../types/generated";
 import { clockAt } from "../scene/units.ts";
 import { CERTAINTY_LABEL, anchors, caseEnd, segments, shares, statusAt, stepAnchor, type Certainty } from "./certainty.ts";
@@ -30,6 +32,9 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
   const setPlaying = useScene((s) => s.setPlaying);
   const [rate, setRate] = useState(300);
   const ev = useScene((s) => s.versionEvent);
+  // сценарий событий с предметами этого дела: окно на шкале, шаги — в реальном времени
+  const sim = useSim((s) => (s.caseId === c.id ? s.result : null));
+  const simWin = useMemo(() => simWindow(sim), [sim]);
 
   // Воспроизведение: время дела идёт от кадра к кадру; в конце — пауза.
   // Там, где кто-то идёт, падает или его тащат, — реальное время: иначе движение проскакивает за кадр.
@@ -40,19 +45,27 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
     let last = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
       const cur = tRef.current ?? 0;
-      const spans = useScene.getState().slowSpans;
+      const res = useSim.getState().result;
+      const spans = [...useScene.getState().slowSpans, ...(useSim.getState().caseId === c.id ? simSpans(res) : [])];
       const slow = spans.some(([a, b]) => cur >= a && cur < b);
       let next = Math.min(end, cur + (Math.min(100, now - last) / 1000) * (slow ? 1 : rate));
       // не перескакиваем начало движения
       const entering = spans.find(([a]) => cur < a && next >= a);
       if (entering) next = entering[0];
+      // «Показать сценарий»: пауза в его конце
+      const stopAt = useSim.getState().stopAt;
+      const stop = stopAt !== null && cur < stopAt && next >= stopAt;
+      if (stop) {
+        next = stopAt;
+        useSim.getState().setStopAt(null);
+      }
       last = now;
       setT(next);
-      if (next >= end) setPlaying(false);
+      if (next >= end || stop) setPlaying(false);
       else raf = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(raf);
-  }, [playing, rate, end, setT]);
+  }, [playing, rate, end, setT, c.id]);
 
   // Другое дело — остановиться.
   useEffect(() => setPlaying(false), [c.id, setPlaying]);
@@ -142,6 +155,15 @@ export function TimelineBar({ c, children }: { c: Case; children?: ReactNode }) 
             style={{ left: pct(ev.from, end), width: `max(4px, ${pct(ev.to - ev.from, end)})` }}
             title={`Событие версии ${ev.hypothesisId}: ${clockAt(c.startClock, ev.from)}`}
             aria-hidden="true"
+          />
+        )}
+        {simWin && (
+          <i
+            className="tl-event tl-event--sim"
+            style={{ left: pct(simWin[0], end), width: `max(4px, ${pct(simWin[1] - simWin[0], end)})` }}
+            title={`Сценарий с предметами: ${clockAt(c.startClock, simWin[0])}`}
+            aria-hidden="true"
+            data-testid="tl-sim"
           />
         )}
         {t !== null && <b className="tl-cursor" style={{ left: pct(t, end) }} aria-hidden="true" />}

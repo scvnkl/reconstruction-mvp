@@ -8,9 +8,10 @@
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
 import { markerPlace, markerShape } from "../scene/evidenceSupport.ts";
+import { planPath, poseAt, stepsOf } from "../scene/simPose.ts";
 import { floorPolygon, svgTurn } from "../scene/footprint.ts";
 import { type Figure, personColor } from "../scene/people.ts";
-import type { Case } from "../types/generated";
+import type { Case, SimStep } from "../types/generated";
 import { usePrefs } from "../state/prefs.ts";
 import { type Box, FIGURE_KIND, labelSpot, planCaption, textWidth } from "./planPeople.ts";
 import { formatLength, REGION_INFO, scaleStepLabel, scaleStepMm } from "./regions.ts";
@@ -52,9 +53,23 @@ export interface SitePlanProps {
   action?: { label: string; run: (id: string) => void; testid: string };
   /** Постановка метки (своё дело): щелчок по чертежу отдаёт точку в мм; draft — черновая метка. */
   place?: { onPoint: (x: number, z: number) => void; draft?: [number, number] | null } | null;
+  /** Мебель: щелчок выбирает; выбранную в своём деле можно перетащить (onDrop — новая точка центра, мм; отказ сервера — откат). */
+  furniture?: { selectedId: string | null; onPick: (id: string) => void; onDrop?: (id: string, at: [number, number]) => Promise<unknown> } | null;
+  /** Сценарий событий с предметами: траектории сервера и момент плеера. */
+  sim?: { steps: SimStep[]; t: number | null } | null;
 }
 
-export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null }: SitePlanProps) {
+const FIXED_MODELS = new Set(["door", "window"]);
+
+/** След от предмета на плане: при наклоне ящик «ложится» — проекция длиннее по оси наклона. */
+function footprint(size: [number, number, number], pitchDeg: number, rollDeg: number): [number, number] {
+  const p = (Math.abs(pitchDeg) * Math.PI) / 180;
+  const r = (Math.abs(rollDeg) * Math.PI) / 180;
+  const [w, h, d] = size;
+  return [w * Math.cos(r) + h * Math.sin(r), d * Math.cos(p) + h * Math.sin(p)];
+}
+
+export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null, furniture: pick = null, sim = null }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
   // единицы и вид табличек — по стандарту региона из шапки
@@ -125,6 +140,18 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
   }, [hasPeople]);
   const people = planPeople(c, figures, markers, vb, boxW > 0 ? vb.w / boxW : unit / 900, versionId);
 
+  // перетаскивание выбранной мебели: смещение в мм до ответа сервера; при отказе предмет возвращается
+  const [drag, setDrag] = useState<{ id: string; from: [number, number]; dx: number; dz: number; pending: boolean } | null>(null);
+  const dragged = useRef(false);
+  const toMm = (e: { clientX: number; clientY: number }): [number, number] | null => {
+    const m = svgRef.current?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  };
+  const simIds = sim ? [...new Set(sim.steps.filter((x) => x.track.length).map((x) => x.objectId))] : [];
+  const simFurniture = new Set(simIds.filter((id) => c.furniture.some((f) => f.id === id)));
+
   return (
     <div className="plan" data-crop={crop || undefined} data-placing={place ? true : undefined}>
       <div
@@ -155,20 +182,78 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
           aria-label={label ?? `Схема места происшествия: ${c.title}, помещение ${len(w)} на ${len(d)}, меток улик: ${markers.length}`}
         >
           {/* обстановка — под стенами */}
-          <g className="siteplan-furniture">
-            {c.furniture.map((f) => (
-              <rect
-                key={f.id}
-                x={Math.min(f.minMm[0], f.maxMm[0])}
-                y={Math.min(f.minMm[2], f.maxMm[2])}
-                width={Math.abs(f.maxMm[0] - f.minMm[0])}
-                height={Math.abs(f.maxMm[2] - f.minMm[2])}
-                transform={svgTurn(f)}
-                vectorEffect="non-scaling-stroke"
-              >
-                <title>{f.label}</title>
-              </rect>
-            ))}
+          <g className="siteplan-furniture" data-pick={(pick && !place) || undefined}>
+            {c.furniture.map((f) => {
+              const on = pick?.selectedId === f.id;
+              const d = drag?.id === f.id ? drag : null;
+              const canDrag = on && !!pick?.onDrop && !place && !FIXED_MODELS.has(f.model ?? "");
+              const live = pick && !place;
+              return (
+                <g key={f.id} transform={d ? `translate(${d.dx} ${d.dz})` : undefined}>
+                  <rect
+                    x={Math.min(f.minMm[0], f.maxMm[0])}
+                    y={Math.min(f.minMm[2], f.maxMm[2])}
+                    width={Math.abs(f.maxMm[0] - f.minMm[0])}
+                    height={Math.abs(f.maxMm[2] - f.minMm[2])}
+                    transform={svgTurn(f)}
+                    vectorEffect="non-scaling-stroke"
+                    data-furniture={f.id}
+                    data-on={on || undefined}
+                    data-drag={canDrag || undefined}
+                    data-ghost={simFurniture.has(f.id) || undefined}
+                    data-pending={d?.pending || undefined}
+                    role={live ? "button" : undefined}
+                    tabIndex={live ? 0 : undefined}
+                    aria-label={live ? `${f.label}: выбрать${canDrag ? ", перетащить" : ""}` : undefined}
+                    aria-pressed={live ? on : undefined}
+                    onKeyDown={live ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick.onPick(f.id)) : undefined}
+                    onClick={
+                      live
+                        ? (e) => {
+                            e.stopPropagation();
+                            if (dragged.current) return void (dragged.current = false);
+                            pick.onPick(f.id);
+                          }
+                        : undefined
+                    }
+                    onPointerDown={
+                      canDrag
+                        ? (e) => {
+                            const at = toMm(e);
+                            if (!at || drag?.pending) return;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setDrag({ id: f.id, from: at, dx: 0, dz: 0, pending: false });
+                          }
+                        : undefined
+                    }
+                    onPointerMove={
+                      canDrag
+                        ? (e) => {
+                            if (!d || d.pending) return;
+                            const at = toMm(e);
+                            if (at) setDrag({ ...d, dx: Math.round(at[0] - d.from[0]), dz: Math.round(at[1] - d.from[1]) });
+                          }
+                        : undefined
+                    }
+                    onPointerUp={
+                      canDrag
+                        ? () => {
+                            if (!d || d.pending) return;
+                            // меньше 2 % листа — это щелчок, а не перенос
+                            if (Math.hypot(d.dx, d.dz) < unit * 0.02) return setDrag(null);
+                            dragged.current = true;
+                            setDrag({ ...d, pending: true });
+                            const [cx, cz] = [(f.minMm[0] + f.maxMm[0]) / 2, (f.minMm[2] + f.maxMm[2]) / 2];
+                            void pick.onDrop!(f.id, [Math.round(cx + d.dx), Math.round(cz + d.dz)]).finally(() => setDrag(null));
+                          }
+                        : undefined
+                    }
+                  >
+                    <title>{f.label}</title>
+                  </rect>
+                </g>
+              );
+            })}
           </g>
           {c.floorMm ? (
             // комната из скана может быть не прямоугольной: стены по контуру пола
@@ -207,6 +292,42 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               <circle key={s.id} cx={s.positionMm[0]} cy={s.positionMm[2]} r={Math.max(40, Math.max(s.widthMm, s.lengthMm) / 2)} />
             ))}
           </g>
+          {/* сценарий с предметами: пунктир пути и предмет в момент плеера; где он стоял — бледным контуром */}
+          {sim && simIds.length > 0 && (
+            <g className="siteplan-sim" data-testid="plan-sim">
+              {simIds.map((id) => {
+                const first = stepsOf(sim.steps, id)[0];
+                const p = poseAt(sim.steps, id, sim.t);
+                if (!p) return null;
+                const path = planPath(sim.steps, id);
+                const [cx, , cz] = p.centerMm;
+                const furn = first.objectKind === "furniture";
+                const [fw, fd] = footprint(first.sizeMm, p.pitchDeg, p.rollDeg);
+                return (
+                  <g key={id} data-sim={id} data-verdict={first.verdict}>
+                    {path.length > 1 && <polyline className="siteplan-sim-path" points={path.map((q) => q.join(",")).join(" ")} vectorEffect="non-scaling-stroke" />}
+                    {furn ? (
+                      <rect
+                        className="siteplan-sim-thing"
+                        x={cx - fw / 2}
+                        y={cz - fd / 2}
+                        width={fw}
+                        height={fd}
+                        transform={p.yawDeg ? `rotate(${-p.yawDeg} ${cx} ${cz})` : undefined}
+                        vectorEffect="non-scaling-stroke"
+                      >
+                        <title>{first.objectLabel}</title>
+                      </rect>
+                    ) : (
+                      <circle className="siteplan-sim-item" cx={cx} cy={cz} r={Math.max(60, first.sizeMm[0] / 2)} vectorEffect="non-scaling-stroke">
+                        <title>{first.objectLabel}</title>
+                      </circle>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          )}
           {/* люди в момент t: сплошной контур — по материалам, пунктир — предположение или со слов, красный пунктир — версия.
               Зона — когда место известно только до зоны. Подпись обходит номера улик. */}
           <g className="siteplan-people">

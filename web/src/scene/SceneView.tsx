@@ -26,6 +26,9 @@ import { PersonLabels } from "./PersonLabels";
 import { MODE_LABEL, hasWebGL, modeChain } from "./modes";
 import { Plan2D } from "./Plan2D";
 import { Room } from "./Room";
+import { SimLayer } from "./SimLayer";
+import { movedIds } from "./simPose.ts";
+import { useSim } from "../state/sim";
 import { C } from "./palette";
 import { ScanMesh, ScanSplat, type Pick } from "./ScanAsset";
 import { TimeLayer } from "./TimeLayer";
@@ -134,6 +137,9 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
   }, [mode, current, failures]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markers = useMemo(() => evidenceMarkers(c), [c]);
+  // сценарий с предметами этого дела: его предметы рисует SimLayer, в комнате они скрыты
+  const simResult = useSim((s) => (s.caseId === c.id ? s.result : null));
+  const simHidden = useMemo(() => movedIds(simResult), [simResult]);
   const { figures, actors, ghost, reen, nav } = rec;
   const everyone = useMemo(() => [...figures, ...actors, ...(ghost ? [ghost] : [])], [figures, actors, ghost]);
 
@@ -193,7 +199,8 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
             />
           )}
           <group scale={MM}>
-            <Room c={c} primitives={mode === "primitives"} />
+            <Room c={c} primitives={mode === "primitives"} hidden={simHidden} />
+            {simResult && <SimLayer c={c} result={simResult} />}
             {alignment && (mode === "mesh" || mode === "splat") && (
               <SceneBoundary onError={fail}>
                 <Suspense fallback={null}>

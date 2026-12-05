@@ -19,6 +19,9 @@ import { confirmedThreads, evidenceMarkers, labelOf, positionOf } from "../scene
 import { useCaseEdit, usePlacing } from "../state/edit";
 import { startMove, startNewMark } from "../workspace/marking";
 import { ConfirmDelete, MarkForm, SourceForm } from "./EditForms";
+import { FurnitureEdit } from "./FurnitureEdit";
+import { ScenarioPanel } from "./ScenarioPanel";
+import { movable } from "../workspace/furniture";
 import { fmtBytes, fmtWhen, metres } from "./materials";
 import { sourcesFor } from "../scene/sources";
 import { clockAt } from "../scene/units.ts";
@@ -37,6 +40,7 @@ const KIND_TITLE: Record<InspectorItem["kind"], string> = {
   plan: "На плане",
   thread: "Связь",
   mark: "Новая метка улики",
+  scenario: "Сценарий событий",
 };
 
 export function Inspector({ c, state, onState }: { c: Case; state: CaseState; onState: OnState }) {
@@ -90,6 +94,7 @@ export function Inspector({ c, state, onState }: { c: Case; state: CaseState; on
         {item.kind === "plan" && <PlanView c={c} item={item} />}
         {item.kind === "thread" && <ThreadDetail c={c} state={state} onState={onState} id={item.id} />}
         {item.kind === "mark" && <NewMarkView c={c} />}
+        {item.kind === "scenario" && <ScenarioPanel c={c} state={state} onState={onState} />}
       </div>
     </aside>
   );
@@ -101,6 +106,7 @@ function backLabel(c: Case, b: InspectorItem): string {
   if (b.kind === "source") return "материал";
   if (b.kind === "thread") return "связь";
   if (b.kind === "mark") return "новая метка";
+  if (b.kind === "scenario") return "сценарий";
   return "план";
 }
 
@@ -174,6 +180,8 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
   // метка своего дела: правится здесь же (задание 22)
   const mark = c.objects.find((o) => o.id === id && o.kind === "item");
   const editable = own && mark !== undefined;
+  // мебель своего дела: переставить, повернуть, поставить на другую (задание 23)
+  const furn = c.furniture.find((f) => f.id === id);
   return (
     <div className="ins-object" data-object={id}>
       <h3 id="inspector-title" tabIndex={-1}>
@@ -213,6 +221,12 @@ function ObjectView({ c, state, id: raw }: { c: Case; state: CaseState; id: stri
             />
           </div>
         ))}
+      {own && furn && movable(furn) && <FurnitureEdit c={c} f={furn} />}
+      {!own && furn && movable(furn) && (
+        <p className="muted ins-note" data-testid="furniture-readonly">
+          Переставлять мебель можно в своём деле из скана; показательное дело только читается.
+        </p>
+      )}
       <section className="ins-block">
         <h4>Материалы ({sources.length})</h4>
         {sources.length ? <SourceList c={c} sources={sources} from={item} /> : <p className="muted">Материалов к этой записи нет.</p>}

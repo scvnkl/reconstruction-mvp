@@ -244,8 +244,13 @@ function Baseboards({ w, d }: { w: number; d: number }) {
   );
 }
 
-/** primitives=false — режим скана: стены, пол и мебель даёт скан, остаются зоны и пятна. */
-function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
+const NONE: string[] = [];
+
+/**
+ * primitives=false — режим скана: стены, пол и мебель даёт скан, остаются зоны и пятна.
+ * hidden — предметы, которые сейчас показывает сценарий (SimLayer): в комнате их нет, чтобы не двоились.
+ */
+function RoomBody({ c, primitives = true, hidden = NONE }: { c: Case; primitives?: boolean; hidden?: string[] }) {
   const { width: w, height: h, depth: d } = c.roomMm;
   const poly = useMemo(() => (c.floorMm ? floorPolygon(c) : null), [c]);
   return (
@@ -262,7 +267,7 @@ function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
       )}
       {primitives && !poly && <Baseboards w={w} d={d} />}
       <ScaleL w={w} d={d} />
-      {primitives && c.furniture.map((f) => {
+      {primitives && c.furniture.filter((f) => !hidden.includes(f.id)).map((f) => {
         if (f.model) return <FurnitureModel key={f.id} c={c} f={f} />;
         const size = f.maxMm.map((v, i) => v - f.minMm[i]) as [number, number, number];
         const center = f.maxMm.map((v, i) => (v + f.minMm[i]) / 2) as [number, number, number];
@@ -277,7 +282,7 @@ function RoomBody({ c, primitives = true }: { c: Case; primitives?: boolean }) {
         );
       })}
       {/* предметы рисуются и в режиме скана: на скане их может не быть или они мелкие */}
-      {c.objects.map((o) => <ItemModel key={o.id} o={o} />)}
+      {c.objects.filter((o) => !hidden.includes(o.id)).map((o) => <ItemModel key={o.id} o={o} />)}
       <Zones c={c} roomArea={w * d} />
       <Stains c={c} />
     </group>

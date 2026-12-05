@@ -116,6 +116,22 @@ span.crumb { color: var(--color-ink); font-weight: 600; }
 .siteplan-openings line { stroke: var(--color-plan); stroke-width: 5; }
 .siteplan-openings line[data-on] { stroke: var(--color-marker); stroke-width: 7; }
 .siteplan-furniture rect { fill: color-mix(in srgb, var(--color-ink) 6%, transparent); stroke: var(--color-muted); stroke-width: 1; }
+/* мебель выбирается щелчком; выбранная в своём деле перетаскивается (задание 23). Заливка стен и следы над мебелью
+   щелчков не ловят: иначе до мебели не достать */
+.siteplan-walls, .siteplan-zones, .siteplan-stains, .siteplan-dims, .siteplan-scale, .siteplan-sim { pointer-events: none; }
+.siteplan-furniture[data-pick] rect { cursor: pointer; transition: fill var(--dur-short) var(--ease-out); }
+.siteplan-furniture[data-pick] rect:hover { fill: color-mix(in srgb, var(--color-ink) 14%, transparent); }
+.siteplan-furniture rect:focus-visible { outline: none; stroke: var(--color-focus); stroke-width: 2; }
+.siteplan-furniture rect[data-on] { fill: color-mix(in srgb, var(--color-marker) 22%, transparent); stroke: var(--color-ink); stroke-width: 2; }
+.siteplan-furniture rect[data-drag] { cursor: grab; touch-action: none; }
+.siteplan-furniture rect[data-drag]:active { cursor: grabbing; }
+.siteplan-furniture rect[data-pending] { opacity: 0.6; }
+/* предмет сценария: где стоял — пунктир, путь — жёлтый пунктир, сам — жёлтый контур; противоречие — красным */
+.siteplan-furniture rect[data-ghost] { stroke-dasharray: 4 3; fill: none; }
+.siteplan-sim-path { fill: none; stroke: var(--color-marker); stroke-width: 2; stroke-dasharray: 6 4; }
+.siteplan-sim-thing { fill: color-mix(in srgb, var(--color-marker) 30%, transparent); stroke: var(--color-marker); stroke-width: 2; }
+.siteplan-sim-item { fill: var(--color-marker); stroke: var(--color-ink); stroke-width: 1.5; }
+.siteplan-sim [data-verdict="inconsistent"] .siteplan-sim-thing, .siteplan-sim [data-verdict="inconsistent"] .siteplan-sim-path { stroke: var(--color-red); }
 .siteplan-stains circle { fill: var(--color-thread); opacity: 0.75; }
 .siteplan[data-draw] .siteplan-furniture rect { animation: plan-fade 500ms var(--ease-out) 600ms both; }
 .siteplan[data-draw] .siteplan-stains circle { animation: plan-fade 400ms var(--ease-out) 800ms both; }
