@@ -16,12 +16,18 @@
         2
       ],
       "type": "integer"
+    },
+    "own": {
+      "default": false,
+      "description": "своё дело (создано в сервисе), а не показательное",
+      "type": "boolean"
     }
   },
   "required": [
     "id",
     "title",
-    "schemaVersion"
+    "schemaVersion",
+    "own"
   ],
   "title": "CaseSummary",
   "type": "object"

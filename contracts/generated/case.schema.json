@@ -220,9 +220,46 @@
                 "step",
                 "landing",
                 "rail",
-                "cabinet"
+                "cabinet",
+                "table",
+                "bed",
+                "sofa",
+                "appliance",
+                "tv",
+                "toilet",
+                "bathtub"
               ],
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yawDeg": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "основной цвет, #rrggbb; без поля — цвет модели"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanInfo"
             },
             {
               "type": "null"
@@ -747,6 +784,31 @@
       "title": "Sample",
       "type": "object"
     },
+    "ScanInfo": {
+      "additionalProperties": false,
+      "description": "Откуда предмет: категория сканера (RoomPlan) и его уверенность. Только для проверки человеком.",
+      "properties": {
+        "category": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "confidence"
+      ],
+      "title": "ScanInfo",
+      "type": "object"
+    },
     "Scene": {
       "additionalProperties": false,
       "properties": {
@@ -1196,6 +1258,26 @@
     },
     "roomMm": {
       "$ref": "#/$defs/RoomSize"
+    },
+    "floorMm": {
+      "anyOf": [
+        {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "контур пола [[x, z], …] в мм, если комната не прямоугольная (скан); внутри roomMm"
     },
     "scene": {
       "$ref": "#/$defs/Scene"

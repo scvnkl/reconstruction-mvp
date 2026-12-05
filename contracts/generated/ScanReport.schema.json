@@ -1,0 +1,54 @@
+{
+  "additionalProperties": false,
+  "description": "Что получилось из скана помещения и что проверить человеку (задание 21).",
+  "properties": {
+    "walls": {
+      "type": "integer"
+    },
+    "doors": {
+      "type": "integer"
+    },
+    "windows": {
+      "type": "integer"
+    },
+    "openings": {
+      "type": "integer"
+    },
+    "objects": {
+      "type": "integer"
+    },
+    "furniture": {
+      "type": "integer"
+    },
+    "rectangular": {
+      "type": "boolean"
+    },
+    "frames": {
+      "type": "integer"
+    },
+    "colored": {
+      "type": "integer"
+    },
+    "check": {
+      "description": "что проверить в комнате, по-русски",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "walls",
+    "doors",
+    "windows",
+    "openings",
+    "objects",
+    "furniture",
+    "rectangular",
+    "frames",
+    "colored",
+    "check"
+  ],
+  "title": "ScanReport",
+  "type": "object"
+}

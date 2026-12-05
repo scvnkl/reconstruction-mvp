@@ -318,3 +318,36 @@ def test_every_case_and_fixtures_validate(case_dir: Path) -> None:
         for h in raw(hyps)["hypotheses"]:
             for p in h["predictions"]:
                 assert claim_ref_errors(case, CLAIM.validate_python(p["claim"])) == [], p["id"]
+
+
+# --- задание 21: мебель из скана -------------------------------------------------
+
+
+def test_scanned_furniture_fields(lab: dict) -> None:
+    f = lab["furniture"][0]
+    f.update(yawDeg=-37.5, color="#8a5a3c", scan={"category": "table", "confidence": "medium"})
+    case = Case.model_validate(lab)
+    got = case.furniture[0]
+    assert (got.yawDeg, got.color, got.scan.category, got.scan.confidence) == (-37.5, "#8a5a3c", "table", "medium")
+    # без новых полей — значения по умолчанию, старые дела не меняются
+    assert Case.model_validate(raw(LAB / "case.json")).furniture[0].yawDeg == 0
+
+
+@pytest.mark.parametrize("patch", [{"yawDeg": 200}, {"color": "red"}, {"color": "#12345"},
+                                   {"scan": {"category": "table", "confidence": "sure"}}])
+def test_rejects_bad_scanned_furniture(lab: dict, patch: dict) -> None:
+    lab["furniture"][0].update(patch)
+    with pytest.raises(ValidationError):
+        Case.model_validate(lab)
+
+
+def test_floor_contour(lab: dict) -> None:
+    w, d = lab["roomMm"]["width"], lab["roomMm"]["depth"]
+    lab["floorMm"] = [[0, 0], [w, 0], [w, d / 2], [w / 2, d / 2], [w / 2, d], [0, d]]
+    assert len(Case.model_validate(lab).floorMm) == 6
+    lab["floorMm"][2] = [w + 500, d / 2]
+    with pytest.raises(ValidationError, match="вне комнаты"):
+        Case.model_validate(lab)
+    lab["floorMm"] = [[0, 0], [w, 0]]
+    with pytest.raises(ValidationError, match="не меньше трёх"):
+        Case.model_validate(lab)

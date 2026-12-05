@@ -1,9 +1,9 @@
 // Оболочка: реестр дел и рабочее место внутри дела (четыре раздела и контекстная панель).
 // Где человек работает — в адресе (?case=…&s=…&v=…&sel=…&h=…&t=…&cell=…): «Назад» браузера ведёт туда же,
 // куда кнопка возврата. Переход между экранами — затемнение и наезд; выбранная метка переезжает.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { CaseState, CaseSummary, CaseView, Health } from "../types/generated";
+import type { CaseState, CaseSummary, CaseView, Health, ScanImportResponse } from "../types/generated";
 import { useInspector } from "../state/inspector";
 import { EMPTY_ROUTE, isReturnPoint, parseRoute, routeSearch, type Route } from "../state/route.ts";
 import { useScene } from "../state/scene";
@@ -131,6 +131,25 @@ export function App() {
     document.title = current && views[current] ? `${views[current].case.title}: Нить` : "Нить";
   }, [current, views]);
 
+  // свои дела (задание 21): созданное из скана сразу в реестре, удалённое — сразу из него
+  const own = useMemo(() => new Set(cases.filter((c) => c.own).map((c) => c.id)), [cases]);
+  const onCreated = useCallback(
+    async (r: ScanImportResponse) => {
+      await load(r.case.id);
+      setCases((all) => [...all.filter((c) => c.id !== r.case.id), r.case]);
+    },
+    [load],
+  );
+  const onDelete = useCallback(async (id: string) => {
+    await api.deleteCase(id);
+    setCases((all) => all.filter((c) => c.id !== id));
+    setViews((all) => {
+      const { [id]: _gone, ...rest } = all;
+      void _gone;
+      return rest;
+    });
+  }, []);
+
   const view = current ? views[current] : null;
   return (
     <div className="shell">
@@ -144,7 +163,15 @@ export function App() {
           </main>
         )
       ) : (
-        <StartScreen views={cases.map((c) => views[c.id]).filter(Boolean)} error={error} onOpen={(id, sel) => go(id, sel ? { sel } : undefined)} onAtlas={goAtlas} />
+        <StartScreen
+          views={cases.map((c) => views[c.id]).filter(Boolean)}
+          own={own}
+          error={error}
+          onOpen={(id, sel) => go(id, sel ? { sel } : undefined)}
+          onAtlas={goAtlas}
+          onCreated={onCreated}
+          onDelete={onDelete}
+        />
       )}
     </div>
   );
