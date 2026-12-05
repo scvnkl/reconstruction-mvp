@@ -180,6 +180,7 @@ def test_demo_case_is_read_only(api) -> None:
     assert client.delete(f"/api/cases/lab-305/sources/{sid}").status_code == 403
     r = client.post("/api/cases/lab-305/marks", json={"label": "нож", "pointMm": [100, 0, 100]})
     assert r.status_code == 403 and "Показательное дело не меняется" in r.json()["detail"]
+    assert client.patch("/api/cases/lab-305/marks/obj_mug", json={"label": "x"}).status_code == 403
     assert client.delete("/api/cases/lab-305/marks/obj_mug").status_code == 403
     assert (settings.cases_dir / "lab-305" / "case.json").read_bytes() == before
     assert not (settings.cases_dir / "lab-305" / "media" / "uploads").exists()
