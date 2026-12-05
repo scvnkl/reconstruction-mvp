@@ -58,17 +58,18 @@ span.crumb { color: var(--color-ink); font-weight: 600; }
 /* флаг: цвета официальные, тонкая рамка отделяет белое и тёмно-синее поле от фона в обеих темах */
 .flag { flex: none; display: block; width: 21px; height: 14px; border-radius: 1px; box-shadow: 0 0 0 1px var(--color-line-2); }
 .region-list {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 264px; margin: 0; padding: var(--space-2xs) 0; list-style: none;
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 220px; margin: 0; padding: var(--space-2xs) 0; list-style: none;
   background: var(--color-sheet); border: 1px solid var(--color-ink); box-shadow: 6px 6px 0 rgb(28 33 38 / 0.12);
   animation: tracks-in var(--dur-short) var(--ease-out) both;
 }
 .region-list li {
-  display: grid; grid-template-columns: auto 3.2rem 1fr auto; align-items: center; gap: var(--space-xs);
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-sm);
   padding: 7px var(--space-sm); color: var(--color-ink); font-size: var(--text-sm); cursor: pointer; outline: none;
 }
 .region-list li:focus, .region-list li:hover { background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
 .region-list li:focus-visible { box-shadow: inset 2px 0 0 var(--color-focus); }
-.region-name { color: var(--color-muted); white-space: nowrap; }
+.region-name { white-space: nowrap; }
+.region-list li[aria-selected="true"] .region-name { font-weight: 600; }
 .region-tick { width: 10px; height: 5px; margin: -3px 2px 0; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); visibility: hidden; }
 .region-list li[aria-selected="true"] .region-tick { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .region-list { animation: none; } }

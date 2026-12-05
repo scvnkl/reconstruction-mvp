@@ -184,7 +184,6 @@ function RegionPicker() {
               onPointerMove={() => r !== active && setActive(r)}
             >
               <RegionFlag region={r} />
-              <b>{REGION_INFO[r].short}</b>
               <span className="region-name">{REGION_INFO[r].name}</span>
               <span className="region-tick" aria-hidden="true" />
             </li>
