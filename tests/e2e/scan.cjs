@@ -75,7 +75,8 @@ async function to3d(page) {
   ok(/4 стены/.test(done) && /9 предметов/.test(done) && /цвет определён у 7/.test(done), `итог импорта: ${done.slice(0, 110)}`);
   ok(/тумба/.test(done), "в «Проверьте в деле» — тумба, в которой сканер не уверен");
   const row = page.locator(".own-cases .case-row").first();
-  ok(/Своё дело/.test((await row.textContent()) || ""), "своё дело в реестре помечено «Своё дело»");
+  const rowText = (await row.textContent()) || "";
+  ok(/Своё дело/.test(rowText) && /материалов пока нет/.test(rowText), "своё дело в реестре: «Своё дело», материалов пока нет");
   ok((await page.locator("[data-testid=case-delete]").count()) === 1, "у своего дела есть «Удалить дело»");
   await row.hover();
   await page.waitForTimeout(600);

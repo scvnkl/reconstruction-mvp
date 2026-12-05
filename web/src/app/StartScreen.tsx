@@ -12,7 +12,8 @@ import { SitePlan } from "./SitePlan";
 
 function facts(v: CaseView, own = false): string {
   const c = v.case;
-  if (own && c.sources.length === 0) return `комната из скана: ${plural(c.furniture.length, ["предмет", "предмета", "предметов"])}`;
+  // у дела из скана комнату уже описывает summary, а материалов ещё нет
+  if (own && c.sources.length === 0) return "материалов пока нет";
   return [
     plural(c.sources.length, ["материал", "материала", "материалов"]),
     plural(c.stains.length, ["пятно", "пятна", "пятен"]),
