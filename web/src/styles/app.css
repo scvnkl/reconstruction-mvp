@@ -143,6 +143,7 @@ span.crumb { color: var(--color-ink); font-weight: 600; }
 .siteplan-scale rect { stroke: var(--color-ink); stroke-width: 0; }
 .siteplan-scale .even { fill: var(--color-ink); }
 .siteplan-scale .odd { fill: var(--color-sheet); }
+.siteplan-scale .frame { fill: none; stroke: var(--color-ink); stroke-width: 1; }
 .plan-tags { position: absolute; inset: 0; pointer-events: none; }
 .plan-tag {
   --dx: calc(var(--twin, 0) * 28px);
@@ -160,6 +161,27 @@ button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale
 .plan-tag[data-ping]::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-ink); border-radius: 3px; animation: plan-ping 900ms var(--ease-out) 2 both; pointer-events: none; }
 @keyframes plan-ping { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
 /* действие у выбранной метки («Показать в 3D»): справа от номера, не закрывает его */
+/* табличка на полу и на опоре — жёлтый треугольник (домик), номер в нижней широкой части */
+.plan-tag[data-shape="tent"] {
+  min-width: 28px; height: 25px; padding: 7px 5px 0; background: transparent; box-shadow: none; isolation: isolate;
+}
+.plan-tag[data-shape="tent"]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-marker);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.plan-tag[data-shape="tent"][data-focus] { box-shadow: none; filter: drop-shadow(0 0 3px rgb(242 194 0 / 0.7)); }
+.plan-tag[data-shape="tent"][data-on] { box-shadow: none; filter: drop-shadow(0 0 0.6px var(--color-ink)) drop-shadow(0 0 0.6px var(--color-ink)) drop-shadow(0 0 0.6px var(--color-ink)); }
+/* наклейка на стене и на боку мебели — квадрат; тёмная черта со стороны поверхности, на которой она наклеена */
+.plan-tag[data-shape="sticker"] { min-width: 22px; padding: 0 4px; }
+.plan-tag[data-shape="sticker"]::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 24px; margin: -12px 0 0 -1.5px;
+  background: var(--color-ink); transform: rotate(var(--wall-deg, 0deg)) translateX(-15px); transform-origin: 1.5px 12px;
+}
+/* в РФ — наклейка-указатель: стрелка остриём к следу на стене */
+.plan-tags[data-style="ru"] .plan-tag[data-shape="sticker"]::before {
+  width: 8px; height: 12px; margin: -6px 0 0 -4px; transform-origin: 4px 6px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%); transform: rotate(var(--wall-deg, 0deg)) translateX(-14px);
+}
 .plan-tag-act {
   --dx: calc(var(--twin, 0) * 28px);
   position: absolute; z-index: 3; transform: translate(calc(var(--dx) + 22px), -50%);
@@ -174,6 +196,7 @@ button.plan-tag:hover { transform: translate(calc(-50% + var(--dx)), -50%) scale
 .plan-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .plan-key { display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px; font-style: normal; }
 .plan-key--tag { width: 18px; height: 14px; background: var(--color-marker); color: var(--color-marker-ink); border-radius: 2px; font: 700 9px/1 var(--font-mono); }
+.plan-key--tent { width: 18px; height: 15px; padding-top: 5px; background: var(--color-marker); color: var(--color-marker-ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); font: 700 8px/1 var(--font-mono); }
 .plan-key--blood { width: 9px; height: 9px; border-radius: 50%; background: var(--color-thread); opacity: 0.75; }
 .plan-key--zone { width: 18px; height: 12px; background: rgb(242 194 0 / 0.14); border: 1.5px dashed var(--color-ink); }
 .plan-key--observed { border-radius: 50%; border: 2px solid var(--color-ink); background: var(--color-sheet); }

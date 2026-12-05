@@ -212,7 +212,7 @@ export function SceneView({ view, rec, active = true, live = active }: { view: C
               </SceneBoundary>
             )}
             <AfterFirstFrame>
-              <Markers markers={markers} active={active} onPlan={showOnPlan} />
+              <Markers c={c} markers={markers} active={active} onPlan={showOnPlan} />
               {store.layers.bpa && <ExpertLayer c={c} />}
               {store.layers.people && <TimeLayer c={c} nav={nav} figures={figures} actors={actors} ghost={ghost} reen={reen} />}
               {store.layers.people && <PersonLabels />}

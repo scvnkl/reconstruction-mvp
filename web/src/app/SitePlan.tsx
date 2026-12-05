@@ -7,12 +7,13 @@
 // реестра, планом дела и 3D (view-transition-name «nit-picked»).
 import { type CSSProperties, Fragment, useLayoutEffect, useRef, useState } from "react";
 import { placeRect, evidenceMarkers } from "../scene/caseGeometry.ts";
+import { markerPlace, markerShape } from "../scene/evidenceSupport.ts";
 import { floorPolygon, svgTurn } from "../scene/footprint.ts";
 import { type Figure, personColor } from "../scene/people.ts";
 import type { Case } from "../types/generated";
+import { usePrefs } from "../state/prefs.ts";
 import { type Box, FIGURE_KIND, labelSpot, planCaption, textWidth } from "./planPeople.ts";
-
-const metres = (mm: number) => `${(mm / 1000).toFixed(2).replace(".", ",")} м`;
+import { formatLength, REGION_INFO, scaleStepLabel, scaleStepMm } from "./regions.ts";
 
 /** Проём (дверь, окно) на ближайшей стене: отрезок вдоль стены. */
 function openingSegment(w: number, d: number, at: [number, number, number], width: number): [number, number, number, number] {
@@ -56,6 +57,9 @@ export interface SitePlanProps {
 export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId = null, focus = null, crop = false, travel = false, draw = false, label, ping = null, action, place = null }: SitePlanProps) {
   const { width: w, depth: d } = c.roomMm;
   const markers = evidenceMarkers(c);
+  // единицы и вид табличек — по стандарту региона из шапки
+  const region = usePrefs((s) => s.region);
+  const len = (mm: number) => formatLength(mm, region);
   const focusIds = new Set(focus?.ids ?? []);
   const zones = (focus?.zones ?? []).map((id) => ({ id, label: c.places.find((p) => p.id === id)?.label ?? id, r: placeRect(c, id)?.rect })).filter((z) => z.r);
 
@@ -96,8 +100,13 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
   const full = !crop;
   const dimY = d + (vb.y + vb.h - d) * 0.45;
   const dimX = vb.x * 0.45;
-  // масштабная линейка: 1 м на большом листе, 0,5 м на фрагменте; деления по 10 см
-  const bar = unit > 3000 ? 1000 : 500;
+  // масштабная линейка: 1 м на большом листе, 0,5 м на фрагменте, деления по 10 см;
+  // в США — 3 фута или 1 фут, деления по 6 дюймов
+  const step = scaleStepMm(region);
+  const imperial = REGION_INFO[region].imperial;
+  const bar = unit > 3000 ? step : imperial ? step / 3 : step / 2;
+  const cell = imperial ? 152.4 : 100;
+  const barLabel = unit > 3000 ? scaleStepLabel(region) : imperial ? "1 фут" : "0,5 м";
   const barX = vb.x + unit * 0.04;
   const barY = vb.y + unit * 0.035;
   const at = (x: number, z: number): CSSProperties => ({ left: `${(100 * (x - vb.x)) / vb.w}%`, top: `${(100 * (z - vb.y)) / vb.h}%` });
@@ -143,7 +152,7 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
           data-draw={draw || undefined}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           role="img"
-          aria-label={label ?? `Схема места происшествия: ${c.title}, помещение ${metres(w)} на ${metres(d)}, меток улик: ${markers.length}`}
+          aria-label={label ?? `Схема места происшествия: ${c.title}, помещение ${len(w)} на ${len(d)}, меток улик: ${markers.length}`}
         >
           {/* обстановка — под стенами */}
           <g className="siteplan-furniture">
@@ -244,38 +253,46 @@ export function SitePlan({ c, selectedId = null, onPick, figures = [], versionId
               <line x1={-tick} y1={dimY + tick} x2={tick} y2={dimY - tick} vectorEffect="non-scaling-stroke" />
               <line x1={w - tick} y1={dimY + tick} x2={w + tick} y2={dimY - tick} vectorEffect="non-scaling-stroke" />
               <text x={w / 2} y={dimY - text * 0.45} textAnchor="middle">
-                {metres(w)}
+                {len(w)}
               </text>
               <line x1={dimX} y1={0} x2={dimX} y2={d} vectorEffect="non-scaling-stroke" />
               <line x1={dimX - tick} y1={tick} x2={dimX + tick} y2={-tick} vectorEffect="non-scaling-stroke" />
               <line x1={dimX - tick} y1={d + tick} x2={dimX + tick} y2={d - tick} vectorEffect="non-scaling-stroke" />
               <text x={dimX - text * 0.45} y={d / 2} textAnchor="middle" transform={`rotate(-90 ${dimX - text * 0.45} ${d / 2})`}>
-                {metres(d)}
+                {len(d)}
               </text>
             </g>
           )}
           <g className="siteplan-scale" fontSize={text * 0.85}>
-            {Array.from({ length: bar / 100 }, (_, i) => (
-              <rect key={i} x={barX + i * 100} y={barY} width={100} height={text * 0.45} className={i % 2 ? "odd" : "even"} />
+            {Array.from({ length: Math.round(bar / cell) }, (_, i) => (
+              <rect key={i} x={barX + i * cell} y={barY} width={cell} height={text * 0.45} className={i % 2 ? "odd" : "even"} />
             ))}
+            <rect className="frame" x={barX} y={barY} width={Math.round(bar / cell) * cell} height={text * 0.45} vectorEffect="non-scaling-stroke" />
             <text x={barX + bar + text * 0.4} y={barY + text * 0.45}>
-              {bar === 1000 ? "1 м" : "0,5 м"}
+              {barLabel}
             </text>
           </g>
         </svg>
-        {/* метки улик: жёлтые таблички с номером, те же, что в 3D и на схеме связей */}
-        <div className="plan-tags">
+        {/* метки улик: жёлтые таблички с номером, те же, что в 3D и на схеме связей. На полу и на опоре — треугольник,
+            на стене и на боку мебели — квадратная наклейка с чертой стены (в РФ — со стрелкой к следу) */}
+        <div className="plan-tags" data-style={REGION_INFO[region].style}>
           {markers.map((m, i) => {
             const on = selectedId === m.id;
             const hit = focusIds.has(m.id);
             // метки в одной точке (предмет и проба с него) встают рядом, как в 3D: номера не закрывают друг друга
             const twins = markers.slice(0, i).filter((o) => Math.hypot(o.positionMm[0] - m.positionMm[0], o.positionMm[2] - m.positionMm[2]) < 60).length;
+            const spot = markerPlace(c, m.positionMm);
+            const shape = markerShape(spot.support);
+            const wallDeg = spot.normal ? Math.round((Math.atan2(spot.normal[1], spot.normal[0]) * 180) / Math.PI) : 0;
             const pos = { ...at(m.positionMm[0], m.positionMm[2]), "--i": i, "--twin": twins } as CSSProperties;
-            const style: CSSProperties = travel && on ? { ...pos, viewTransitionName: "nit-picked" } : pos;
+            const look = { ...pos, "--wall-deg": `${wallDeg}deg` } as CSSProperties;
+            const style: CSSProperties = travel && on ? { ...look, viewTransitionName: "nit-picked" } : look;
             const props = {
               className: "plan-tag",
               style,
               "data-marker": m.id,
+              "data-shape": shape,
+              "data-support": spot.support,
               "data-label": m.label,
               "data-on": on || undefined,
               "data-focus": hit || undefined,
@@ -367,10 +384,14 @@ function planPeople(
 
 /** Легенда плана: что значат знаки. Только знаки, которые есть на этом чертеже. */
 export function PlanLegend({ people = false, version = false, zones = false }: { people?: boolean; version?: boolean; zones?: boolean }) {
+  const info = REGION_INFO[usePrefs((s) => s.region)];
   return (
-    <ul className="plan-legend" aria-label="Обозначения плана">
+    <ul className="plan-legend" aria-label="Обозначения плана" data-testid="plan-legend">
       <li>
-        <i className="plan-key plan-key--tag" aria-hidden="true">1</i>метка улики
+        <i className="plan-key plan-key--tent" aria-hidden="true">1</i>улика на полу или на опоре: {info.tent}
+      </li>
+      <li>
+        <i className="plan-key plan-key--tag" aria-hidden="true">2</i>на стене или на боку мебели: {info.sticker}
       </li>
       <li>
         <i className="plan-key plan-key--blood" aria-hidden="true" />след крови
