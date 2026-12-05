@@ -73,7 +73,8 @@
 | `statements` | Показания: дословный текст, кто сказал, источник |
 | `sources` | Материалы: тип, подпись, путь к оригиналу, вес надёжности `reliabilityWeight` (0–1) и оговорка `caveat` |
 | `board.threads` | Нити: `from`, `to`, `kind`, `origin: human \| algorithm \| ai`, `status: proposed \| confirmed \| rejected`, `note` |
-| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов; `furniture.model` (`desk`, `chair`, `shelf`, `step`, `rail`…) — как её нарисовать; `scene.floor` (`parquet \| tile \| concrete \| linoleum`) — покрытие пола |
+| `scene`, `furniture` | Режим сцены (`primitives \| mesh \| splat`), файлы скана, контрольные точки совмещения, мебель для режима примитивов; `furniture.model` (`desk`, `chair`, `shelf`, `step`, `rail`, `table`, `sofa`, `bed`, `appliance`…) — как её нарисовать; у мебели из скана ещё `yawDeg` (поворот), `color` и `scan` (категория и уверенность сканера); `scene.floor` (`parquet \| tile \| concrete \| linoleum`) — покрытие пола |
+| `floorMm` | Контур пола не прямоугольной комнаты: углы `[x, z]` по порядку обхода. Есть только у дел из скана |
 
 ID уникальны в пределах дела во всех разделах. Быстрая проверка: `python tools/check_case.py cases/lab-305/case.json`. Каталог `cases/*/truth/` содержит истину для команды. **Приложение, сервер и агенты его не читают.**
 
@@ -129,6 +130,7 @@ ID уникальны в пределах дела во всех раздела�
 | `POST/PATCH/DELETE /api/cases/{id}/threads[/{threadId}]` | Нити: создать, подтвердить или отклонить, удалить |
 | `GET /api/cases/{id}/report`, `GET /api/cases/{id}/runs` | Отчёт Markdown и журнал запусков ИИ и действий человека |
 | `PUT /api/cases/{id}/clarifications`, `PUT /api/cases/{id}/card-positions` | Принятые утверждения из показаний; раскладка доски |
+| `POST /api/cases/import-scan?title=…`, `DELETE /api/cases/{id}` | Своё дело из скана iPad (`.nitscan`) и его удаление. Показательные дела не меняются: 403 ([docs/scan-import.md](docs/scan-import.md)) |
 
 Недоступная модель — не ошибка: эндпоинты ИИ отвечают 200 с числами алгоритма и `llmStatus: off | unavailable` (ручной режим). Нити в `state.threads` перекрывают `case.board.threads` по `id`; автонити алгоритма считаются из дела при каждом чтении, а решение человека по ним хранится в состоянии. Удалить можно только свою нить.
 
@@ -138,6 +140,7 @@ ID уникальны в пределах дела во всех раздела�
 - [Эксперты: алгоритмы и формулы](docs/experts.md)
 - [Доска и нити](docs/board.md)
 - [Сцена, скан и визуал](docs/scene-and-visual.md)
+- [Своё дело из скана iPad: приложение «Нить.Скан», формат `.nitscan`, импорт](docs/scan-import.md)
 - [Учебные дела](docs/cases.md) и [постановка и съёмка](docs/staging-guide.md)
 - [Локальные модели](docs/local-models.md)
 - [Какие задачи каким нейросетям отдавать](docs/ai-dev-workflow.md)
